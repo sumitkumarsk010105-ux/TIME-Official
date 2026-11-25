@@ -1,0 +1,546 @@
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import { CATEGORIES } from '../types';
+import type { Activity } from '../types/timelog';
+import { loadDayActivities } from './timelogStorage';
+import { formatMonthKey, getDaysInMonth, loadMonthData } from './storage';
+import { PrintableReport } from '../components/PrintableReport';
+import type { ExportReportConfig } from '../components/PdfExportModal';
+
+export const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+export interface TimeDiaryDaySummary {
+  dateStr: string;
+  dayNum: string;
+  prodMinutes: number;
+  fitnessMinutes: number;
+  sleepMinutes: number;
+  wasteMinutes: number;
+}
+
+export interface TimeDiaryPdfActivity extends Activity {
+  dateLabel?: string; // Optional date badge prefix for monthly summaries (e.g. "12 Nov")
+}
+
+export interface TimeDiaryPdfInput {
+  userName: string;
+  periodLabel: string;
+  ledgerTitle: string;
+  emptyLedgerMessage: string;
+  days: TimeDiaryDaySummary[];
+  totalProd: number;
+  totalFitness: number;
+  totalSleep: number;
+  totalWaste: number;
+  activities: TimeDiaryPdfActivity[];
+  dayCount: number;
+  generatedDateText?: string;
+}
+
+export interface GeneratedPdfAttachment {
+  filename: string;
+  contentBase64: string;
+}
+
+function fmtHours(mins: number): string {
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return `${h}h ${m}m`;
+}
+
+function dataUriToBase64(dataUri: string): string {
+  const commaIdx = dataUri.indexOf(',');
+  return commaIdx >= 0 ? dataUri.slice(commaIdx + 1) : dataUri;
+}
+
+/**
+ * Shared jsPDF generator for the 24-Hour Time Diary & Consistency Matrix (Landscape A4).
+ * Reused by both ChronoAnalytics ("Export PDF") and the automated monthly email sender.
+ */
+export async function buildTimeDiaryPdfDocument(input: TimeDiaryPdfInput) {
+  const { default: jsPDF } = await import('jspdf');
+  const doc = new jsPDF({
+    orientation: 'landscape',
+    unit: 'mm',
+    format: 'a4',
+  });
+
+  // 1. Top Obsidian Black Header Banner
+  doc.setFillColor(15, 15, 18);
+  doc.rect(0, 0, 297, 28, 'F');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(14);
+  doc.setTextColor(245, 196, 120); // Luxury Gold
+  doc.text('TIME', 14, 13);
+
+  doc.setTextColor(255, 255, 255);
+  doc.text('— 24-HOUR TIME DIARY & CONSISTENCY MATRIX', 32, 13);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(180, 180, 185);
+  const genDate = input.generatedDateText || new Date().toLocaleDateString('en-GB');
+  doc.text(
+    `User Profile: ${input.userName} | ${input.periodLabel} | Generated: ${genDate}`,
+    14,
+    21
+  );
+
+  // 2. Four Top Summary Cards
+  const cardY = 34;
+  const cardH = 22;
+  const cardW = 62;
+  const cardGap = 8;
+  const startX = 14;
+
+  const cardsData = [
+    {
+      label: 'TOTAL PRODUCTIVE',
+      val: fmtHours(input.totalProd),
+      bg: [240, 253, 244],
+      border: [187, 247, 208],
+      textCol: [21, 128, 61],
+    },
+    {
+      label: 'TOTAL FITNESS',
+      val: fmtHours(input.totalFitness),
+      bg: [243, 232, 255],
+      border: [216, 180, 254],
+      textCol: [126, 34, 206],
+    },
+    {
+      label: 'TOTAL SLEEP',
+      val: fmtHours(input.totalSleep),
+      bg: [240, 249, 255],
+      border: [186, 230, 253],
+      textCol: [3, 105, 161],
+    },
+    {
+      label: 'TOTAL PROCRASTINATION',
+      val: fmtHours(input.totalWaste),
+      bg: [255, 241, 242],
+      border: [254, 205, 211],
+      textCol: [190, 18, 60],
+    },
+  ];
+
+  cardsData.forEach((c, idx) => {
+    const cx = startX + idx * (cardW + cardGap);
+    doc.setFillColor(c.bg[0], c.bg[1], c.bg[2]);
+    doc.setDrawColor(c.border[0], c.border[1], c.border[2]);
+    doc.roundedRect(cx, cardY, cardW, cardH, 2.5, 2.5, 'FD');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(c.textCol[0], c.textCol[1], c.textCol[2]);
+    doc.text(c.label, cx + 4, cardY + 7);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(13);
+    doc.setTextColor(c.textCol[0], c.textCol[1], c.textCol[2]);
+    doc.text(c.val, cx + 4, cardY + 16.5);
+  });
+
+  // 3. Multi-Day Ledger Matrix Table
+  let tableY = 64;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.setTextColor(24, 24, 27);
+  doc.text(`Multi-Day Ledger Matrix (${input.dayCount} Days)`, 14, tableY);
+
+  tableY += 4;
+  const tableW = 269;
+  const rowH = 7.5;
+  const colCategoryW = 55;
+  const colTotalW = 24;
+  const remainingW = tableW - colCategoryW - colTotalW;
+  const dayColW = remainingW / Math.max(1, input.days.length);
+
+  // Table Header Row
+  doc.setFillColor(248, 250, 252);
+  doc.setDrawColor(226, 232, 240);
+  doc.rect(14, tableY, tableW, rowH, 'FD');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8);
+  doc.setTextColor(100, 116, 139);
+  doc.text('Category', 18, tableY + 5);
+
+  input.days.forEach((d, i) => {
+    const dx = 14 + colCategoryW + i * dayColW;
+    doc.text(d.dayNum, dx + dayColW / 2, tableY + 5, { align: 'center' });
+  });
+  doc.text('Total', 14 + colCategoryW + remainingW + colTotalW / 2, tableY + 5, { align: 'center' });
+
+  const rows = [
+    {
+      name: 'Productive',
+      field: 'prodMinutes' as const,
+      total: input.totalProd,
+      textCol: [21, 128, 61],
+    },
+    {
+      name: 'Fitness',
+      field: 'fitnessMinutes' as const,
+      total: input.totalFitness,
+      textCol: [126, 34, 206],
+    },
+    {
+      name: 'Sleep',
+      field: 'sleepMinutes' as const,
+      total: input.totalSleep,
+      textCol: [3, 105, 161],
+    },
+    {
+      name: 'Procrastination',
+      field: 'wasteMinutes' as const,
+      total: input.totalWaste,
+      textCol: [190, 18, 60],
+    },
+  ];
+
+  rows.forEach((r, rIdx) => {
+    const ry = tableY + (rIdx + 1) * rowH;
+    doc.setFillColor(255, 255, 255);
+    doc.setDrawColor(241, 245, 249);
+    doc.rect(14, ry, tableW, rowH, 'FD');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(r.textCol[0], r.textCol[1], r.textCol[2]);
+    doc.text(r.name, 18, ry + 5);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.2);
+    doc.setTextColor(100, 116, 139);
+
+    input.days.forEach((d, i) => {
+      const dx = 14 + colCategoryW + i * dayColW;
+      const mins = d[r.field];
+      const valStr = mins > 0 ? (mins >= 60 ? `${Math.floor(mins / 60)}h` : `${mins}m`) : '-';
+      doc.text(valStr, dx + dayColW / 2, ry + 5, { align: 'center' });
+    });
+
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(r.textCol[0], r.textCol[1], r.textCol[2]);
+    const totalStr = r.total >= 60 ? `${Math.floor(r.total / 60)}h` : r.total > 0 ? `${r.total}m` : '0h';
+    doc.text(totalStr, 14 + colCategoryW + remainingW + colTotalW / 2, ry + 5, { align: 'center' });
+  });
+
+  // 4. Timeline Ledger
+  let ledgerY = tableY + 4 * rowH + 12;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.setTextColor(24, 24, 27);
+  doc.text(input.ledgerTitle, 14, ledgerY);
+
+  ledgerY += 5;
+
+  if (input.activities.length === 0) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.setTextColor(148, 163, 184);
+    doc.text(input.emptyLedgerMessage, 14, ledgerY + 4);
+  } else {
+    const itemW = 130;
+    input.activities.forEach((act, idx) => {
+      if (ledgerY > 195) {
+        doc.addPage();
+        ledgerY = 20;
+      }
+      const colIdx = idx % 2;
+      const itemX = 14 + colIdx * (itemW + 9);
+      const itemY = ledgerY;
+
+      const dur = Math.max(0, act.endMinute - act.startMinute);
+      const startStr = `${String(Math.floor(act.startMinute / 60)).padStart(2, '0')}:${String(act.startMinute % 60).padStart(2, '0')}`;
+      const endStr = `${String(Math.floor(act.endMinute / 60)).padStart(2, '0')}:${String(act.endMinute % 60).padStart(2, '0')}`;
+
+      doc.setFillColor(250, 250, 250);
+      doc.setDrawColor(228, 228, 231);
+      doc.roundedRect(itemX, itemY, itemW, 8.5, 1.5, 1.5, 'FD');
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.5);
+      const normCat = (act.category as string) === 'health' ? 'fitness' : act.category;
+      const catCol =
+        normCat === 'prod'
+          ? [21, 128, 61]
+          : normCat === 'fitness'
+          ? [126, 34, 206]
+          : normCat === 'sleep'
+          ? [3, 105, 161]
+          : [190, 18, 60];
+      doc.setTextColor(catCol[0], catCol[1], catCol[2]);
+      const badgeText = `[${CATEGORIES[normCat as keyof typeof CATEGORIES]?.badge || 'LOG'}]`;
+      doc.text(badgeText, itemX + 3, itemY + 5.5);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(39, 39, 42);
+      const fullTitle = act.dateLabel ? `${act.dateLabel} · ${act.title}` : act.title;
+      const titleTrimmed = fullTitle.length > 32 ? `${fullTitle.slice(0, 32)}...` : fullTitle;
+      doc.text(titleTrimmed, itemX + 28, itemY + 5.5);
+
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(113, 113, 122);
+      doc.text(`${startStr} - ${endStr} (${dur}m)`, itemX + itemW - 3, itemY + 5.5, { align: 'right' });
+
+      if (colIdx === 1 || idx === input.activities.length - 1) {
+        ledgerY += 10.5;
+      }
+    });
+  }
+
+  return doc;
+}
+
+/**
+ * Generates Attachment 2: 24h Time Diary Monthly Report PDF in memory as base64.
+ * Uses the exact same loadDayActivities storage and buildTimeDiaryPdfDocument engine.
+ */
+export async function generateTimeDiaryMonthlyPdfBase64(params: {
+  year: number;
+  monthIndex: number;
+  userName: string;
+}): Promise<GeneratedPdfAttachment> {
+  const { year, monthIndex, userName } = params;
+  const daysInMonth = getDaysInMonth(year, monthIndex);
+  const monthName = MONTH_NAMES[monthIndex];
+  const shortMonth = monthName.slice(0, 3);
+
+  const days: TimeDiaryDaySummary[] = [];
+  const allMonthActivities: TimeDiaryPdfActivity[] = [];
+  let totalProd = 0;
+  let totalFitness = 0;
+  let totalSleep = 0;
+  let totalWaste = 0;
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dateStr = `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const dayActs = loadDayActivities(dateStr);
+
+    let prodMinutes = 0;
+    let fitnessMinutes = 0;
+    let sleepMinutes = 0;
+    let wasteMinutes = 0;
+
+    dayActs.forEach((act) => {
+      const dur = Math.max(0, act.endMinute - act.startMinute);
+      const cat = (act.category as string) === 'health' ? 'fitness' : act.category;
+      if (cat === 'prod') prodMinutes += dur;
+      else if (cat === 'fitness') fitnessMinutes += dur;
+      else if (cat === 'sleep') sleepMinutes += dur;
+      else if (cat === 'waste') wasteMinutes += dur;
+
+      allMonthActivities.push({
+        ...act,
+        dateLabel: `${String(d).padStart(2, '0')} ${shortMonth}`,
+      });
+    });
+
+    totalProd += prodMinutes;
+    totalFitness += fitnessMinutes;
+    totalSleep += sleepMinutes;
+    totalWaste += wasteMinutes;
+
+    days.push({
+      dateStr,
+      dayNum: String(d),
+      prodMinutes,
+      fitnessMinutes,
+      sleepMinutes,
+      wasteMinutes,
+    });
+  }
+
+  const doc = await buildTimeDiaryPdfDocument({
+    userName,
+    periodLabel: `Period: ${monthName} ${year} (${daysInMonth} Days)`,
+    ledgerTitle: `Monthly Activity Ledger (${monthName} ${year} · ${allMonthActivities.length} Entries)`,
+    emptyLedgerMessage: `No 24h Time Diary activities logged for ${monthName} ${year}.`,
+    days,
+    totalProd,
+    totalFitness,
+    totalSleep,
+    totalWaste,
+    activities: allMonthActivities,
+    dayCount: daysInMonth,
+  });
+
+  const dataUri = doc.output('datauristring');
+  return {
+    filename: `TIME_24h_Diary_${monthName}_${year}.pdf`,
+    contentBase64: dataUriToBase64(dataUri),
+  };
+}
+
+/**
+ * Generates Attachment 1: Habit Tracker Circular Chart & Monthly Habit Report PDF in memory.
+ * Renders the exact PrintableReport React component offscreen and captures it via html2canvas -> jsPDF
+ * so all circular dial SVGs, tabular status cells, and percentages match the UI 100%.
+ */
+export async function generateHabitReportPdfBase64(params: {
+  year: number;
+  monthIndex: number;
+  username: string;
+}): Promise<GeneratedPdfAttachment> {
+  const { year, monthIndex, username } = params;
+  const monthKey = formatMonthKey(year, monthIndex);
+  const monthName = MONTH_NAMES[monthIndex];
+  const daysInMonth = getDaysInMonth(year, monthIndex);
+  const monthData = loadMonthData(monthKey);
+
+  const exportConfig: ExportReportConfig = {
+    scope: 'month',
+    presentation: 'mixed', // Includes both Circular Dials AND Tabular Completion Matrix
+    selectionType: 'specific',
+    selectedMonth: monthIndex,
+    selectedYear: year,
+    compareMonthA: Math.max(0, monthIndex - 1),
+    compareMonthB: monthIndex,
+    multipleMonths: [monthIndex],
+    monthRangeStart: 0,
+    monthRangeEnd: monthIndex,
+    targetYear: year,
+    compareYearA: year - 1,
+    compareYearB: year,
+    multipleYears: [year],
+    yearRangeStart: 2024,
+    yearRangeEnd: year,
+    dayMode: 'single',
+    singleDate: `${monthKey}-01`,
+    compareDateA: `${monthKey}-01`,
+    compareDateB: `${monthKey}-01`,
+    rangeStart: `${monthKey}-01`,
+    rangeEnd: `${monthKey}-${String(daysInMonth).padStart(2, '0')}`,
+  };
+
+  // Mount PrintableReport offscreen in pure white light-paper mode
+  const container = document.createElement('div');
+  container.style.position = 'fixed';
+  container.style.left = '-10000px';
+  container.style.top = '0';
+  container.style.width = '920px';
+  container.style.background = '#ffffff';
+  container.style.color = '#000000';
+  container.style.zIndex = '-1';
+  container.style.pointerEvents = 'none';
+  document.body.appendChild(container);
+
+  const root = createRoot(container);
+
+  try {
+    root.render(
+      React.createElement(PrintableReport, {
+        config: exportConfig,
+        currentMonthName: monthName,
+        currentYear: year,
+        currentMonthIndex: monthIndex,
+        monthKey,
+        habits: monthData.habits,
+        logs: monthData.logs,
+        deadlines: monthData.deadlines,
+        weeklyTasks: monthData.weeklyTasks,
+        daysInMonth,
+        username,
+        forceVisible: true,
+      })
+    );
+
+    // Wait for React commit and SVG layout settle
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          setTimeout(resolve, 120);
+        });
+      });
+    });
+
+    const targetEl = (container.firstElementChild as HTMLElement) || container;
+    const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([
+      import('html2canvas'),
+      import('jspdf'),
+    ]);
+
+    const canvasPromise = html2canvas(targetEl, {
+      scale: 2,
+      backgroundColor: '#ffffff',
+      useCORS: false,
+      logging: false,
+      windowWidth: 920,
+      onclone: (clonedDoc) => {
+        // Prevent html2canvas from stalling on external Google Fonts stylesheets
+        clonedDoc.querySelectorAll('link[href*="fonts.googleapis.com"]').forEach((el) => el.remove());
+      },
+    });
+
+    const canvas = await Promise.race([
+      canvasPromise,
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('PDF canvas capture timed out after 12s.')), 12000)
+      ),
+    ]);
+
+    const doc = new jsPDF({
+      orientation: 'portrait',
+      unit: 'mm',
+      format: 'a4',
+    });
+
+    const pageW = 210;
+    const pageH = 297;
+    const margin = 10;
+    const printableW = pageW - margin * 2; // 190mm
+    const printableH = pageH - margin * 2; // 277mm
+
+    const imgW = canvas.width;
+    const imgH = canvas.height;
+    const mmPerPx = printableW / imgW;
+    const totalPdfHeightMm = imgH * mmPerPx;
+
+    if (totalPdfHeightMm <= printableH) {
+      const imgData = canvas.toDataURL('image/png');
+      doc.addImage(imgData, 'PNG', margin, margin, printableW, totalPdfHeightMm);
+    } else {
+      // Slice canvas cleanly across A4 portrait pages
+      const pageSliceHeightPx = Math.floor(printableH / mmPerPx);
+      let offsetY = 0;
+      let pageIndex = 0;
+
+      while (offsetY < imgH) {
+        const sliceH = Math.min(pageSliceHeightPx, imgH - offsetY);
+        const pageCanvas = document.createElement('canvas');
+        pageCanvas.width = imgW;
+        pageCanvas.height = sliceH;
+        const ctx = pageCanvas.getContext('2d');
+        if (ctx) {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, imgW, sliceH);
+          ctx.drawImage(canvas, 0, offsetY, imgW, sliceH, 0, 0, imgW, sliceH);
+        }
+        const sliceData = pageCanvas.toDataURL('image/png');
+        const sliceHeightMm = sliceH * mmPerPx;
+        if (pageIndex > 0) doc.addPage();
+        doc.addImage(sliceData, 'PNG', margin, margin, printableW, sliceHeightMm);
+
+        offsetY += sliceH;
+        pageIndex++;
+      }
+    }
+
+    const dataUri = doc.output('datauristring');
+    return {
+      filename: `TIME_Habit_Report_${monthName}_${year}.pdf`,
+      contentBase64: dataUriToBase64(dataUri),
+    };
+  } finally {
+    root.unmount();
+    if (container.parentNode) {
+      container.parentNode.removeChild(container);
+    }
+  }
+}
