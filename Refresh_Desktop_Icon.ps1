@@ -38,9 +38,9 @@ if (Test-Path $manifestIconsDir) {
     if (Test-Path $icon512) { Copy-Item -Path $icon512 -Destination (Join-Path $manifestIconsDir '512.png') -Force }
 }
 
-# 3. Update Desktop & Project TIME.lnk shortcuts so their IconLocation tracks public\desktop_icon.ico directly
-$edgeProxy = 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge_proxy.exe'
-$edgeWorkDir = 'C:\Program Files (x86)\Microsoft\Edge\Application'
+# 3. Update Desktop & Project TIME.lnk shortcuts to launch silently (zero terminal window) with public\desktop_icon.ico
+$wscriptExe = "$env:WINDIR\System32\wscript.exe"
+$silentVbs = Join-Path $projectRoot 'Launch_TIME_Silent.vbs'
 $desktopDir = [Environment]::GetFolderPath('Desktop')
 
 $shortcutPaths = @(
@@ -52,17 +52,17 @@ $wsh = New-Object -ComObject WScript.Shell
 foreach ($lnkPath in $shortcutPaths) {
     if (-not $lnkPath) { continue }
     $sc = $wsh.CreateShortcut($lnkPath)
-    if (Test-Path $edgeProxy) {
-        $sc.TargetPath = $edgeProxy
-        $sc.Arguments = '--profile-directory=Default --app-id=bcmoapcalnlobkogngbckdeaabbinlen --app-url=http://127.0.0.1:5174/ --app-launch-source=4'
-        $sc.WorkingDirectory = $edgeWorkDir
+    if (Test-Path $silentVbs) {
+        $sc.TargetPath = $wscriptExe
+        $sc.Arguments = "`"$silentVbs`""
+        $sc.WorkingDirectory = $projectRoot
     } else {
         $sc.TargetPath = "$env:WINDIR\explorer.exe"
         $sc.Arguments = 'shell:AppsFolder\127.0.0.1-9BBB1E10_tz517vvf8m8yt!App'
         $sc.WorkingDirectory = $projectRoot
     }
     $sc.IconLocation = "$sourceIco,0"
-    $sc.Description = 'TIME Chronometer'
+    $sc.Description = 'TIME Chronometer (Direct Silent App)'
     $sc.Save()
 }
 

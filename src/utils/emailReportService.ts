@@ -127,6 +127,10 @@ export async function sendMonthlyEmailReport(params: {
     throw new Error('Select at least one PDF report attachment (Habit Tracker or 24h Time Diary).');
   }
 
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    throw new Error('You are offline. Local PDF Export works offline, but sending emails requires an internet connection.');
+  }
+
   const attachments: GeneratedPdfAttachment[] = [];
 
   if (config.includeHabitPdf) {
@@ -191,6 +195,9 @@ export async function sendMonthlyEmailReport(params: {
 export async function runScheduledEmailChecks(
   username: string
 ): Promise<{ sentKeys: string[]; error?: string }> {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return { sentKeys: [] };
+  }
   const config = loadEmailReportConfig();
   const targets = getPendingReportMonths(config);
   if (targets.length === 0) return { sentKeys: [] };

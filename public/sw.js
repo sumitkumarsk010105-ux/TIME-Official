@@ -1,15 +1,20 @@
-const CACHE_NAME = 'time-tracker-v2';
+const CACHE_NAME = 'time-tracker-offline-v3';
 
-// Static assets to pre-cache on install
+// Static assets + build-injected bundle chunks to pre-cache on install
 const PRECACHE_URLS = [
   '/',
   '/index.html',
-  '/manifest.json',
-  '/favicon-tab.png?v=301',
+  '/manifest.json?v=2',
+  '/favicon-tab.png?v=400',
+  '/favicon-32.png?v=400',
+  '/favicon.png?v=400',
+  '/favicon.ico?v=400',
+  '/desktop_icon.ico?v=400',
+  '/icon-192.png?v=400',
   '/icon-192.png',
   '/icon-512.png',
-  '/desktop_icon.ico?v=301',
-  '/logo.png?v=105',
+  '/logo.png?v=108',
+  /* __BUILD_ASSETS__ */
 ];
 
 // Install Event: pre-cache core application shell

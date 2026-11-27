@@ -256,17 +256,6 @@ export const TimelineView = React.memo<TimelineViewProps>(({
             <div className="flex items-center p-0.5 rounded-full bg-stone-100 dark:bg-zinc-800 border border-stone-200 dark:border-zinc-700 text-xs font-mono">
               <button
                 type="button"
-                onClick={() => onChangeTimeFormat('24h')}
-                className={`px-2.5 py-0.5 rounded-full transition-all ${
-                  timeFormat === '24h'
-                    ? 'bg-stone-900 text-white dark:bg-white dark:text-zinc-950 font-medium shadow-xs'
-                    : 'text-stone-500 hover:text-stone-900 dark:hover:text-stone-100'
-                }`}
-              >
-                24h
-              </button>
-              <button
-                type="button"
                 onClick={() => onChangeTimeFormat('12h')}
                 className={`px-2.5 py-0.5 rounded-full transition-all ${
                   timeFormat === '12h'
@@ -275,6 +264,17 @@ export const TimelineView = React.memo<TimelineViewProps>(({
                 }`}
               >
                 12h
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeTimeFormat('24h')}
+                className={`px-2.5 py-0.5 rounded-full transition-all ${
+                  timeFormat === '24h'
+                    ? 'bg-stone-900 text-white dark:bg-white dark:text-zinc-950 font-medium shadow-xs'
+                    : 'text-stone-500 hover:text-stone-900 dark:hover:text-stone-100'
+                }`}
+              >
+                24h
               </button>
             </div>
           )}

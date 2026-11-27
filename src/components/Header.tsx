@@ -132,7 +132,7 @@ export const Header: React.FC<HeaderProps> = ({
     now.getFullYear() === currentYear && now.getMonth() === currentMonthIndex;
 
   return (
-    <header className="no-print sticky top-0 z-40 w-full border-b border-stone-300 dark:border-zinc-700/80 bg-white/95 dark:bg-paper-darkcard/95 backdrop-blur-md transition-colors shadow-[0_1px_4px_rgba(0,0,0,0.04)]">
+    <header className="no-print sticky top-0 z-40 w-full border-b border-stone-400/40 dark:border-zinc-700/80 bg-[#EAE3D5]/95 dark:bg-paper-darkcard/95 backdrop-blur-md transition-colors shadow-[0_1px_4px_rgba(0,0,0,0.04)]">
       {/* ================= DESKTOP HEADER (md and above) ================= */}
       <div className="hidden md:flex max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 items-center justify-between gap-4">
         {/* Left: Brand Identity & Precision App Switcher */}

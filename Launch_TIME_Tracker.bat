@@ -1,5 +1,2 @@
 @echo off
-title TIME Tracker Server
-cd /d "c:\Circular tracker"
-start "" "http://localhost:5174/"
-npx vite --host 0.0.0.0 --port 5174
+wscript.exe "C:\Circular tracker\Launch_TIME_Silent.vbs"

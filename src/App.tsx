@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { triggerConfetti } from './utils/confetti';
 import { Plus, Search, X } from 'lucide-react';
+import { CURATED_QUOTES, getDailyQuoteIndex } from './data/quotes';
+import { QuoteBanner } from './components/QuoteBanner';
 import type {
   Habit,
   HabitLog,
@@ -233,6 +235,13 @@ export const App: React.FC = () => {
 
   // Compact Habit Search Query
   const [habitSearchQuery, setHabitSearchQuery] = useState('');
+
+  // Daily Curated Quote Index (rotates daily offline, clickable to cycle)
+  const [quoteIndex, setQuoteIndex] = useState<number>(() => getDailyQuoteIndex());
+  const activeQuote = CURATED_QUOTES[quoteIndex % CURATED_QUOTES.length];
+  const handleNextQuote = () => {
+    setQuoteIndex((prev) => (prev + 1) % CURATED_QUOTES.length);
+  };
 
   // App Security Passcode Lock
   const [securityConfig, setSecurityConfig] = useState<SecurityConfig>(() => {
@@ -935,11 +944,13 @@ export const App: React.FC = () => {
       triggerCheck();
     };
     window.addEventListener('focus', onFocus);
+    window.addEventListener('online', onFocus);
 
     return () => {
       clearTimeout(initTimer);
       clearInterval(hourlyTimer);
       window.removeEventListener('focus', onFocus);
+      window.removeEventListener('online', onFocus);
     };
   }, [emailReportConfig.enabled, isAppLocked, user.username, currentRealTime]);
 
@@ -993,8 +1004,8 @@ export const App: React.FC = () => {
       {appMode === 'radial' && (
         <main className="no-print flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
           {/* Month Masthead */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-stone-300 dark:border-stone-800/80 pb-5">
-            <div>
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-stone-300 dark:border-stone-800/80 pb-5">
+            <div className="flex-shrink-0">
               <div className="flex items-center gap-2 mb-1">
                 <span className="font-sans text-xs text-sky-700 dark:text-sky-300 uppercase tracking-[0.2em] font-bold">
                   Observation Cycle · {monthKey}
@@ -1009,7 +1020,14 @@ export const App: React.FC = () => {
               </h1>
             </div>
 
-            <div className="flex items-stretch sm:items-center gap-2 w-full sm:w-auto">
+            {/* Middle Blank-Space Quote Slot */}
+            <QuoteBanner
+              quote={activeQuote}
+              onNext={handleNextQuote}
+              className="flex-1 min-w-0 max-w-2xl"
+            />
+
+            <div className="flex items-stretch sm:items-center gap-2 w-full lg:w-auto flex-shrink-0">
               {/* Compact Minimalist Habit Search */}
               <div className="relative flex-1 sm:flex-initial flex items-center">
                 <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 pointer-events-none" />
@@ -1115,24 +1133,31 @@ export const App: React.FC = () => {
       {/* MODE 2: 24-HOUR TIME DIARY (ChronoInk)                    */}
       {/* ========================================================= */}
       {appMode === 'chrono' && (
-        <main className="no-print flex-1 max-w-5xl xl:max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-6">
+        <main className="no-print flex-1 max-w-5xl xl:max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5">
           <React.Suspense fallback={null}>
             {chronoTab === 'timelog' && (
-              <TimelineView
-                currentDate={chronoDate}
-                onChangeDate={setChronoDate}
-                activities={chronoActivities}
-                timeFormat={chronoProfile.timeFormat}
-                onChangeTimeFormat={(fmt) => {
-                  const updated = { ...chronoProfile, timeFormat: fmt };
-                  setChronoProfile(updated);
-                  saveTimeDiaryProfile(updated);
-                }}
-                onOpenCreate={handleOpenCreateActivity}
-                onOpenEdit={handleOpenEditActivity}
-                onUpdateActivityTimes={handleUpdateActivityTimes}
-                onClearDay={handleClearDay}
-              />
+              <>
+                <QuoteBanner
+                  quote={activeQuote}
+                  onNext={handleNextQuote}
+                  className="w-full"
+                />
+                <TimelineView
+                  currentDate={chronoDate}
+                  onChangeDate={setChronoDate}
+                  activities={chronoActivities}
+                  timeFormat={chronoProfile.timeFormat}
+                  onChangeTimeFormat={(fmt) => {
+                    const updated = { ...chronoProfile, timeFormat: fmt };
+                    setChronoProfile(updated);
+                    saveTimeDiaryProfile(updated);
+                  }}
+                  onOpenCreate={handleOpenCreateActivity}
+                  onOpenEdit={handleOpenEditActivity}
+                  onUpdateActivityTimes={handleUpdateActivityTimes}
+                  onClearDay={handleClearDay}
+                />
+              </>
             )}
 
             {chronoTab === 'analytics' && (
@@ -1141,6 +1166,8 @@ export const App: React.FC = () => {
                 activities={chronoActivities}
                 timeFormat={chronoProfile.timeFormat}
                 userName={user.username}
+                quote={activeQuote}
+                onNextQuote={handleNextQuote}
               />
             )}
           </React.Suspense>

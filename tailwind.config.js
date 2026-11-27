@@ -8,23 +8,23 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        serif: ['"Newsreader"', '"Playfair Display"', '"Cormorant Garamond"', 'Georgia', 'serif'],
-        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+        serif: ['"Instrument Serif"', 'Georgia', 'serif'],
+        sans: ['"Inter Tight"', 'system-ui', '-apple-system', 'sans-serif'],
         mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
       },
       colors: {
         paper: {
-          light: '#EFECE6',
-          cream: '#F7F4EE',
+          light: '#E4DDD0',
+          cream: '#EFE9DD',
           dark: '#0B0C0E',
-          card: '#FAF8F5',
+          card: '#EFE9DD',
           darkcard: '#16181D',
           darksub: '#21232A',
         },
         ink: {
-          primary: '#141312',
-          secondary: '#57534E',
-          muted: '#8C857B',
+          primary: '#26221E',
+          secondary: '#524B42',
+          muted: '#766E63',
           darkprimary: '#F5F4F0',
           darksecondary: '#A8A29E',
           darkmuted: '#78716C',

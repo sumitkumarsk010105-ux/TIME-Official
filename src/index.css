@@ -4,16 +4,16 @@
 
 @layer base {
   :root {
-    --bg-paper: #EDE9E1; /* Crisp Luxury Cream - Clean & luminous without blinding glare */
-    --card-paper: #FAF8F5; /* Crisp Silk Ivory Cards - Fresh, distinct, zero eye strain */
-    --border-paper: rgba(30, 27, 24, 0.32); /* Strong, defined, crystal-clear borders */
-    --border-paper-inner: rgba(30, 27, 24, 0.20); /* Visible inner dividing lines */
-    --ink-primary: #181614; /* Deep rich espresso ink - sharp readability */
-    --ink-secondary: #4A4640;
-    --ink-muted: #6E6860;
-    --ruled-line: rgba(100, 90, 80, 0.18); /* Crisp visible grid and timeline lines */
-    --gilt-accent: #B45309;
-    --horo-lapis: #0284C7;
+    --bg-paper: #E4DDD0; /* Soothing Warm Oat/Sandstone - Zero harsh glare */
+    --card-paper: #EFE9DD; /* Matte Warm Parchment Cards - Easy on the eyes */
+    --border-paper: rgba(45, 38, 30, 0.16); /* Soft, refined editorial borders */
+    --border-paper-inner: rgba(45, 38, 30, 0.10); /* Gentle inner dividing lines */
+    --ink-primary: #26221E; /* Warm deep charcoal-espresso - soft readability */
+    --ink-secondary: #524B42;
+    --ink-muted: #766E63;
+    --ruled-line: rgba(90, 78, 65, 0.15); /* Gentle grid and timeline lines */
+    --gilt-accent: #A16207;
+    --horo-lapis: #0369A1;
     --horo-oxblood: #BE123C;
     --horo-sage: #15803D;
   }
@@ -50,6 +50,22 @@
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+}
+
+/* Eliminate blinding #FFFFFF flashes in Light Mode while leaving Dark Mode & Print untouched */
+html:not(.dark) .bg-white {
+  background-color: #F4EFE5 !important;
+}
+html:not(.dark) .bg-white\/95 {
+  background-color: rgba(234, 227, 213, 0.95) !important;
+}
+html:not(.dark) .bg-white\/80 {
+  background-color: rgba(244, 239, 229, 0.85) !important;
+}
+html:not(.dark) .bg-stone-50,
+html:not(.dark) .bg-stone-50\/70,
+html:not(.dark) .bg-stone-50\/50 {
+  background-color: rgba(226, 219, 206, 0.55) !important;
 }
 
 /* Master Haute Horlogerie Card Architecture - Pure Tactile Craftsmanship, Zero Neon */

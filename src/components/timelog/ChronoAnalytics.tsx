@@ -10,6 +10,8 @@ import type { Activity } from '../../types/timelog';
 import type { CategoryId } from '../../types';
 import { loadDayActivities } from '../../utils/timelogStorage';
 import { buildTimeDiaryPdfDocument } from '../../utils/pdfGenerators';
+import type { CuratedQuote } from '../../data/quotes';
+import { QuoteBanner } from '../QuoteBanner';
 
 function formatToDDMMYYYY(dateStr: string): string {
   if (!dateStr) return '';
@@ -25,12 +27,16 @@ interface ChronoAnalyticsProps {
   activities: Activity[];
   timeFormat?: '24h' | '12h';
   userName?: string;
+  quote?: CuratedQuote;
+  onNextQuote?: () => void;
 }
 
 export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
   currentDate,
   activities,
   userName = 'Traveler',
+  quote,
+  onNextQuote,
 }) => {
   const [selectedPreset, setSelectedPreset] = useState<'today' | 7 | 14 | 30 | 'custom'>(7);
   const [customStartDate, setCustomStartDate] = useState(() => {
@@ -703,8 +709,8 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
   return (
     <div className="space-y-6">
       {/* Top Header Toolbar */}
-      <div className="flex items-center justify-between gap-3 pb-2 border-b border-stone-200 dark:border-zinc-800">
-        <div>
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-3 border-b border-stone-200 dark:border-zinc-800">
+        <div className="flex-shrink-0">
           <h2 className="font-serif text-xl sm:text-2xl font-bold text-ink-primary dark:text-ink-darkprimary flex items-center gap-2">
             <span>Executive Performance Dashboard</span>
           </h2>
@@ -712,6 +718,14 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
             Unified Single-View · Daily Breakdown & Multi-Day Momentum
           </p>
         </div>
+
+        {quote && onNextQuote && (
+          <QuoteBanner
+            quote={quote}
+            onNext={onNextQuote}
+            className="flex-1 min-w-0 max-w-xl"
+          />
+        )}
       </div>
 
       {/* ================= SECTION 1: TODAY AT A GLANCE ================= */}

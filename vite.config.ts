@@ -38,6 +38,34 @@ function staticCompressionPlugin(): Plugin {
       }
 
       walkAndCompress(distDir)
+
+      // Inject all built assets into dist/sw.js for 100% complete offline precaching
+      const swPath = path.join(distDir, 'sw.js')
+      if (fs.existsSync(swPath)) {
+        const assetUrls: string[] = []
+        function collectAssets(dir: string) {
+          for (const entry of fs.readdirSync(dir)) {
+            const full = path.join(dir, entry)
+            if (fs.statSync(full).isDirectory()) {
+              collectAssets(full)
+            } else if (
+              /\.(js|css|woff2?|ttf|svg|png|ico)$/i.test(entry) &&
+              !/\.(gz|br)$/i.test(entry) &&
+              full !== swPath
+            ) {
+              const rel = '/' + path.relative(distDir, full).replace(/\\/g, '/')
+              assetUrls.push(rel)
+            }
+          }
+        }
+        collectAssets(distDir)
+        const swContent = fs.readFileSync(swPath, 'utf8')
+        const injected = swContent.replace(
+          '/* __BUILD_ASSETS__ */',
+          assetUrls.map((u) => JSON.stringify(u)).join(',\n  ')
+        )
+        fs.writeFileSync(swPath, injected)
+      }
     },
   }
 }
@@ -46,7 +74,7 @@ function staticCompressionPlugin(): Plugin {
 export default defineConfig({
   plugins: [react(), localDbPlugin(), staticCompressionPlugin()],
   server: {
-    host: true, // Listen on all network interfaces so mobile on same Wi-Fi can open it
+    host: '127.0.0.1', // Strictly local to this machine only (not exposed on Wi-Fi/LAN)
     port: 5174,
   },
   build: {

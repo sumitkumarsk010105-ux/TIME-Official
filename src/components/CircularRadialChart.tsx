@@ -36,13 +36,13 @@ const TOTAL_ARC_DEG = 280;
 const START_ANGLE_RAD = (START_ANGLE_DEG * Math.PI) / 180;
 const TOTAL_ARC_RAD = (TOTAL_ARC_DEG * Math.PI) / 180;
 
-// Compact balanced Ring Dimensions: fits elegantly into cards without vertical elongation
+// Contiguous Concentric Ring Dimensions: uniform 27px thickness, zero gaps between rings
 const RING_CONFIG = [
-  { inner: 90, outer: 114 },   // Ring 1 (Habit 1) - thickness 24px
-  { inner: 118, outer: 142 },  // Ring 2 (Habit 2) - thickness 24px
-  { inner: 146, outer: 170 },  // Ring 3 (Habit 3) - thickness 24px
-  { inner: 174, outer: 198 },  // Ring 4 (Habit 4) - thickness 24px
-  { inner: 202, outer: 226 },  // Ring 5 (Habit 5) - thickness 24px
+  { inner: 90, outer: 117 },   // Ring 1 (Habit 1) - 27px
+  { inner: 117, outer: 144 },  // Ring 2 (Habit 2) - 27px
+  { inner: 144, outer: 171 },  // Ring 3 (Habit 3) - 27px
+  { inner: 171, outer: 198 },  // Ring 4 (Habit 4) - 27px
+  { inner: 198, outer: 225 },  // Ring 5 (Habit 5) - 27px
 ];
 
 function arcPoint(cx: number, cy: number, r: number, angleRad: number) {
@@ -114,6 +114,37 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
   }, [year, monthIndex]);
 
   const angleStep = TOTAL_ARC_RAD / daysInMonth;
+
+  // Precompute all 150 wedge SVG paths & perimeter positions once per daysInMonth
+  const { ringWedges, dayDividers, perimeterPositions } = useMemo(() => {
+    const rw = RING_CONFIG.map((ring) =>
+      Array.from({ length: daysInMonth }, (_, dayIdx) => {
+        const startRad = START_ANGLE_RAD + dayIdx * angleStep;
+        const endRad = startRad + angleStep;
+        const midRad = (startRad + endRad) / 2;
+        const midR = (ring.inner + ring.outer) / 2;
+        return {
+          wedgePath: describeWedge(50, 0, ring.inner, ring.outer, startRad, endRad),
+          centerPoint: arcPoint(50, 0, midR, midRad),
+        };
+      })
+    );
+    const dd = Array.from({ length: daysInMonth + 1 }, (_, idx) => {
+      const rad = START_ANGLE_RAD + idx * angleStep;
+      return {
+        pInner: arcPoint(50, 0, RING_CONFIG[0].inner, rad),
+        pOuter: arcPoint(50, 0, RING_CONFIG[4].outer, rad),
+      };
+    });
+    const pp = Array.from({ length: daysInMonth }, (_, dayIdx) => {
+      const midRad = START_ANGLE_RAD + (dayIdx + 0.5) * angleStep;
+      return {
+        pos: arcPoint(50, 0, 250, midRad),
+        deg: (midRad * 180) / Math.PI + 90,
+      };
+    });
+    return { ringWedges: rw, dayDividers: dd, perimeterPositions: pp };
+  }, [daysInMonth, angleStep]);
 
   // Efficiency / Progress calculations
   let totalTrackableCells = 0;
@@ -331,15 +362,15 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
 
             return (
               <g key={`habit-ext-${idx}`} className="group/line">
-                {/* Baseline ruled guideline extending from dial */}
+                {/* Baseline ruled guideline extending from dial (underneath text, after sequence coin) */}
                 <line
-                  x1={lineXStart}
-                  y1={lineY + 4}
+                  x1={lineXStart + 30}
+                  y1={lineY + 9}
                   x2={lineXEnd}
-                  y2={lineY + 4}
+                  y2={lineY + 9}
                   stroke="currentColor"
                   className="text-stone-300 dark:text-zinc-700/80"
-                  strokeWidth="1.2"
+                  strokeWidth="1"
                 />
 
                 {/* Sequence Coin [1..5] */}
@@ -379,7 +410,7 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
                     </g>
                     {/* Delete Habit Trash Icon */}
                     <g
-                      className="cursor-pointer opacity-35 hover:opacity-100 transition-opacity"
+                      className="cursor-pointer opacity-80 hover:opacity-100 transition-opacity"
                       onClick={(e) => {
                         e.stopPropagation();
                         onDeleteHabit(habit.id);
@@ -387,17 +418,17 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
                     >
                       <title>Delete Habit: {habit.name}</title>
                       <circle
-                        cx={lineXEnd - 12}
+                        cx={lineXEnd - 14}
                         cy={lineY}
-                        r="9"
+                        r="11"
                         fill="transparent"
-                        className="hover:fill-red-500/10"
+                        className="hover:fill-red-500/15"
                       />
                       <path
-                        d={`M ${lineXEnd - 16} ${lineY - 4} h 8 M ${lineXEnd - 14} ${lineY - 4} v -1.5 h 4 v 1.5 M ${lineXEnd - 15} ${lineY - 4} l 0.7 7 h 4.6 l 0.7 -7`}
+                        d={`M ${lineXEnd - 19.5} ${lineY - 5} h 11 M ${lineXEnd - 16.5} ${lineY - 5} v -2 h 5 v 2 M ${lineXEnd - 18} ${lineY - 5} l 0.9 9.5 h 6.2 l 0.9 -9.5`}
                         fill="none"
-                        stroke="#ef4444"
-                        strokeWidth="1.3"
+                        stroke="#dc2626"
+                        strokeWidth="1.7"
                         strokeLinecap="round"
                         strokeLinejoin="round"
                       />
@@ -436,31 +467,25 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
                 {/* Day wedges around the arc */}
                 {Array.from({ length: daysInMonth }, (_, dayIdx) => {
                   const day = dayIdx + 1;
-                  const startRad = START_ANGLE_RAD + dayIdx * angleStep;
-                  const endRad = startRad + angleStep;
-                  const wedgePath = describeWedge(cx, cy, ring.inner, ring.outer, startRad, endRad);
+                  const { wedgePath, centerPoint } = ringWedges[ringIdx][dayIdx];
 
                   const { status, isBeforeCreation } = habit
                     ? getEffectiveCellStatus(habit, day, monthKey, logs[habit.id]?.[day])
                     : { status: 'blank' as CellState, isBeforeCreation: false };
 
-                  let cellFillClass = 'fill-white dark:fill-zinc-950/80';
-                  let cellStrokeClass = 'stroke-stone-300 dark:stroke-zinc-800';
+                  let cellFillClass = 'fill-[#F5F0E6] dark:fill-zinc-950/80';
+                  let cellStrokeClass = 'stroke-[#D3CABD] dark:stroke-zinc-800';
 
                   if (status === 'completed') {
-                    cellFillClass = 'fill-[#0284C7] dark:fill-sky-500';
-                    cellStrokeClass = 'stroke-[#0369A1] dark:stroke-sky-400';
+                    cellFillClass = 'fill-[#0369A1] dark:fill-sky-500';
+                    cellStrokeClass = 'stroke-[#075985] dark:stroke-sky-400';
                   } else if (status === 'missed') {
                     cellFillClass = 'fill-[#BE123C] dark:fill-rose-600';
                     cellStrokeClass = 'stroke-[#9F1239] dark:stroke-rose-500';
                   } else if (isBeforeCreation) {
-                    cellFillClass = 'fill-[#F5F5F4] dark:fill-zinc-900/90';
-                    cellStrokeClass = 'stroke-stone-200 dark:stroke-zinc-800/80';
+                    cellFillClass = 'fill-[#E6DFD3] dark:fill-zinc-900/90';
+                    cellStrokeClass = 'stroke-[#D3CABD] dark:stroke-zinc-800/80';
                   }
-
-                  const midRad = (startRad + endRad) / 2;
-                  const midR = (ring.inner + ring.outer) / 2;
-                  const centerPoint = arcPoint(cx, cy, midR, midRad);
 
                   return (
                     <g
@@ -505,12 +530,7 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
           })}
 
           {/* Radial Day Separator Lines across all concentric tracks */}
-          {Array.from({ length: daysInMonth + 1 }, (_, idx) => {
-            const rad = START_ANGLE_RAD + idx * angleStep;
-            const pInner = arcPoint(cx, cy, RING_CONFIG[0].inner, rad);
-            const pOuter = arcPoint(cx, cy, RING_CONFIG[4].outer, rad);
-
-            return (
+          {dayDividers.map(({ pInner, pOuter }, idx) => (
               <line
                 key={`day-div-${idx}`}
                 x1={pInner.x}
@@ -521,8 +541,7 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
                 strokeWidth={idx === 0 || idx === daysInMonth ? 2 : 0.8}
                 className="dark:stroke-zinc-600 pointer-events-none"
               />
-            );
-          })}
+          ))}
 
           {/* Outer Perimeter Bezel Track for Day Numbers with Subtle Accent */}
           <path
@@ -534,14 +553,9 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
           />
 
           {/* Precision Perimeter Day Numbers (01, 02, ... 31) Completely Outside the Arc */}
-          {Array.from({ length: daysInMonth }, (_, dayIdx) => {
+          {perimeterPositions.map(({ pos, deg }, dayIdx) => {
             const day = dayIdx + 1;
-            const midRad = START_ANGLE_RAD + (dayIdx + 0.5) * angleStep;
-            const pos = arcPoint(cx, cy, 250, midRad);
             const isToday = day === currentDay;
-
-            // Rotation angle to keep digits gracefully aligned along the perimeter
-            const deg = (midRad * 180) / Math.PI + 90;
 
             return (
               <g
