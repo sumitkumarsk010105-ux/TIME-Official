@@ -127,7 +127,7 @@ export const AddHabitModal: React.FC<AddHabitModalProps> = ({
             <div className="p-3 rounded-xl border border-stone-200 dark:border-zinc-700/80 bg-stone-50 dark:bg-zinc-800/50 space-y-1.5">
               <div className="flex items-center justify-between">
                 <label className="text-xs font-sans font-medium text-ink-primary dark:text-ink-darkprimary flex items-center gap-1.5">
-                  <Calendar className="w-3.5 h-3.5 text-sky-500" />
+                  <Calendar className="w-3.5 h-3.5 text-[#D2AF26]" />
                   <span>Track Starting From</span>
                 </label>
                 <div className="flex items-center gap-1.5">

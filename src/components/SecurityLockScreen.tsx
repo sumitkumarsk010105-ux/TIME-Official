@@ -67,7 +67,7 @@ export const SecurityLockScreen: React.FC<SecurityLockScreenProps> = ({
   return (
     <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center p-4 bg-[#09090b] text-stone-100 select-none animate-in fade-in duration-200">
       {/* Subtle luxury ambient backlight */}
-      <div className="absolute w-72 h-72 rounded-full bg-amber-500/5 blur-3xl pointer-events-none" />
+      <div className="absolute w-72 h-72 rounded-full bg-[#D2AF26]/5 blur-3xl pointer-events-none" />
 
       <div className="relative w-full max-w-xs flex flex-col items-center text-center space-y-6">
         {/* Brand Icon & Logo - Clean Floating Silhouette without any box */}
@@ -76,14 +76,14 @@ export const SecurityLockScreen: React.FC<SecurityLockScreenProps> = ({
             <img
               src="/logo.png?v=108"
               alt="TIME Logo"
-              className="w-14 h-14 object-contain drop-shadow-[0_2px_12px_rgba(250,213,145,0.35)]"
+              className="w-14 h-14 object-contain drop-shadow-[0_2px_12px_rgba(210,175,38,0.35)]"
             />
           </div>
-          <h1 className="font-serif font-black text-2xl tracking-[0.16em] text-[#FAD591] uppercase">
+          <h1 className="font-serif font-black text-2xl tracking-[0.16em] text-[#D2AF26] uppercase">
             TIME
           </h1>
           <p className="text-xs font-mono uppercase tracking-widest text-stone-400 flex items-center gap-1.5">
-            <Lock className="w-3.5 h-3.5 text-amber-500" />
+            <Lock className="w-3.5 h-3.5 text-[#D2AF26]" />
             <span>App Locked · Enter Passcode</span>
           </p>
         </div>
@@ -95,7 +95,7 @@ export const SecurityLockScreen: React.FC<SecurityLockScreenProps> = ({
               key={i}
               className={`w-3.5 h-3.5 rounded-full border transition-all duration-150 ${
                 i < enteredPin.length
-                  ? 'bg-amber-400 border-amber-300 shadow-[0_0_12px_rgba(245,158,11,0.5)] scale-110'
+                  ? 'bg-[#D2AF26] border-[#D2AF26] shadow-[0_0_12px_rgba(210,175,38,0.5)] scale-110'
                   : error
                   ? 'border-rose-500 bg-rose-500/20 animate-shake'
                   : 'border-stone-700 bg-stone-900/80'
@@ -119,7 +119,7 @@ export const SecurityLockScreen: React.FC<SecurityLockScreenProps> = ({
               key={digit}
               type="button"
               onClick={() => handleKeyPress(digit)}
-              className="h-14 rounded-full bg-stone-900/90 hover:bg-stone-800 active:bg-amber-500/20 border border-stone-800/80 active:border-amber-500/60 font-mono text-xl font-medium text-stone-100 transition-all active:scale-95 shadow-sm"
+              className="h-14 rounded-full bg-stone-900/90 hover:bg-stone-800 active:bg-[#D2AF26]/20 border border-stone-800/80 active:border-[#D2AF26]/60 font-mono text-xl font-medium text-stone-100 transition-all active:scale-95 shadow-sm"
             >
               {digit}
             </button>
@@ -134,7 +134,7 @@ export const SecurityLockScreen: React.FC<SecurityLockScreenProps> = ({
           <button
             type="button"
             onClick={() => handleKeyPress('0')}
-            className="h-14 rounded-full bg-stone-900/90 hover:bg-stone-800 active:bg-amber-500/20 border border-stone-800/80 active:border-amber-500/60 font-mono text-xl font-medium text-stone-100 transition-all active:scale-95 shadow-sm"
+            className="h-14 rounded-full bg-stone-900/90 hover:bg-stone-800 active:bg-[#D2AF26]/20 border border-stone-800/80 active:border-[#D2AF26]/60 font-mono text-xl font-medium text-stone-100 transition-all active:scale-95 shadow-sm"
           >
             0
           </button>
@@ -160,7 +160,7 @@ export const SecurityLockScreen: React.FC<SecurityLockScreenProps> = ({
                 Forgot passcode? View Hint
               </button>
             ) : (
-              <p className="text-xs font-mono text-amber-400/90 bg-amber-500/10 border border-amber-500/20 px-3 py-1.5 rounded-lg">
+              <p className="text-xs font-mono text-[#D2AF26] bg-[#D2AF26]/10 border border-[#D2AF26]/25 px-3 py-1.5 rounded-lg">
                 Hint: {hint}
               </p>
             )}

@@ -44,7 +44,6 @@ import { AddHabitModal } from './components/AddHabitModal';
 import { SecurityLockScreen } from './components/SecurityLockScreen';
 import { SecuritySettingsModal, SecurityConfig } from './components/SecuritySettingsModal';
 import { apiSyncUserData, apiGetUserData } from './utils/localSync';
-import { UpdateToast } from './components/UpdateToast';
 import {
   loadEmailReportConfig,
   runScheduledEmailChecks,
@@ -107,12 +106,18 @@ export const App: React.FC = () => {
   });
 
   const handleSwitchAppMode = (mode: ActiveAppMode) => {
+    setQuoteIndex((prev) => (prev + 1) % CURATED_QUOTES.length);
     setAppMode(mode);
     try {
       localStorage.setItem('active_app_mode', mode);
     } catch {
       // ignore
     }
+  };
+
+  const handleSwitchChronoTab = (tab: ChronoTab) => {
+    setQuoteIndex((prev) => (prev + 1) % CURATED_QUOTES.length);
+    setChronoTab(tab);
   };
 
   // User session state
@@ -987,7 +992,7 @@ export const App: React.FC = () => {
         }}
         onOpenPdfExport={() => setIsPdfModalOpen(true)}
         chronoTab={chronoTab}
-        onChangeChronoTab={setChronoTab}
+        onChangeChronoTab={handleSwitchChronoTab}
         user={user}
         onOpenAuth={() => setIsAuthModalOpen(true)}
         onSignOut={handleSignOut}
@@ -1099,7 +1104,7 @@ export const App: React.FC = () => {
           </div>
 
           {/* 2. BOTTOM: Monthly Analytics, Tasks & Deadlines, Weekly Recurring (Below the charts) */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start pt-2">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch pt-2">
             {/* Monthly Analytics */}
             <MonthlyAnalytics
               habits={habits}
@@ -1339,13 +1344,6 @@ export const App: React.FC = () => {
         )}
       </React.Suspense>
 
-      {/* PWA Update Available Toast */}
-      {isUpdateAvailable && (
-        <UpdateToast
-          onUpdate={handleApplyUpdate}
-          onDismiss={() => setIsUpdateAvailable(false)}
-        />
-      )}
     </div>
   );
 };

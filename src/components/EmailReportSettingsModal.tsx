@@ -176,7 +176,7 @@ export const EmailReportSettingsModal: React.FC<EmailReportSettingsModalProps> =
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 bg-stone-50/50 dark:bg-zinc-900/40 flex-shrink-0">
           <div className="flex items-center gap-2">
-            <Mail className="w-4 h-4 text-amber-500" />
+            <Mail className="w-4 h-4 text-[#D2AF26]" />
             <h3 className="font-serif font-bold text-base">Monthly Email Reports</h3>
           </div>
           <button
@@ -194,7 +194,7 @@ export const EmailReportSettingsModal: React.FC<EmailReportSettingsModalProps> =
           <div className="flex items-center justify-between p-3 rounded-xl bg-stone-100/60 dark:bg-zinc-900/60 border border-stone-200/80 dark:border-zinc-800">
             <div className="space-y-0.5 pr-3">
               <span className="font-semibold text-stone-900 dark:text-stone-100 flex items-center gap-1.5">
-                <CalendarClock className={`w-3.5 h-3.5 ${enabled ? 'text-amber-500' : 'text-stone-400'}`} />
+                <CalendarClock className={`w-3.5 h-3.5 ${enabled ? 'text-[#D2AF26]' : 'text-stone-400'}`} />
                 Auto-Send Monthly PDFs
               </span>
               <p className="text-[11px] text-stone-500 dark:text-stone-400">
@@ -214,7 +214,7 @@ export const EmailReportSettingsModal: React.FC<EmailReportSettingsModalProps> =
                 }}
                 className="sr-only peer"
               />
-              <div className="w-10 h-5 bg-stone-300 peer-focus:outline-none rounded-full peer dark:bg-zinc-800 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-stone-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-500"></div>
+              <div className="w-10 h-5 bg-stone-300 peer-focus:outline-none rounded-full peer dark:bg-zinc-800 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-stone-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#D2AF26]"></div>
             </label>
           </div>
 
@@ -238,7 +238,7 @@ export const EmailReportSettingsModal: React.FC<EmailReportSettingsModalProps> =
                   }
                 }}
                 placeholder="yourname@gmail.com"
-                className="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                className="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 focus:outline-none focus:ring-1 focus:ring-[#D2AF26]"
               />
             </div>
 
@@ -251,7 +251,7 @@ export const EmailReportSettingsModal: React.FC<EmailReportSettingsModalProps> =
                   href="https://myaccount.google.com/apppasswords"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 hover:underline flex items-center gap-1"
+                  className="text-[11px] font-semibold text-[#D2AF26] dark:text-[#D2AF26] hover:underline flex items-center gap-1"
                 >
                   <span>Get App Password</span>
                   <ExternalLink className="w-3 h-3" />
@@ -266,7 +266,7 @@ export const EmailReportSettingsModal: React.FC<EmailReportSettingsModalProps> =
                     setError(null);
                   }}
                   placeholder="xxxx xxxx xxxx xxxx"
-                  className="w-full px-3 py-2 pr-9 text-xs font-mono tracking-wider rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                  className="w-full px-3 py-2 pr-9 text-xs font-mono tracking-wider rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 focus:outline-none focus:ring-1 focus:ring-[#D2AF26]"
                 />
                 <button
                   type="button"
@@ -283,7 +283,7 @@ export const EmailReportSettingsModal: React.FC<EmailReportSettingsModalProps> =
                   href="https://myaccount.google.com/security"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-amber-600 dark:text-amber-400 hover:underline font-medium"
+                  className="text-[#D2AF26] dark:text-[#D2AF26] hover:underline font-medium"
                 >
                   Enable 2-Step Verification first ↗
                 </a>
@@ -298,7 +298,7 @@ export const EmailReportSettingsModal: React.FC<EmailReportSettingsModalProps> =
             </span>
 
             {/* Attachment 1: Habit Tracker */}
-            <label className="flex items-start gap-2.5 p-2.5 rounded-xl border border-stone-200/80 dark:border-zinc-800 bg-stone-50/50 dark:bg-zinc-900/40 cursor-pointer hover:border-amber-500/40 transition-colors">
+            <label className="flex items-start gap-2.5 p-2.5 rounded-xl border border-stone-200/80 dark:border-zinc-800 bg-stone-50/50 dark:bg-zinc-900/40 cursor-pointer hover:border-[#D2AF26]/40 transition-colors">
               <input
                 type="checkbox"
                 checked={includeHabitPdf}
@@ -306,7 +306,7 @@ export const EmailReportSettingsModal: React.FC<EmailReportSettingsModalProps> =
                   setIncludeHabitPdf(e.target.checked);
                   setError(null);
                 }}
-                className="mt-0.5 rounded border-stone-300 text-amber-500 focus:ring-amber-500"
+                className="mt-0.5 rounded border-stone-300 text-[#D2AF26] focus:ring-[#D2AF26]"
               />
               <div className="flex-1 min-w-0">
                 <div className="font-semibold text-stone-900 dark:text-stone-100 flex items-center gap-1.5">
@@ -320,7 +320,7 @@ export const EmailReportSettingsModal: React.FC<EmailReportSettingsModalProps> =
             </label>
 
             {/* Attachment 2: 24h Time Diary */}
-            <label className="flex items-start gap-2.5 p-2.5 rounded-xl border border-stone-200/80 dark:border-zinc-800 bg-stone-50/50 dark:bg-zinc-900/40 cursor-pointer hover:border-amber-500/40 transition-colors">
+            <label className="flex items-start gap-2.5 p-2.5 rounded-xl border border-stone-200/80 dark:border-zinc-800 bg-stone-50/50 dark:bg-zinc-900/40 cursor-pointer hover:border-[#D2AF26]/40 transition-colors">
               <input
                 type="checkbox"
                 checked={includeDiaryPdf}
@@ -328,7 +328,7 @@ export const EmailReportSettingsModal: React.FC<EmailReportSettingsModalProps> =
                   setIncludeDiaryPdf(e.target.checked);
                   setError(null);
                 }}
-                className="mt-0.5 rounded border-stone-300 text-amber-500 focus:ring-amber-500"
+                className="mt-0.5 rounded border-stone-300 text-[#D2AF26] focus:ring-[#D2AF26]"
               />
               <div className="flex-1 min-w-0">
                 <div className="font-semibold text-stone-900 dark:text-stone-100 flex items-center gap-1.5">
@@ -381,7 +381,7 @@ export const EmailReportSettingsModal: React.FC<EmailReportSettingsModalProps> =
               type="button"
               disabled={isSendingTest}
               onClick={handleSendTest}
-              className="w-full py-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 disabled:opacity-60 text-amber-600 dark:text-amber-400 font-semibold flex items-center justify-center gap-1.5 transition-colors"
+              className="w-full py-2.5 rounded-xl border border-[#D2AF26]/40 bg-[#D2AF26]/10 hover:bg-[#D2AF26]/20 disabled:opacity-60 text-[#D2AF26] dark:text-[#D2AF26] font-semibold flex items-center justify-center gap-1.5 transition-colors"
             >
               {isSendingTest ? (
                 <>
@@ -406,7 +406,7 @@ export const EmailReportSettingsModal: React.FC<EmailReportSettingsModalProps> =
               </button>
               <button
                 type="submit"
-                className="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold shadow-sm transition-colors"
+                className="flex-1 py-2.5 rounded-xl bg-[#D2AF26] hover:bg-[#D2AF26]/90 text-stone-950 font-bold shadow-sm transition-colors"
               >
                 Save Settings
               </button>

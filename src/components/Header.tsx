@@ -132,14 +132,14 @@ export const Header: React.FC<HeaderProps> = ({
     now.getFullYear() === currentYear && now.getMonth() === currentMonthIndex;
 
   return (
-    <header className="no-print sticky top-0 z-40 w-full border-b border-stone-400/40 dark:border-zinc-700/80 bg-[#EAE3D5]/95 dark:bg-paper-darkcard/95 backdrop-blur-md transition-colors shadow-[0_1px_4px_rgba(0,0,0,0.04)]">
+    <header className="no-print sticky top-0 z-40 w-full border-b border-stone-300 dark:border-zinc-700/80 bg-white/95 dark:bg-paper-darkcard/95 backdrop-blur-md transition-colors shadow-[0_1px_4px_rgba(0,0,0,0.04)]">
       {/* ================= DESKTOP HEADER (md and above) ================= */}
       <div className="hidden md:flex max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 items-center justify-between gap-4">
         {/* Left: Brand Identity & Precision App Switcher */}
         <div className="flex items-center gap-4 flex-shrink-0">
           <div className="flex items-center gap-3">
             {/* TIME Brand Logo */}
-            <div className="relative h-11 w-11 rounded-none bg-black flex items-center justify-center flex-shrink-0 shadow-md border border-amber-900/30 overflow-hidden">
+            <div className="relative h-11 w-11 rounded-none bg-black flex items-center justify-center flex-shrink-0 shadow-md border border-[#D2AF26]/40 overflow-hidden">
               <img
                 src="/logo.png?v=108"
                 alt="TIME Logo"
@@ -148,7 +148,7 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
 
             <div>
-              <span className="font-serif font-black text-2xl tracking-[0.16em] text-[#FAD591] block leading-none">
+              <span className="font-serif font-black text-2xl tracking-[0.16em] text-[#D2AF26] block leading-none">
                 TIME
               </span>
             </div>
@@ -161,11 +161,11 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => onSwitchAppMode('radial')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-sans transition-all ${
                 appMode === 'radial'
-                  ? 'bg-white dark:bg-zinc-800 text-stone-900 dark:text-stone-100 shadow-sm border border-stone-300 dark:border-zinc-600 font-semibold'
+                  ? 'bg-white dark:bg-zinc-800 text-stone-900 dark:text-stone-100 shadow-sm border border-[#D2AF26]/60 font-semibold'
                   : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-200 font-medium'
               }`}
             >
-              <CircleDot className="w-3.5 h-3.5 text-stone-700 dark:text-stone-300" />
+              <CircleDot className={`w-3.5 h-3.5 ${appMode === 'radial' ? 'text-[#D2AF26]' : 'text-stone-700 dark:text-stone-300'}`} />
               <span>Habit Tracker</span>
             </button>
 
@@ -174,11 +174,11 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => onSwitchAppMode('chrono')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-sans transition-all ${
                 appMode === 'chrono'
-                  ? 'bg-white dark:bg-zinc-800 text-stone-900 dark:text-stone-100 shadow-sm border border-stone-300 dark:border-zinc-600 font-semibold'
+                  ? 'bg-white dark:bg-zinc-800 text-stone-900 dark:text-stone-100 shadow-sm border border-[#D2AF26]/60 font-semibold'
                   : 'text-stone-500 hover:text-stone-800 dark:hover:text-stone-200 font-medium'
               }`}
             >
-              <Clock className="w-3.5 h-3.5 text-stone-700 dark:text-stone-300" />
+              <Clock className={`w-3.5 h-3.5 ${appMode === 'chrono' ? 'text-[#D2AF26]' : 'text-stone-700 dark:text-stone-300'}`} />
               <span>24h Time Diary</span>
             </button>
           </div>
@@ -258,11 +258,11 @@ export const Header: React.FC<HeaderProps> = ({
                 onClick={() => onChangeChronoTab(tabKey)}
                 className={`flex items-center gap-1.5 px-3 py-1 text-xs font-sans rounded-full transition-all ${
                   chronoTab === tabKey
-                    ? 'bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100 shadow-sm font-semibold border border-stone-200 dark:border-stone-700'
+                    ? 'bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100 shadow-sm font-semibold border border-[#D2AF26]/60'
                     : 'text-stone-500 hover:text-stone-900 dark:hover:text-stone-100 font-medium'
                 }`}
               >
-                <IconComponent className="w-3.5 h-3.5" />
+                <IconComponent className={`w-3.5 h-3.5 ${chronoTab === tabKey ? 'text-[#D2AF26]' : ''}`} />
                 <span>{label}</span>
               </button>
             ))}
@@ -325,13 +325,13 @@ export const Header: React.FC<HeaderProps> = ({
               title={isSecurityEnabled ? 'Passcode Lock Active (Click to manage)' : 'Passcode Lock Disabled (Click to enable)'}
               className={`p-2 rounded-full border transition-colors relative ${
                 isSecurityEnabled
-                  ? 'border-amber-500/50 bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20'
+                  ? 'border-[#D2AF26]/50 bg-[#D2AF26]/10 text-[#9A7B0C] dark:text-[#D2AF26] hover:bg-[#D2AF26]/20'
                   : 'border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200'
               }`}
             >
               <Lock className="w-4 h-4" />
               {isSecurityEnabled && (
-                <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-amber-500 shadow-[0_0_6px_rgba(245,158,11,0.8)]" />
+                <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#D2AF26] shadow-[0_0_6px_rgba(210,175,38,0.8)]" />
               )}
             </button>
           )}
@@ -528,7 +528,7 @@ export const Header: React.FC<HeaderProps> = ({
                         }}
                         className="w-full px-3.5 py-2 text-left text-xs font-sans flex items-center gap-2.5 hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-700 dark:text-stone-300"
                       >
-                        <Lock className="w-4 h-4 text-amber-500" />
+                        <Lock className="w-4 h-4 text-[#D2AF26]" />
                         <span>Security & Passcode</span>
                       </button>
                     )}

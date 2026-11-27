@@ -14,17 +14,17 @@ export default {
       },
       colors: {
         paper: {
-          light: '#E4DDD0',
-          cream: '#EFE9DD',
+          light: '#EFECE6',
+          cream: '#F7F4EE',
           dark: '#0B0C0E',
-          card: '#EFE9DD',
+          card: '#FAF8F5',
           darkcard: '#16181D',
           darksub: '#21232A',
         },
         ink: {
-          primary: '#26221E',
-          secondary: '#524B42',
-          muted: '#766E63',
+          primary: '#141312',
+          secondary: '#57534E',
+          muted: '#8C857B',
           darkprimary: '#F5F4F0',
           darksecondary: '#A8A29E',
           darkmuted: '#78716C',

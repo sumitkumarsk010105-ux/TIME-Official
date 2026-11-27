@@ -168,7 +168,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-3.5 border-b border-stone-200 dark:border-zinc-800 bg-stone-50/70 dark:bg-zinc-900/60 flex-shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20">
+            <div className="p-2 rounded-xl bg-[#D2AF26]/15 text-[#8A6D0B] dark:text-[#D2AF26] border border-[#D2AF26]/35">
               <FileDown className="w-5 h-5" />
             </div>
             <div>
@@ -570,11 +570,11 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
                   onClick={() => setPresentation('circular')}
                   className={`p-2.5 rounded-xl border text-center text-xs font-sans transition-all ${
                     presentation === 'circular'
-                      ? 'border-amber-500 bg-amber-500/10 text-amber-800 dark:text-amber-300 font-bold shadow-2xs'
+                      ? 'border-[#D2AF26] bg-[#D2AF26]/10 text-[#D2AF26] dark:text-[#D2AF26] font-bold shadow-2xs'
                       : 'border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-800/60 text-stone-600 dark:text-stone-400'
                   }`}
                 >
-                  <Grid className="w-4 h-4 mx-auto mb-1 text-amber-600 dark:text-amber-400" />
+                  <Grid className="w-4 h-4 mx-auto mb-1 text-[#D2AF26] dark:text-[#D2AF26]" />
                   <span>Circular Chart</span>
                 </button>
 
@@ -583,7 +583,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
                   onClick={() => setPresentation('tabular')}
                   className={`p-2.5 rounded-xl border text-center text-xs font-sans transition-all ${
                     presentation === 'tabular'
-                      ? 'border-amber-500 bg-amber-500/10 text-amber-800 dark:text-amber-300 font-bold shadow-2xs'
+                      ? 'border-[#D2AF26] bg-[#D2AF26]/10 text-[#D2AF26] dark:text-[#D2AF26] font-bold shadow-2xs'
                       : 'border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-800/60 text-stone-600 dark:text-stone-400'
                   }`}
                 >
@@ -596,7 +596,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
                   onClick={() => setPresentation('mixed')}
                   className={`p-2.5 rounded-xl border text-center text-xs font-sans transition-all ${
                     presentation === 'mixed'
-                      ? 'border-amber-500 bg-amber-500/10 text-amber-800 dark:text-amber-300 font-bold shadow-2xs'
+                      ? 'border-[#D2AF26] bg-[#D2AF26]/10 text-[#D2AF26] dark:text-[#D2AF26] font-bold shadow-2xs'
                       : 'border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-800/60 text-stone-600 dark:text-stone-400'
                   }`}
                 >

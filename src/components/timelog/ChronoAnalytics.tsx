@@ -756,12 +756,12 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
                   </p>
                   <span className={`text-[10px] font-black px-2 py-0.2 rounded-full ${
                     isBeast
-                      ? 'bg-gradient-to-r from-purple-500/20 to-amber-500/20 text-purple-700 dark:text-purple-300 border border-purple-500/40'
+                      ? 'bg-gradient-to-r from-purple-500/20 to-[#D2AF26]/20 text-purple-700 dark:text-purple-300 border border-purple-500/40'
                       : isElite
                       ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30'
                       : isBaseline
                       ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
-                      : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30'
+                      : 'bg-[#D2AF26]/10 text-[#D2AF26] dark:text-[#D2AF26] border border-[#D2AF26]/30'
                   }`}>
                     {isBeast ? '⚡ Beast' : isElite ? '★ Elite' : isBaseline ? '✓ Baseline' : '⚠ Under'}
                   </span>
@@ -797,7 +797,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
                       ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
                       : isUnder
                       ? 'bg-stone-500/10 text-stone-600 dark:text-stone-400 border border-stone-400/20'
-                      : 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30'
+                      : 'bg-[#D2AF26]/15 text-[#D2AF26] dark:text-[#D2AF26] border border-[#D2AF26]/30'
                   }`}>
                     {isOptimal ? '✓ Optimal' : isUnder ? '• Light' : '⚡ High'}
                   </span>
@@ -832,7 +832,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
                     isOptimal
                       ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
                       : isDeficit
-                      ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30'
+                      ? 'bg-[#D2AF26]/15 text-[#D2AF26] dark:text-[#D2AF26] border border-[#D2AF26]/30'
                       : 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30'
                   }`}>
                     {isOptimal ? '✓ Optimal' : isDeficit ? '⚠ Debt' : '💤 Excess'}
@@ -870,7 +870,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
                     isDisciplined
                       ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
                       : isDistracted
-                      ? 'bg-amber-400/15 text-amber-600 dark:text-amber-400 border border-amber-400/30'
+                      ? 'bg-[#D2AF26]/15 text-[#D2AF26] dark:text-[#D2AF26] border border-[#D2AF26]/30'
                       : isBrainRot
                       ? 'bg-orange-500/15 text-orange-600 dark:text-orange-400 border border-orange-500/30'
                       : 'bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/40 animate-pulse'
@@ -1155,12 +1155,12 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
                       <span className="text-stone-300 dark:text-stone-700">|</span>
                       <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-black tracking-wide ${
                         isBeast
-                          ? 'bg-gradient-to-r from-purple-500/20 to-amber-500/20 text-purple-700 dark:text-purple-300 border border-purple-500/40 shadow-xs'
+                          ? 'bg-gradient-to-r from-purple-500/20 to-[#D2AF26]/20 text-purple-700 dark:text-purple-300 border border-purple-500/40 shadow-xs'
                           : isElite
                           ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30'
                           : isBaseline
                           ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
-                          : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30'
+                          : 'bg-[#D2AF26]/10 text-[#D2AF26] dark:text-[#D2AF26] border border-[#D2AF26]/30'
                       }`}>
                         {isBeast ? '⚡ Beast Mode' : isElite ? '★ Elite' : isBaseline ? '✓ Baseline' : '⚠ Under Target'}
                       </span>
@@ -1207,7 +1207,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
                           ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
                           : isUnder
                           ? 'bg-stone-500/10 text-stone-600 dark:text-stone-400 border border-stone-400/20'
-                          : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30'
+                          : 'bg-[#D2AF26]/10 text-[#D2AF26] dark:text-[#D2AF26] border border-[#D2AF26]/30'
                       }`}>
                         {isOptimal ? '✓ Optimal (1–2h)' : isUnder ? '• Light (<1h)' : '⚡ High (>2h)'}
                       </span>
@@ -1253,7 +1253,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
                         isOptimal
                           ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
                           : isDeficit
-                          ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30'
+                          ? 'bg-[#D2AF26]/10 text-[#D2AF26] dark:text-[#D2AF26] border border-[#D2AF26]/30'
                           : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/30'
                       }`}>
                         {isOptimal ? '✓ Optimal (7–8h)' : isDeficit ? '⚠ Sleep Debt (<7h)' : '💤 Excess (>8.5h)'}
@@ -1306,7 +1306,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
                         isDisciplined
                           ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
                           : isDistracted
-                          ? 'bg-amber-400/10 text-amber-600 dark:text-amber-400 border border-amber-400/30'
+                          ? 'bg-[#D2AF26]/10 text-[#D2AF26] dark:text-[#D2AF26] border border-[#D2AF26]/30'
                           : isBrainRot
                           ? 'bg-orange-500/15 text-orange-600 dark:text-orange-400 border border-orange-500/30'
                           : 'bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/40 animate-pulse'

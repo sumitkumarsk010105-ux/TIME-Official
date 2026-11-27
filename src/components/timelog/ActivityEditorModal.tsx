@@ -225,7 +225,7 @@ export const ActivityEditorModal: React.FC<ActivityEditorModalProps> = ({
             <label className="block text-xs font-semibold uppercase tracking-wider text-ink-secondary dark:text-ink-darksecondary mb-1.5 flex items-center justify-between">
               <span>Category (Tap to Change / Override)</span>
               {isManualOverride && (
-                <span className="text-xs text-amber-500 font-mono font-normal">
+                <span className="text-xs text-[#D2AF26] font-mono font-normal">
                   Manual choice locked
                 </span>
               )}
@@ -304,8 +304,8 @@ export const ActivityEditorModal: React.FC<ActivityEditorModalProps> = ({
 
             {/* Live Overlap Warning & One-Click Fix */}
             {hasOverlap && (
-              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-3 animate-in fade-in">
-                <div className="flex items-center gap-2 text-amber-700 dark:text-amber-400 text-xs">
+              <div className="p-3 rounded-xl bg-[#D2AF26]/10 border border-[#D2AF26]/30 flex items-center justify-between gap-3 animate-in fade-in">
+                <div className="flex items-center gap-2 text-[#D2AF26] dark:text-[#D2AF26] text-xs">
                   <AlertTriangle className="w-4 h-4 flex-shrink-0" />
                   <span>
                     <strong>Overlap detected!</strong> Conflicting with{' '}
@@ -315,7 +315,7 @@ export const ActivityEditorModal: React.FC<ActivityEditorModalProps> = ({
                 <button
                   type="button"
                   onClick={findNextFreeSlot}
-                  className="px-2.5 py-1 text-xs font-sans font-bold bg-amber-500 hover:bg-amber-600 text-white rounded-lg shadow-xs transition-colors whitespace-nowrap"
+                  className="px-2.5 py-1 text-xs font-sans font-bold bg-[#D2AF26] hover:bg-[#D2AF26]/90 text-stone-950 rounded-lg shadow-xs transition-colors whitespace-nowrap"
                 >
                   Jump to Next Free Time →
                 </button>

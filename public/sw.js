@@ -17,8 +17,9 @@ const PRECACHE_URLS = [
   /* __BUILD_ASSETS__ */
 ];
 
-// Install Event: pre-cache core application shell
+// Install Event: pre-cache core application shell & activate silently
 self.addEventListener('install', (event) => {
+  self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
       return cache.addAll(PRECACHE_URLS).catch((err) => {

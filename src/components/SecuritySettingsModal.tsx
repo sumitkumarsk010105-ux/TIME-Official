@@ -101,7 +101,7 @@ export const SecuritySettingsModal: React.FC<SecuritySettingsModalProps> = ({
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 bg-stone-50/50 dark:bg-zinc-900/40">
           <div className="flex items-center gap-2">
-            <Lock className="w-4 h-4 text-amber-500" />
+            <Lock className="w-4 h-4 text-[#D2AF26]" />
             <h3 className="font-serif font-bold text-base">App Security Lock</h3>
           </div>
           <button
@@ -119,7 +119,7 @@ export const SecuritySettingsModal: React.FC<SecuritySettingsModalProps> = ({
           <div className="flex items-center justify-between p-3 rounded-xl bg-stone-100/60 dark:bg-zinc-900/60 border border-stone-200/80 dark:border-zinc-800">
             <div className="space-y-0.5 pr-2">
               <span className="font-semibold text-stone-900 dark:text-stone-100 flex items-center gap-1.5">
-                {isEnabled ? <Lock className="w-3.5 h-3.5 text-amber-500" /> : <Unlock className="w-3.5 h-3.5 text-stone-400" />}
+                {isEnabled ? <Lock className="w-3.5 h-3.5 text-[#D2AF26]" /> : <Unlock className="w-3.5 h-3.5 text-stone-400" />}
                 Require Passcode on Launch
               </span>
               <p className="text-[11px] text-stone-500 dark:text-stone-400">
@@ -136,7 +136,7 @@ export const SecuritySettingsModal: React.FC<SecuritySettingsModalProps> = ({
                 }}
                 className="sr-only peer"
               />
-              <div className="w-10 h-5 bg-stone-300 peer-focus:outline-none rounded-full peer dark:bg-zinc-800 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-stone-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-500"></div>
+              <div className="w-10 h-5 bg-stone-300 peer-focus:outline-none rounded-full peer dark:bg-zinc-800 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-stone-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#D2AF26]"></div>
             </label>
           </div>
 
@@ -152,7 +152,7 @@ export const SecuritySettingsModal: React.FC<SecuritySettingsModalProps> = ({
                 value={currentPinCheck}
                 onChange={(e) => setCurrentPinCheck(e.target.value)}
                 placeholder="Current Passcode"
-                className="w-full px-3 py-2 text-center text-sm font-mono tracking-widest rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                className="w-full px-3 py-2 text-center text-sm font-mono tracking-widest rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 focus:outline-none focus:ring-1 focus:ring-[#D2AF26]"
               />
             </div>
           )}
@@ -172,7 +172,7 @@ export const SecuritySettingsModal: React.FC<SecuritySettingsModalProps> = ({
                   value={newPin}
                   onChange={(e) => setNewPin(e.target.value.replace(/\D/g, ''))}
                   placeholder={config.enabled && config.pin ? '•••• (Unchanged)' : 'Enter 4-8 digits'}
-                  className="w-full px-3 py-2 text-center text-sm font-mono tracking-widest rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                  className="w-full px-3 py-2 text-center text-sm font-mono tracking-widest rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 focus:outline-none focus:ring-1 focus:ring-[#D2AF26]"
                 />
               </div>
 
@@ -189,7 +189,7 @@ export const SecuritySettingsModal: React.FC<SecuritySettingsModalProps> = ({
                     value={confirmPin}
                     onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, ''))}
                     placeholder="Repeat passcode"
-                    className="w-full px-3 py-2 text-center text-sm font-mono tracking-widest rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                    className="w-full px-3 py-2 text-center text-sm font-mono tracking-widest rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 focus:outline-none focus:ring-1 focus:ring-[#D2AF26]"
                   />
                 </div>
               )}
@@ -204,7 +204,7 @@ export const SecuritySettingsModal: React.FC<SecuritySettingsModalProps> = ({
                   value={hint}
                   onChange={(e) => setHint(e.target.value)}
                   placeholder="e.g. Birth year or ATM pin"
-                  className="w-full px-3 py-1.5 text-xs rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                  className="w-full px-3 py-1.5 text-xs rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 focus:outline-none focus:ring-1 focus:ring-[#D2AF26]"
                 />
               </div>
             </div>
@@ -233,7 +233,7 @@ export const SecuritySettingsModal: React.FC<SecuritySettingsModalProps> = ({
                   onClose();
                   onLockNow();
                 }}
-                className="px-3 py-2 text-xs font-semibold rounded-xl text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 border border-amber-500/30 transition-colors flex items-center gap-1"
+                className="px-3 py-2 text-xs font-semibold rounded-xl text-[#D2AF26] dark:text-[#D2AF26] hover:bg-[#D2AF26]/10 dark:hover:bg-[#D2AF26]/15 border border-[#D2AF26]/30 transition-colors flex items-center gap-1"
               >
                 <Lock className="w-3.5 h-3.5" />
                 <span>Lock Now</span>

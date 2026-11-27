@@ -45,7 +45,7 @@ export const TaskDeadlineSection: React.FC<TaskDeadlineSectionProps> = ({
       {/* Header */}
       <div className="flex items-center justify-between pb-3.5 border-b border-stone-200 dark:border-zinc-700 mb-3.5">
         <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20">
+          <div className="p-2 rounded-lg bg-[#D2AF26]/15 text-[#8A6D0B] dark:text-[#D2AF26] border border-[#D2AF26]/35">
             <CalendarClock className="w-4.5 h-4.5" />
           </div>
           <div>
@@ -63,7 +63,7 @@ export const TaskDeadlineSection: React.FC<TaskDeadlineSectionProps> = ({
           onClick={() => setIsAdding(!isAdding)}
           className="flex items-center gap-1.5 px-3 py-1 text-xs font-sans font-semibold rounded-xl bg-sky-500/10 hover:bg-sky-500/20 text-sky-700 dark:text-sky-300 border border-sky-500/25 transition-all shadow-xs active:scale-95"
         >
-          <Plus className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+          <Plus className="w-4 h-4 text-[#9A7B0C] dark:text-[#D2AF26]" />
           <span>Add Task</span>
         </button>
       </div>

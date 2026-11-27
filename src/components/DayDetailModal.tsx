@@ -56,7 +56,7 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
         <div className="flex items-center justify-between px-6 py-4 border-b border-zinc-200 dark:border-zinc-800 flex-shrink-0 bg-stone-50/50 dark:bg-zinc-900/40">
           <div>
             <div className="flex items-center gap-2">
-              <span className="font-mono text-xs px-2 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400 font-semibold border border-sky-500/20">
+              <span className="font-mono text-xs px-2 py-0.5 rounded bg-[#D2AF26]/15 text-[#8A6D0B] dark:text-[#D2AF26] font-semibold border border-[#D2AF26]/35">
                 DAY {day}
               </span>
               <h2 className="font-serif text-xl font-bold tracking-tight text-ink-primary dark:text-ink-darkprimary">

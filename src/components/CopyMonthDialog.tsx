@@ -61,7 +61,7 @@ export const CopyMonthDialog: React.FC<CopyMonthDialogProps> = ({
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 bg-stone-50/50 dark:bg-zinc-900/40">
           <div className="flex items-center gap-2">
-            <Copy className="w-4 h-4 text-cyan-500" />
+            <Copy className="w-4 h-4 text-[#D2AF26]" />
             <h3 className="font-serif font-bold text-base">
               {isChartSpecific ? 'Copy Dial Habits to Another Month' : 'Copy All Habits to Another Month'}
             </h3>

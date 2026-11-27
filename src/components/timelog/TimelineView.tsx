@@ -25,8 +25,9 @@ interface TimelineViewProps {
   onClearDay: () => void;
 }
 
-const PIXELS_PER_MINUTE = 0.55; // Compact readable scale: 1 hour = 33px, total canvas = 792px
-const TOTAL_HEIGHT = 1440 * PIXELS_PER_MINUTE; // 792px
+const PIXELS_PER_MINUTE = 0.65; // Crisp 12h column scale: 1 hour = 39px, 12h height = 468px (fits on 1 screen)
+const HALF_MINUTES = 720;
+const HALF_HEIGHT = HALF_MINUTES * PIXELS_PER_MINUTE; // 468px
 
 export const TimelineView = React.memo<TimelineViewProps>(({
   currentDate,
@@ -39,10 +40,13 @@ export const TimelineView = React.memo<TimelineViewProps>(({
   onUpdateActivityTimes,
   onClearDay,
 }) => {
-  const containerRef = useRef<HTMLDivElement>(null);
+  const amContainerRef = useRef<HTMLDivElement>(null);
+  const pmContainerRef = useRef<HTMLDivElement>(null);
+  const didDragRef = useRef(false);
   const [dragState, setDragState] = useState<{
     type: 'create' | 'move' | 'resize-top' | 'resize-bottom';
     activityId?: string;
+    halfStart: number;
     startY: number;
     initialStart: number;
     initialEnd: number;
@@ -75,32 +79,38 @@ export const TimelineView = React.memo<TimelineViewProps>(({
     return Math.max(0, Math.min(1440, Math.round(val / 15) * 15));
   };
 
-  // Convert mouse event Y to minute
-  const getMinuteFromY = (clientY: number): number => {
-    if (!containerRef.current) return 0;
-    const rect = containerRef.current.getBoundingClientRect();
+  // Convert mouse event Y to minute within a 12h half (0..720 or 720..1440)
+  const getMinuteFromY = (clientY: number, halfStart: number): number => {
+    const el = halfStart === 0 ? amContainerRef.current : pmContainerRef.current;
+    if (!el) return halfStart;
+    const rect = el.getBoundingClientRect();
     const relativeY = clientY - rect.top;
-    return snapTo15(relativeY / PIXELS_PER_MINUTE);
+    const snapped = snapTo15(halfStart + relativeY / PIXELS_PER_MINUTE);
+    return Math.max(halfStart, Math.min(halfStart + HALF_MINUTES, snapped));
   };
 
   // Mouse drag create on empty space
-  const handleTimelineMouseDown = (e: React.MouseEvent) => {
-    // Only if clicking on background, not on existing block
+  const handleTimelineMouseDown = (e: React.MouseEvent, halfStart: number) => {
     if ((e.target as HTMLElement).closest('.activity-block')) return;
-    const min = getMinuteFromY(e.clientY);
+    didDragRef.current = false;
+    const min = getMinuteFromY(e.clientY, halfStart);
     setDragState({
       type: 'create',
+      halfStart,
       startY: e.clientY,
       initialStart: min,
-      initialEnd: min + 30,
+      initialEnd: Math.min(1440, min + 30),
       currentStart: min,
-      currentEnd: min + 30,
+      currentEnd: Math.min(1440, min + 30),
     });
   };
 
   const handleMouseMove = (e: React.MouseEvent) => {
     if (!dragState) return;
-    const currentMin = getMinuteFromY(e.clientY);
+    if (Math.abs(e.clientY - dragState.startY) > 4) {
+      didDragRef.current = true;
+    }
+    const currentMin = getMinuteFromY(e.clientY, dragState.halfStart);
 
     if (dragState.type === 'create') {
       const start = Math.min(dragState.initialStart, currentMin);
@@ -111,7 +121,7 @@ export const TimelineView = React.memo<TimelineViewProps>(({
         currentEnd: snapTo15(end),
       });
     } else if (dragState.type === 'move' && dragState.activityId) {
-      const deltaMin = currentMin - getMinuteFromY(dragState.startY);
+      const deltaMin = currentMin - getMinuteFromY(dragState.startY, dragState.halfStart);
       const duration = dragState.initialEnd - dragState.initialStart;
       let newStart = snapTo15(dragState.initialStart + deltaMin);
       let newEnd = newStart + duration;
@@ -333,7 +343,7 @@ export const TimelineView = React.memo<TimelineViewProps>(({
               }
             }}
             disabled={activities.length === 0}
-            className="flex items-center justify-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-xl border border-zinc-300 dark:border-zinc-600 text-zinc-500 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 transition-colors disabled:opacity-30"
+            className="flex items-center justify-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-xl border border-zinc-300 dark:border-zinc-600 text-zinc-700 dark:text-zinc-200 hover:text-red-600 dark:hover:text-red-400 hover:border-red-300 dark:hover:border-red-800 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
           >
             <Trash2 className="w-3.5 h-3.5" />
             <span>Clear Day</span>
@@ -341,222 +351,263 @@ export const TimelineView = React.memo<TimelineViewProps>(({
         </div>
       </div>
 
-      {/* 24-Hour Vertical Canvas */}
-      <div className="relative overflow-y-auto max-h-[72vh] p-3 sm:p-4 bg-paper-light dark:bg-[#0E0F12] overscroll-contain">
-        <div className="flex">
-          {/* Hour Labels Left Column */}
-          <div
-            className="w-14 sm:w-16 flex-shrink-0 relative select-none pr-1.5 sm:pr-2"
-            style={{ height: `${TOTAL_HEIGHT}px` }}
-          >
-            {Array.from({ length: 25 }, (_, h) => {
-              const minute = h * 60;
-              return (
-                <div
-                  key={`hour-${h}`}
-                  className="absolute right-1 font-mono text-[11px] sm:text-xs font-semibold text-stone-500 dark:text-stone-400 tabular-nums -translate-y-1/2"
-                  style={{ top: `${minute * PIXELS_PER_MINUTE}px` }}
-                >
-                  {minuteToTimeString(minute, timeFormat)}
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Timeline Grid & Activity Blocks Area */}
-          <div
-            ref={containerRef}
-            onMouseDown={handleTimelineMouseDown}
-            className="flex-1 relative border-l border-zinc-300 dark:border-stone-800/80 cursor-crosshair"
-            style={{ height: `${TOTAL_HEIGHT}px` }}
-          >
-            {/* Ruled Hour Lines & 15m grid marks */}
-            {Array.from({ length: 25 }, (_, h) => {
-              const minute = h * 60;
-              return (
-                <React.Fragment key={`grid-${h}`}>
-                  {/* Hour line */}
-                  <div
-                    className="absolute left-0 right-0 border-b border-zinc-300/70 dark:border-stone-800/60 pointer-events-none"
-                    style={{ top: `${minute * PIXELS_PER_MINUTE}px` }}
-                  />
-                  {/* Faint 30m line */}
-                  {h < 24 && (
-                    <div
-                      className="absolute left-0 right-0 border-b border-zinc-200/50 dark:border-stone-800/30 border-dashed pointer-events-none"
-                      style={{ top: `${(minute + 30) * PIXELS_PER_MINUTE}px` }}
-                    />
-                  )}
-                </React.Fragment>
-              );
-            })}
-
-            {/* Clickable Unlogged Gaps */}
-            {unloggedGaps.map((gap, gIdx) => {
-              const gapHeight = (gap.end - gap.start) * PIXELS_PER_MINUTE;
-              if (gapHeight < 10) return null;
-
-              return (
-                <div
-                  key={`gap-${gIdx}-${gap.start}`}
-                  onClick={() => onOpenCreate(gap.start, gap.end)}
-                  style={{
-                    top: `${gap.start * PIXELS_PER_MINUTE}px`,
-                    height: `${gapHeight}px`,
-                  }}
-                  className="absolute left-2 right-2 rounded-lg border border-dashed border-stone-300/80 dark:border-stone-800/80 bg-stone-50/40 dark:bg-stone-900/10 hover:bg-stone-100/60 dark:hover:bg-stone-800/30 hover:border-stone-400 dark:hover:border-stone-600 transition-all flex items-center justify-between px-3 cursor-pointer group"
-                >
-                  <div className="flex items-center gap-2 text-stone-400 dark:text-stone-400 group-hover:text-stone-700 dark:group-hover:text-stone-200">
-                    <Plus className="w-3.5 h-3.5 text-stone-400 dark:text-stone-400 group-hover:text-stone-700 dark:group-hover:text-stone-200" />
-                    <span className="font-sans text-xs font-medium text-stone-500 dark:text-stone-400 group-hover:text-stone-800 dark:group-hover:text-stone-200">
-                      Not logged ({minuteToTimeString(gap.start, timeFormat)} – {minuteToTimeString(gap.end, timeFormat)})
-                    </span>
-                  </div>
-                  <span className="text-xs font-sans font-medium text-stone-400 dark:text-stone-400 opacity-0 group-hover:opacity-100 transition-opacity">
-                    + Fill Slot
+      {/* 24-Hour Split Two-Column Canvas: 00:00–12:00 (Left) & 12:00–24:00 (Right) */}
+      <div className="p-3 sm:p-5 bg-paper-light dark:bg-[#0D0E11]">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8">
+          {[
+            { halfStart: 0, hourStart: 0, label: '00:00 – 12:00 · Morning (AM)', dotClass: 'bg-amber-400', refObj: amContainerRef },
+            { halfStart: 720, hourStart: 12, label: '12:00 – 24:00 · Afternoon & Night (PM)', dotClass: 'bg-sky-400', refObj: pmContainerRef },
+          ].map(({ halfStart, hourStart, label, dotClass, refObj }) => {
+            const halfEnd = halfStart + HALF_MINUTES;
+            return (
+              <div
+                key={`half-${halfStart}`}
+                className="flex flex-col"
+              >
+                <div className="flex items-center gap-2 pb-2.5 mb-3 border-b border-stone-200/80 dark:border-zinc-800/80">
+                  <span className={`w-2 h-2 rounded-full ${dotClass}`} />
+                  <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-stone-600 dark:text-zinc-300">
+                    {label}
                   </span>
                 </div>
-              );
-            })}
 
-            {/* Rendered Activity Blocks */}
-            {activities.map((act) => {
-              const isDraggingThis =
-                dragState && dragState.activityId === act.id;
-              const displayStart = isDraggingThis
-                ? dragState.currentStart
-                : act.startMinute;
-              const displayEnd = isDraggingThis
-                ? dragState.currentEnd
-                : act.endMinute;
-
-              const topPx = displayStart * PIXELS_PER_MINUTE;
-              const heightPx = Math.max(
-                24,
-                (displayEnd - displayStart) * PIXELS_PER_MINUTE
-              );
-
-              const cat = CATEGORIES[act.category] || CATEGORIES.prod;
-
-              return (
-                <div
-                  key={act.id}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onOpenEdit(act);
-                  }}
-                  style={{
-                    top: `${topPx}px`,
-                    height: `${heightPx}px`,
-                    backgroundColor: `${cat.color}22`,
-                    borderColor: cat.color,
-                  }}
-                  className={`activity-block absolute left-2 right-2 rounded-xl border-2 transition-shadow cursor-pointer shadow-sm overflow-hidden flex flex-col group ${
-                    isDraggingThis
-                      ? 'ring-2 ring-cyan-400 z-30 opacity-90'
-                      : 'hover:shadow-md'
-                  }`}
-                >
-                  {/* Top Resize Handle */}
+                <div className="flex">
+                  {/* Hour Labels Left Column (12h slice) */}
                   <div
-                    onMouseDown={(e) => {
-                      e.stopPropagation();
-                      setDragState({
-                        type: 'resize-top',
-                        activityId: act.id,
-                        startY: e.clientY,
-                        initialStart: act.startMinute,
-                        initialEnd: act.endMinute,
-                        currentStart: act.startMinute,
-                        currentEnd: act.endMinute,
-                      });
-                    }}
-                    className="h-1.5 w-full cursor-ns-resize hover:bg-black/20 dark:hover:bg-white/20 transition-colors flex-shrink-0"
-                    title="Drag to adjust start time"
-                  />
-
-                  {/* Body (Draggable to move) */}
-                  <div
-                    onMouseDown={(e) => {
-                      e.stopPropagation();
-                      setDragState({
-                        type: 'move',
-                        activityId: act.id,
-                        startY: e.clientY,
-                        initialStart: act.startMinute,
-                        initialEnd: act.endMinute,
-                        currentStart: act.startMinute,
-                        currentEnd: act.endMinute,
-                      });
-                    }}
-                    className="flex-1 px-2.5 py-0.5 flex flex-row items-center justify-between gap-2 overflow-hidden cursor-move"
+                    className="w-14 sm:w-16 flex-shrink-0 relative select-none pr-1.5 sm:pr-2"
+                    style={{ height: `${HALF_HEIGHT}px` }}
                   >
-                    <div className="flex items-center gap-2 min-w-0">
-                      {/* Clean solid swatch dot */}
-                      <span
-                        className="w-2.5 h-2.5 rounded-full flex-shrink-0"
-                        style={{ backgroundColor: cat.color }}
-                      />
-                      <span className="font-serif font-black text-sm text-ink-primary dark:text-ink-darkprimary truncate">
-                        {act.title}
-                      </span>
-                      {/* Clean Solid Shorthand Tag (no lines or dots) */}
-                      <span
-                        className="text-[11px] font-mono px-2 py-0.5 rounded font-black uppercase flex-shrink-0"
-                        style={{
-                          color: cat.color,
-                          backgroundColor: `${cat.color}20`,
-                          border: `1px solid ${cat.color}50`,
-                        }}
-                      >
-                        {cat.badge}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-2 flex-shrink-0 font-mono text-xs text-zinc-700 dark:text-zinc-200">
-                      <span>
-                        {minuteToTimeString(displayStart, timeFormat)} – {minuteToTimeString(displayEnd, timeFormat)}
-                      </span>
-                      <span className="font-black">
-                        ({displayEnd - displayStart}m)
-                      </span>
-                    </div>
+                    {Array.from({ length: 13 }, (_, hOffset) => {
+                      const h = hourStart + hOffset;
+                      const minute = h * 60;
+                      return (
+                        <div
+                          key={`hour-${h}`}
+                          className="absolute right-1 font-mono text-[11px] font-semibold text-stone-500 dark:text-stone-400 tabular-nums -translate-y-1/2"
+                          style={{ top: `${(minute - halfStart) * PIXELS_PER_MINUTE}px` }}
+                        >
+                          {minuteToTimeString(minute, timeFormat)}
+                        </div>
+                      );
+                    })}
                   </div>
 
-                  {/* Bottom Resize Handle */}
+                  {/* Timeline Grid & Activity Blocks Area */}
                   <div
-                    onMouseDown={(e) => {
-                      e.stopPropagation();
-                      setDragState({
-                        type: 'resize-bottom',
-                        activityId: act.id,
-                        startY: e.clientY,
-                        initialStart: act.startMinute,
-                        initialEnd: act.endMinute,
-                        currentStart: act.startMinute,
-                        currentEnd: act.endMinute,
-                      });
-                    }}
-                    className="h-1.5 w-full cursor-ns-resize hover:bg-black/20 dark:hover:bg-white/20 transition-colors flex-shrink-0"
-                    title="Drag to adjust end time"
-                  />
-                </div>
-              );
-            })}
+                    ref={refObj}
+                    onMouseDown={(e) => handleTimelineMouseDown(e, halfStart)}
+                    className="flex-1 relative border-l border-zinc-300 dark:border-stone-800/80 cursor-crosshair"
+                    style={{ height: `${HALF_HEIGHT}px` }}
+                  >
+                    {/* Ruled Hour Lines & 30m grid marks */}
+                    {Array.from({ length: 13 }, (_, hOffset) => {
+                      const h = hourStart + hOffset;
+                      const minute = h * 60;
+                      const topPos = (minute - halfStart) * PIXELS_PER_MINUTE;
+                      return (
+                        <React.Fragment key={`grid-${h}`}>
+                          <div
+                            className="absolute left-0 right-0 border-b border-zinc-300/70 dark:border-stone-800/60 pointer-events-none"
+                            style={{ top: `${topPos}px` }}
+                          />
+                          {hOffset < 12 && (
+                            <div
+                              className="absolute left-0 right-0 border-b border-zinc-200/50 dark:border-stone-800/30 border-dashed pointer-events-none"
+                              style={{ top: `${topPos + 30 * PIXELS_PER_MINUTE}px` }}
+                            />
+                          )}
+                        </React.Fragment>
+                      );
+                    })}
 
-            {/* In-progress Drag Preview Box (when drawing a new block) */}
-            {dragState && dragState.type === 'create' && (
-              <div
-                style={{
-                  top: `${Math.min(dragState.currentStart, dragState.currentEnd) * PIXELS_PER_MINUTE}px`,
-                  height: `${Math.abs(dragState.currentEnd - dragState.currentStart) * PIXELS_PER_MINUTE}px`,
-                }}
-                className="absolute left-2 right-2 rounded-xl border-2 border-cyan-500 bg-cyan-500/20 pointer-events-none z-20 flex items-center justify-center font-mono text-sm font-bold text-cyan-600 dark:text-cyan-300"
-              >
-                Drawing Block ({minuteToTimeString(Math.min(dragState.currentStart, dragState.currentEnd), timeFormat)} – {minuteToTimeString(Math.max(dragState.currentStart, dragState.currentEnd), timeFormat)})
+                    {/* Clickable Unlogged Gaps (clipped to this 12h half) */}
+                    {unloggedGaps.map((gap, gIdx) => {
+                      const segStart = Math.max(gap.start, halfStart);
+                      const segEnd = Math.min(gap.end, halfEnd);
+                      if (segEnd <= segStart) return null;
+                      const gapHeight = (segEnd - segStart) * PIXELS_PER_MINUTE;
+                      if (gapHeight < 10) return null;
+
+                      return (
+                        <div
+                          key={`gap-${halfStart}-${gIdx}-${segStart}`}
+                          onClick={() => {
+                            if (didDragRef.current) {
+                              didDragRef.current = false;
+                              return;
+                            }
+                            onOpenCreate(segStart, segEnd);
+                          }}
+                          style={{
+                            top: `${(segStart - halfStart) * PIXELS_PER_MINUTE}px`,
+                            height: `${gapHeight}px`,
+                          }}
+                          className="absolute left-1.5 right-1.5 rounded-lg border border-transparent hover:border-dashed hover:border-sky-500/40 hover:bg-sky-500/[0.04] transition-all flex items-center justify-center px-2.5 cursor-pointer group"
+                        >
+                          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-stone-100/70 dark:bg-zinc-900/60 border border-stone-200/60 dark:border-zinc-800/70 text-stone-400 group-hover:text-sky-600 dark:group-hover:text-sky-300 group-hover:border-sky-500/30 transition-all opacity-60 group-hover:opacity-100">
+                            <Plus className="w-3 h-3 flex-shrink-0" />
+                            <span className="font-sans text-[11px] font-medium truncate">
+                              Log ({minuteToTimeString(segStart, timeFormat)} – {minuteToTimeString(segEnd, timeFormat)})
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+
+                    {/* Rendered Activity Blocks (clipped to this 12h half) */}
+                    {activities.map((act) => {
+                      const isDraggingThis =
+                        dragState && dragState.activityId === act.id;
+                      const displayStart = isDraggingThis
+                        ? dragState.currentStart
+                        : act.startMinute;
+                      const displayEnd = isDraggingThis
+                        ? dragState.currentEnd
+                        : act.endMinute;
+
+                      const segStart = Math.max(displayStart, halfStart);
+                      const segEnd = Math.min(displayEnd, halfEnd);
+                      if (segEnd <= segStart) return null;
+
+                      const topPx = (segStart - halfStart) * PIXELS_PER_MINUTE;
+                      const heightPx = Math.max(
+                        24,
+                        (segEnd - segStart) * PIXELS_PER_MINUTE
+                      );
+
+                      const cat = CATEGORIES[act.category] || CATEGORIES.prod;
+
+                      return (
+                        <div
+                          key={`${act.id}-${halfStart}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onOpenEdit(act);
+                          }}
+                          style={{
+                            top: `${topPx}px`,
+                            height: `${heightPx}px`,
+                            backgroundColor: `${cat.color}22`,
+                            borderColor: cat.color,
+                          }}
+                          className={`activity-block absolute left-1.5 right-1.5 rounded-xl border-2 transition-shadow cursor-pointer shadow-sm overflow-hidden flex flex-col group ${
+                            isDraggingThis
+                              ? 'ring-2 ring-cyan-400 z-30 opacity-90'
+                              : 'hover:shadow-md'
+                          }`}
+                        >
+                          {/* Top Resize Handle */}
+                          <div
+                            onMouseDown={(e) => {
+                              e.stopPropagation();
+                              setDragState({
+                                type: 'resize-top',
+                                activityId: act.id,
+                                halfStart,
+                                startY: e.clientY,
+                                initialStart: act.startMinute,
+                                initialEnd: act.endMinute,
+                                currentStart: act.startMinute,
+                                currentEnd: act.endMinute,
+                              });
+                            }}
+                            className="h-1.5 w-full cursor-ns-resize hover:bg-black/20 dark:hover:bg-white/20 transition-colors flex-shrink-0"
+                            title="Drag to adjust start time"
+                          />
+
+                          {/* Body (Draggable to move) */}
+                          <div
+                            onMouseDown={(e) => {
+                              e.stopPropagation();
+                              setDragState({
+                                type: 'move',
+                                activityId: act.id,
+                                halfStart,
+                                startY: e.clientY,
+                                initialStart: act.startMinute,
+                                initialEnd: act.endMinute,
+                                currentStart: act.startMinute,
+                                currentEnd: act.endMinute,
+                              });
+                            }}
+                            className="flex-1 px-2.5 py-0.5 flex flex-row items-center justify-between gap-2 overflow-hidden cursor-move"
+                          >
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span
+                                className="w-2 h-2 rounded-full flex-shrink-0"
+                                style={{ backgroundColor: cat.color }}
+                              />
+                              <span className="font-serif font-bold text-xs sm:text-sm text-ink-primary dark:text-ink-darkprimary truncate">
+                                {act.title}
+                              </span>
+                              <span
+                                className="text-[10px] font-mono px-1.5 py-0.5 rounded font-bold uppercase flex-shrink-0 hidden sm:inline"
+                                style={{
+                                  color: cat.color,
+                                  backgroundColor: `${cat.color}20`,
+                                  border: `1px solid ${cat.color}50`,
+                                }}
+                              >
+                                {cat.badge}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center gap-1.5 flex-shrink-0 font-mono text-[11px] text-zinc-700 dark:text-zinc-200">
+                              <span>
+                                {minuteToTimeString(displayStart, timeFormat)} – {minuteToTimeString(displayEnd, timeFormat)}
+                              </span>
+                              <span className="font-bold">
+                                ({displayEnd - displayStart}m)
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Bottom Resize Handle */}
+                          <div
+                            onMouseDown={(e) => {
+                              e.stopPropagation();
+                              setDragState({
+                                type: 'resize-bottom',
+                                activityId: act.id,
+                                halfStart,
+                                startY: e.clientY,
+                                initialStart: act.startMinute,
+                                initialEnd: act.endMinute,
+                                currentStart: act.startMinute,
+                                currentEnd: act.endMinute,
+                              });
+                            }}
+                            className="h-1.5 w-full cursor-ns-resize hover:bg-black/20 dark:hover:bg-white/20 transition-colors flex-shrink-0"
+                            title="Drag to adjust end time"
+                          />
+                        </div>
+                      );
+                    })}
+
+                    {/* In-progress Drag Preview Box (clipped to this 12h half) */}
+                    {dragState && dragState.type === 'create' && (() => {
+                      const rawStart = Math.min(dragState.currentStart, dragState.currentEnd);
+                      const rawEnd = Math.max(dragState.currentStart, dragState.currentEnd);
+                      const segStart = Math.max(rawStart, halfStart);
+                      const segEnd = Math.min(rawEnd, halfEnd);
+                      if (segEnd <= segStart) return null;
+                      return (
+                        <div
+                          style={{
+                            top: `${(segStart - halfStart) * PIXELS_PER_MINUTE}px`,
+                            height: `${(segEnd - segStart) * PIXELS_PER_MINUTE}px`,
+                          }}
+                          className="absolute left-1.5 right-1.5 rounded-xl border-2 border-cyan-500 bg-cyan-500/20 pointer-events-none z-20 flex items-center justify-center font-mono text-xs font-bold text-cyan-600 dark:text-cyan-300"
+                        >
+                          {minuteToTimeString(rawStart, timeFormat)} – {minuteToTimeString(rawEnd, timeFormat)}
+                        </div>
+                      );
+                    })()}
+                  </div>
+                </div>
               </div>
-            )}
-          </div>
+            );
+          })}
         </div>
       </div>
     </div>

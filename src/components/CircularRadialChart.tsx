@@ -389,7 +389,7 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
                   dominantBaseline="central"
                   className="font-mono text-xs font-black fill-sky-700 dark:fill-sky-300 pointer-events-none"
                 >
-                  {idx + 1}
+                  {chartIndex * 5 + (5 - idx)}
                 </text>
 
                 {/* Habit Name / Add Slot */}
@@ -442,7 +442,7 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
                     className="font-sans italic text-xs font-medium fill-stone-400 dark:fill-stone-500 cursor-pointer hover:fill-sky-600 transition-colors"
                     onClick={() => onAddTaskToChart(chartIndex)}
                   >
-                    + Bind Habit Ring {idx + 1}
+                    Habit {chartIndex * 5 + (5 - idx)}
                   </text>
                 )}
               </g>
@@ -473,18 +473,18 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
                     ? getEffectiveCellStatus(habit, day, monthKey, logs[habit.id]?.[day])
                     : { status: 'blank' as CellState, isBeforeCreation: false };
 
-                  let cellFillClass = 'fill-[#F5F0E6] dark:fill-zinc-950/80';
-                  let cellStrokeClass = 'stroke-[#D3CABD] dark:stroke-zinc-800';
+                  let cellFillClass = 'fill-white dark:fill-zinc-950/80';
+                  let cellStrokeClass = 'stroke-stone-300 dark:stroke-zinc-800';
 
                   if (status === 'completed') {
-                    cellFillClass = 'fill-[#0369A1] dark:fill-sky-500';
-                    cellStrokeClass = 'stroke-[#075985] dark:stroke-sky-400';
+                    cellFillClass = 'fill-[#0284C7] dark:fill-sky-500';
+                    cellStrokeClass = 'stroke-[#0369A1] dark:stroke-sky-400';
                   } else if (status === 'missed') {
                     cellFillClass = 'fill-[#BE123C] dark:fill-rose-600';
                     cellStrokeClass = 'stroke-[#9F1239] dark:stroke-rose-500';
                   } else if (isBeforeCreation) {
-                    cellFillClass = 'fill-[#E6DFD3] dark:fill-zinc-900/90';
-                    cellStrokeClass = 'stroke-[#D3CABD] dark:stroke-zinc-800/80';
+                    cellFillClass = 'fill-[#F5F5F4] dark:fill-zinc-900/90';
+                    cellStrokeClass = 'stroke-stone-200 dark:stroke-zinc-800/80';
                   }
 
                   return (
