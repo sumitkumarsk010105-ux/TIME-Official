@@ -113,9 +113,10 @@ export const TaskDeadlineSection: React.FC<TaskDeadlineSectionProps> = ({
       {/* Scrollable list */}
       <div className="space-y-2 max-h-[260px] overflow-y-auto pr-1">
         {deadlines.length === 0 ? (
-          <p className="text-xs text-stone-400 italic text-center py-6">
-            No deadlines scheduled for {monthName}.
-          </p>
+          <div className="rounded-xl border border-dashed border-[var(--border-paper)] bg-paper-light/40 px-4 py-6 text-center space-y-1">
+            <p className="font-serif text-sm font-semibold text-ink-primary">No deadlines scheduled</p>
+            <p className="text-xs text-ink-muted">Use Add Task to set key milestones for {monthName}.</p>
+          </div>
         ) : (
           deadlines.map((item) => {
             const cat = CATEGORIES[item.category] || CATEGORIES.prod;

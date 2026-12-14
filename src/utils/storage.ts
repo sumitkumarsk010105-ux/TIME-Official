@@ -28,6 +28,55 @@ export function parseMonthKey(key: string): { year: number; monthIndex: number }
   };
 }
 
+/**
+ * Compute the next chronological month/year for Copy Month defaults (Dec -> Jan next year).
+ */
+export function getDefaultCopyTarget(
+  currentYear: number,
+  currentMonthIndex: number
+): { targetYear: number; targetMonthIndex: number } {
+  const safeMonth = ((currentMonthIndex % 12) + 12) % 12;
+  if (safeMonth === 11) {
+    return { targetYear: currentYear + 1, targetMonthIndex: 0 };
+  }
+  return { targetYear: currentYear, targetMonthIndex: safeMonth + 1 };
+}
+
+/**
+ * Clone valid habits into a target month with fresh unique IDs and blank logs,
+ * without mutating the source or cached target objects.
+ */
+export function buildCopiedHabits(
+  sourceHabits: Habit[],
+  targetMonthKey: string,
+  existingTargetHabits: Habit[],
+  existingTargetLogs: HabitLog,
+  idPrefix = 'copied-target'
+): { habits: Habit[]; logs: HabitLog; copiedCount: number } {
+  const validSource = (sourceHabits || []).filter((h) => Boolean(h && h.name && h.name.trim()));
+  const baseOrder = existingTargetHabits.length;
+  const stamp = Date.now();
+
+  const copiedHabits: Habit[] = validSource.map((h, idx) => ({
+    ...h,
+    id: `${idPrefix}-${stamp}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+    monthKey: targetMonthKey,
+    createdAt: `${targetMonthKey}-01`,
+    order: baseOrder + idx,
+  }));
+
+  const nextLogs: HabitLog = { ...existingTargetLogs };
+  copiedHabits.forEach((h) => {
+    nextLogs[h.id] = {};
+  });
+
+  return {
+    habits: [...existingTargetHabits, ...copiedHabits],
+    logs: nextLogs,
+    copiedCount: copiedHabits.length,
+  };
+}
+
 const STORAGE_KEY_PREFIX = 'radial_journal_';
 
 export function createEmptyMonthData(): MonthData {

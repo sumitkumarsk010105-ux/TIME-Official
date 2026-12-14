@@ -702,8 +702,8 @@ export function classifyActivityTitle(
       for (const rawShortcut of subject.shortcuts) {
         const sc = rawShortcut.trim().toLowerCase();
         if (!sc) continue;
-        // Word boundary match
-        const regex = new RegExp(`\\b${sc}\\b`, 'i');
+        const escapedSc = sc.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const regex = new RegExp(`\\b${escapedSc}\\b`, 'i');
         if (regex.test(cleanTitle) || cleanTitle === sc) {
           return {
             category: subject.category || 'prod',
@@ -719,11 +719,15 @@ export function classifyActivityTitle(
 
   const words = cleanTitle.split(/[\s,._-]+/).filter(Boolean);
 
-  // 2. Iterate Category Rules by Priority
+  // 2a. Pass 1: Exact keyword / phrase match across all rules (highest confidence, beats fuzzy matches)
   for (const rule of CATEGORY_RULES) {
     for (const kw of rule.keywords) {
-      // Direct substring match
-      if (cleanTitle.includes(kw)) {
+      const escapedKw = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const isShortToken = kw.length <= 3 && !kw.includes(' ');
+      const isExactMatch = isShortToken
+        ? new RegExp(`\\b${escapedKw}\\b`, 'i').test(cleanTitle)
+        : words.includes(kw) || (kw.includes(' ') && cleanTitle.includes(kw)) || (kw.length >= 5 && cleanTitle.includes(kw));
+      if (isExactMatch) {
         return {
           category: rule.category,
           confidence: 'high',
@@ -732,10 +736,13 @@ export function classifyActivityTitle(
           priority: rule.priority,
         };
       }
+    }
+  }
 
-      // Check each word with Levenshtein distance, vowel-dropping, and repeated-letter collapsing
+  // 2b. Pass 2: Normalized repeated letters & vowel-dropped phonetic matches across all rules
+  for (const rule of CATEGORY_RULES) {
+    for (const kw of rule.keywords) {
       for (const word of words) {
-        // Collapsed repeat match (e.g. "stttudy" -> "study")
         if (normalizeWord(word) === kw) {
           return {
             category: rule.category,
@@ -745,9 +752,7 @@ export function classifyActivityTitle(
             priority: rule.priority,
           };
         }
-
-        // Vowel-dropped match (e.g. "stdy" -> "study")
-        if (word.length >= 3 && stripVowels(word) === stripVowels(kw)) {
+        if (word.length >= 3 && kw.length >= 4 && stripVowels(word) === stripVowels(kw)) {
           return {
             category: rule.category,
             confidence: 'medium',
@@ -756,20 +761,26 @@ export function classifyActivityTitle(
             priority: rule.priority,
           };
         }
+      }
+    }
+  }
 
-        // Levenshtein distance for typos (tolerance <= 1 for 4-5 chars, <= 2 for 6-8 chars, <= 3 for 9+ chars)
-        if (kw.length >= 3) {
-          const dist = levenshteinDistance(word, kw);
-          const maxAllowed = kw.length >= 8 ? 3 : kw.length >= 5 ? 2 : 1;
-          if (dist <= maxAllowed) {
-            return {
-              category: rule.category,
-              confidence: dist === 1 ? 'high' : 'medium',
-              matchedKeyword: kw,
-              reason: `Typo/Phonetic match with "${kw}"`,
-              priority: rule.priority,
-            };
-          }
+  // 2c. Pass 3: Typo-tolerant Levenshtein distance match (strict enough to avoid false positives like coding->boring)
+  for (const rule of CATEGORY_RULES) {
+    for (const kw of rule.keywords) {
+      if (kw.length < 4 || kw.includes(' ')) continue;
+      const maxAllowed = kw.length >= 9 ? 2 : 1;
+      for (const word of words) {
+        if (word.length < 3 || Math.abs(word.length - kw.length) > maxAllowed) continue;
+        const dist = levenshteinDistance(word, kw);
+        if (dist <= maxAllowed) {
+          return {
+            category: rule.category,
+            confidence: dist === 1 ? 'high' : 'medium',
+            matchedKeyword: kw,
+            reason: `Typo/Phonetic match with "${kw}"`,
+            priority: rule.priority,
+          };
         }
       }
     }

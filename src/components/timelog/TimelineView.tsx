@@ -1,4 +1,4 @@
-import React, { useState, useRef, useMemo } from 'react';
+import React, { useState, useRef, useMemo, useEffect, useCallback } from 'react';
 import {
   Calendar,
   ChevronLeft,
@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import type { Activity } from '../../types/timelog';
 import { CATEGORIES } from '../../types';
-import { minuteToTimeString, formatToDDMMYYYY } from '../../utils/timelogStorage';
+import { minuteToTimeString, formatToDDMMYYYY, getTodayDateString } from '../../utils/timelogStorage';
 import { playCompleteSound, playResetSound } from '../../utils/sound';
 
 interface TimelineViewProps {
@@ -155,7 +155,7 @@ export const TimelineView = React.memo<TimelineViewProps>(({
     }
   };
 
-  const handleMouseUp = () => {
+  const handleMouseUp = useCallback(() => {
     if (!dragState) return;
 
     if (dragState.type === 'create') {
@@ -179,24 +179,30 @@ export const TimelineView = React.memo<TimelineViewProps>(({
     }
 
     setDragState(null);
+  }, [dragState, onOpenCreate, onUpdateActivityTimes]);
+
+  useEffect(() => {
+    if (!dragState) return;
+    const handleWindowUp = () => handleMouseUp();
+    const handleWindowBlur = () => setDragState(null);
+    window.addEventListener('mouseup', handleWindowUp);
+    window.addEventListener('blur', handleWindowBlur);
+    return () => {
+      window.removeEventListener('mouseup', handleWindowUp);
+      window.removeEventListener('blur', handleWindowBlur);
+    };
+  }, [dragState, handleMouseUp]);
+
+  // Local-timezone-safe date shifting
+  const shiftLocalDate = (deltaDays: number) => {
+    const [y, m, day] = currentDate.split('-').map(Number);
+    const d = new Date(y, (m || 1) - 1, (day || 1) + deltaDays);
+    onChangeDate(getTodayDateString(d));
   };
 
-  // Date shifting
-  const handlePrevDay = () => {
-    const d = new Date(currentDate);
-    d.setDate(d.getDate() - 1);
-    onChangeDate(d.toISOString().slice(0, 10));
-  };
-
-  const handleNextDay = () => {
-    const d = new Date(currentDate);
-    d.setDate(d.getDate() + 1);
-    onChangeDate(d.toISOString().slice(0, 10));
-  };
-
-  const handleToday = () => {
-    onChangeDate(new Date().toISOString().slice(0, 10));
-  };
+  const handlePrevDay = () => shiftLocalDate(-1);
+  const handleNextDay = () => shiftLocalDate(1);
+  const handleToday = () => onChangeDate(getTodayDateString());
 
   const formattedDateHeader = formatToDDMMYYYY(currentDate, true);
   const formattedDateShort = formatToDDMMYYYY(currentDate, false);

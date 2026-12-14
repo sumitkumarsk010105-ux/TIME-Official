@@ -296,18 +296,26 @@ export const PrintableReport: React.FC<PrintableReportProps> = ({
             </tr>
           </thead>
           <tbody>
-            {[...rows.values()].map(({ habit, completed, tracked, status }) => {
-              const cat = CATEGORIES[habit.category] || CATEGORIES.prod;
-              return (
-                <tr key={habit.id} className="border-b border-stone-200">
-                  <td className="border border-stone-300 p-2 font-medium">{habit.name}</td>
-                  <td className="border border-stone-300 p-2 text-stone-600">{cat.badge}</td>
-                  <td className={`border border-stone-300 p-2 text-center font-bold ${isSingle ? 'text-sky-800' : 'text-stone-800'}`}>
-                    {isSingle ? status : tracked ? `${completed}/${tracked} completed (${Math.round(completed / tracked * 100)}%)` : 'Not yet tracked'}
-                  </td>
-                </tr>
-              );
-            })}
+            {rows.size === 0 ? (
+              <tr>
+                <td colSpan={3} className="border border-stone-300 p-4 text-center italic text-stone-500">
+                  No habits tracked in this period.
+                </td>
+              </tr>
+            ) : (
+              [...rows.values()].map(({ habit, completed, tracked, status }) => {
+                const cat = CATEGORIES[habit.category] || CATEGORIES.prod;
+                return (
+                  <tr key={habit.id} className="border-b border-stone-200">
+                    <td className="border border-stone-300 p-2 font-medium">{habit.name}</td>
+                    <td className="border border-stone-300 p-2 text-stone-600">{cat.badge}</td>
+                    <td className={`border border-stone-300 p-2 text-center font-bold ${isSingle ? 'text-sky-800' : 'text-stone-800'}`}>
+                      {isSingle ? status : tracked ? `${completed}/${tracked} completed (${Math.round(completed / tracked * 100)}%)` : 'Not yet tracked'}
+                    </td>
+                  </tr>
+                );
+              })
+            )}
           </tbody>
         </table>
       </div>

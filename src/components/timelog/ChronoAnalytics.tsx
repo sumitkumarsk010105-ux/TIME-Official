@@ -14,6 +14,11 @@ import type { CuratedQuote } from '../../data/quotes';
 import { QuoteBanner } from '../QuoteBanner';
 import { targetLabel, targetStatus } from '../../utils/dailyTargets';
 import type { DailyTargets } from '../../utils/dailyTargets';
+import {
+  buildSmoothCurvePaths,
+  computeCustomRangeWindow,
+  computeTodayBreakdown,
+} from '../../utils/analyticsMath';
 
 function formatToDDMMYYYY(dateStr: string): string {
   if (!dateStr) return '';
@@ -88,37 +93,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
   }, []);
 
   // 1. Calculations for Today
-  const todayBreakdown = useMemo(() => {
-    const totals: Record<CategoryId, number> = {
-      prod: 0,
-      fitness: 0,
-      sleep: 0,
-      waste: 0,
-    };
-
-    let totalLogged = 0;
-    activities.forEach((act) => {
-      const dur = Math.max(0, act.endMinute - act.startMinute);
-      const cat = (act.category as any) === 'health' ? 'fitness' : act.category;
-      totals[cat] = (totals[cat] || 0) + dur;
-      totalLogged += dur;
-    });
-
-    const unlogged = Math.max(0, 1440 - totalLogged);
-    const awakeMinutes = Math.max(60, 1440 - totals.sleep);
-    const productivityScore = Math.min(
-      100,
-      Math.round(((totals.prod + totals.fitness) / awakeMinutes) * 100)
-    );
-
-    return {
-      totals,
-      totalLogged,
-      unlogged,
-      awakeMinutes,
-      productivityScore,
-    };
-  }, [activities]);
+  const todayBreakdown = useMemo(() => computeTodayBreakdown(activities), [activities]);
 
   // 2. Multi-Day Trends & Net Shift Calculation
   const trendData = useMemo(() => {
@@ -130,12 +105,9 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
     } else if (typeof selectedPreset === 'number') {
       dayCount = selectedPreset;
     } else if (selectedPreset === 'custom') {
-      const [startDate, endDate] = [customStartDate, customEndDate].sort();
-      const s = new Date(startDate);
-      const e = new Date(endDate);
-      const diffDays = Math.max(1, Math.round((e.getTime() - s.getTime()) / (1000 * 3600 * 24)) + 1);
-      dayCount = Math.min(60, diffDays);
-      targetEndDate = endDate;
+      const customRange = computeCustomRangeWindow(customStartDate, customEndDate);
+      dayCount = customRange.dayCount;
+      targetEndDate = customRange.endDate;
     }
 
     const [year, month, day] = targetEndDate.split('-').map(Number);
@@ -350,8 +322,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
         return { x, y, val: h[hourlyField], label: h.label, hour: h.hour };
       });
 
-      const pathD = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
-      const areaD = `M ${xPlotStart},85 L ${pts.map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' L ')} L ${xPlotEnd},85 Z`;
+      const { linePath: pathD, areaPath: areaD } = buildSmoothCurvePaths(pts, xPlotStart, xPlotEnd, 85);
 
       const active = activeTooltip?.cardKey === field ? activeTooltip : null;
 
@@ -506,8 +477,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
       return { x, y, val: d[field], date: d.dayLabel, isToday: d.isToday };
     });
 
-    const pathD = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
-    const areaD = `M ${xPlotStart},85 L ${pts.map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' L ')} L ${xPlotEnd},85 Z`;
+    const { linePath: pathD, areaPath: areaD } = buildSmoothCurvePaths(pts, xPlotStart, xPlotEnd, 85);
 
     const active = activeTooltip?.cardKey === field ? activeTooltip : null;
 
@@ -613,7 +583,8 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
             // Always show first, last, today, or every 'step'
             const isLast = idx === pts.length - 1;
             const isFirst = idx === 0;
-            const showDateLabel = isFirst || isLast || p.isToday || idx % step === 0;
+            const farFromEnds = idx >= Math.max(1, Math.floor(step / 2)) && pts.length - 1 - idx >= Math.max(2, Math.ceil(step / 2));
+            const showDateLabel = isFirst || isLast || p.isToday || (idx % step === 0 && (pts.length <= 7 || farFromEnds));
 
             return (
               <g key={idx}>
@@ -1070,8 +1041,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
                         (e.target as HTMLInputElement).showPicker?.();
                       } catch {}
                     }}
-                    className="w-full px-3 py-2 text-sm font-mono rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-900 text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer shadow-xs"
-                    style={{ colorScheme: 'dark' }}
+                    className="w-full px-3 py-2 text-sm font-mono rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-900 text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer shadow-xs [color-scheme:light] dark:[color-scheme:dark]"
                   />
                 </div>
 
@@ -1095,8 +1065,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
                         (e.target as HTMLInputElement).showPicker?.();
                       } catch {}
                     }}
-                    className="w-full px-3 py-2 text-sm font-mono rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-900 text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer shadow-xs"
-                    style={{ colorScheme: 'dark' }}
+                    className="w-full px-3 py-2 text-sm font-mono rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-900 text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer shadow-xs [color-scheme:light] dark:[color-scheme:dark]"
                   />
                 </div>
               </div>

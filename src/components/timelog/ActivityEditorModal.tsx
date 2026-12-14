@@ -38,6 +38,7 @@ export const ActivityEditorModal: React.FC<ActivityEditorModalProps> = ({
   const [autoReason, setAutoReason] = useState<string>('');
   const [confidence, setConfidence] = useState<'high' | 'medium' | 'low'>('low');
   const [isManualOverride, setIsManualOverride] = useState(false);
+  const [overlapAttemptError, setOverlapAttemptError] = useState(false);
 
   useEffect(() => {
     if (activity) {
@@ -47,6 +48,7 @@ export const ActivityEditorModal: React.FC<ActivityEditorModalProps> = ({
       setEndMinute(activity.endMinute);
       setNotes(activity.notes || '');
       setIsManualOverride(Boolean(activity.title && activity.title.trim().length > 0));
+      setOverlapAttemptError(false);
     }
   }, [activity]);
 
@@ -122,8 +124,7 @@ export const ActivityEditorModal: React.FC<ActivityEditorModalProps> = ({
     if (!title.trim()) return;
 
     if (hasOverlap) {
-      const conflictTitles = overlappingActivities.map((a) => `"${a.title || 'Untitled'}" (${minuteToTimeString(a.startMinute, timeFormat)} - ${minuteToTimeString(a.endMinute, timeFormat)})`).join(', ');
-      alert(`⚠️ Time Overlap Conflict!\nThis time block overlaps with existing activity: ${conflictTitles}.\n\nPlease adjust the time or click "Jump to Next Free Time" to prevent overlap.`);
+      setOverlapAttemptError(true);
       return;
     }
 
@@ -220,7 +221,7 @@ export const ActivityEditorModal: React.FC<ActivityEditorModalProps> = ({
             )}
           </div>
 
-          {/* 3 Category Selector Pills */}
+          {/* 4 Category Selector Pills */}
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-ink-secondary dark:text-ink-darksecondary mb-1.5 flex items-center justify-between">
               <span>Category (Tap to Change / Override)</span>
@@ -230,7 +231,7 @@ export const ActivityEditorModal: React.FC<ActivityEditorModalProps> = ({
                 </span>
               )}
             </label>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {(Object.keys(CATEGORIES) as CategoryId[]).map((catId) => {
                 const cat = CATEGORIES[catId];
                 const isSelected = category === catId;
@@ -273,7 +274,14 @@ export const ActivityEditorModal: React.FC<ActivityEditorModalProps> = ({
                 </label>
                 <select
                   value={startMinute}
-                  onChange={(e) => setStartMinute(parseInt(e.target.value, 10))}
+                  onChange={(e) => {
+                    const nextStart = parseInt(e.target.value, 10);
+                    setStartMinute(nextStart);
+                    setOverlapAttemptError(false);
+                    if (endMinute <= nextStart) {
+                      setEndMinute(Math.min(1440, nextStart + 15));
+                    }
+                  }}
                   className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 font-mono"
                 >
                   {Array.from({ length: 96 }, (_, i) => i * 15).map((m) => (
@@ -304,17 +312,26 @@ export const ActivityEditorModal: React.FC<ActivityEditorModalProps> = ({
 
             {/* Live Overlap Warning & One-Click Fix */}
             {hasOverlap && (
-              <div className="p-3 rounded-xl bg-[#D2AF26]/10 border border-[#D2AF26]/30 flex items-center justify-between gap-3 animate-in fade-in">
-                <div className="flex items-center gap-2 text-[#D2AF26] dark:text-[#D2AF26] text-xs">
+              <div className={`p-3 rounded-xl border flex items-center justify-between gap-3 animate-in fade-in ${
+                overlapAttemptError
+                  ? 'bg-rose-500/15 border-rose-500/50'
+                  : 'bg-[#D2AF26]/10 border-[#D2AF26]/30'
+              }`}>
+                <div className={`flex items-center gap-2 text-xs ${
+                  overlapAttemptError ? 'text-rose-600 dark:text-rose-400' : 'text-[#9A6B0A] dark:text-[#D2AF26]'
+                }`}>
                   <AlertTriangle className="w-4 h-4 flex-shrink-0" />
                   <span>
                     <strong>Overlap detected!</strong> Conflicting with{' '}
-                    {overlappingActivities.map((a) => a.title || 'Untitled').join(', ')}.
+                    {overlappingActivities.map((a) => `${a.title || 'Untitled'} (${minuteToTimeString(a.startMinute, timeFormat)}–${minuteToTimeString(a.endMinute, timeFormat)})`).join(', ')}.
                   </span>
                 </div>
                 <button
                   type="button"
-                  onClick={findNextFreeSlot}
+                  onClick={() => {
+                    setOverlapAttemptError(false);
+                    findNextFreeSlot();
+                  }}
                   className="px-2.5 py-1 text-xs font-sans font-bold bg-[#D2AF26] hover:bg-[#D2AF26]/90 text-stone-950 rounded-lg shadow-xs transition-colors whitespace-nowrap"
                 >
                   Jump to Next Free Time →

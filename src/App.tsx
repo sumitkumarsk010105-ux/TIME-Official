@@ -19,6 +19,7 @@ import {
   formatMonthKey,
   loadMonthData,
   saveMonthData,
+  buildCopiedHabits,
 } from './utils/storage';
 import {
   getTodayDateString,
@@ -504,7 +505,7 @@ export const App: React.FC = () => {
     setHabits(newHabits);
     persistCurrentMonth(newHabits, logs, deadlines, weeklyTasks);
 
-    const placedDialIndex = Math.floor((newHabits.length - 1) / HABITS_PER_DIAL);
+    const placedDialIndex = Math.floor(insertIndex / HABITS_PER_DIAL);
     if (placedDialIndex !== chartIndex || placedDialIndex >= chartsData.length) {
       requestAnimationFrame(() => {
         setTimeout(() => {
@@ -587,78 +588,95 @@ export const App: React.FC = () => {
     });
   };
 
+  const [monthSyncNonce, setMonthSyncNonce] = useState(0);
+
   const handleCopyFromPrevMonth = () => {
     const prevKey =
       currentMonthIndex === 0
         ? formatMonthKey(currentYear - 1, 11)
         : formatMonthKey(currentYear, currentMonthIndex - 1);
 
-    const prevData = loadMonthData(prevKey);
-    if (!prevData.habits || prevData.habits.length === 0) {
-      alert('Previous month has no habits to copy.');
+    const prevData = loadMonthData(prevKey, false);
+    const validPrevHabits = (prevData.habits || []).filter((h) => Boolean(h && h.name && h.name.trim()));
+    if (validPrevHabits.length === 0) {
+      setUndoItem({
+        id: `info-prev-empty-${Date.now()}`,
+        description: `No habits found in ${prevKey} to copy`,
+        timestamp: Date.now(),
+        restore: () => {},
+      });
       return;
     }
 
-    const copiedHabits: Habit[] = prevData.habits.map((h, idx) => ({
-      ...h,
-      id: `copied-${Date.now()}-${idx}`,
+    const previousHabits = [...habits];
+    const previousLogs = { ...logs };
+    const { habits: newHabits, logs: newLogs, copiedCount } = buildCopiedHabits(
+      validPrevHabits,
       monthKey,
-      createdAt: `${monthKey}-01`,
-      order: habits.length + idx,
-    }));
-
-    const newHabits = [...habits, ...copiedHabits];
-    const newLogs = { ...logs };
-    copiedHabits.forEach((h) => {
-      newLogs[h.id] = {};
-    });
+      habits,
+      logs,
+      'copied'
+    );
 
     setHabits(newHabits);
     setLogs(newLogs);
     persistCurrentMonth(newHabits, newLogs, deadlines, weeklyTasks);
+
+    setUndoItem({
+      id: `undo-copy-prev-${Date.now()}`,
+      description: `Copied ${copiedCount} habit(s) from ${prevKey}`,
+      timestamp: Date.now(),
+      restore: () => {
+        setHabits(previousHabits);
+        setLogs(previousLogs);
+        persistCurrentMonth(previousHabits, previousLogs, deadlines, weeklyTasks);
+      },
+    });
   };
 
   const handleConfirmCopyToOtherMonth = (targetYear: number, targetMonthIndex: number) => {
     const targetKey = formatMonthKey(targetYear, targetMonthIndex);
+    if (targetKey === monthKey) return;
+
+    // Respect explicit dial selection (do not fall back to all habits if an empty dial was chosen)
+    const sourceSlice = copyTargetHabits !== null ? copyTargetHabits : habits;
+    const validSource = sourceSlice.filter((h) => Boolean(h && h.name && h.name.trim()));
+    if (validSource.length === 0) return;
+
     const targetData = loadMonthData(targetKey);
+    const previousTargetHabits = [...(targetData.habits || [])];
+    const previousTargetLogs = { ...(targetData.logs || {}) };
 
-    // If copying a specific chart's habits, use that slice; otherwise copy all habits
-    const habitsToCopy = (copyTargetHabits && copyTargetHabits.length > 0)
-      ? copyTargetHabits
-      : habits;
+    const { habits: combinedHabits, logs: nextTargetLogs, copiedCount } = buildCopiedHabits(
+      validSource,
+      targetKey,
+      previousTargetHabits,
+      previousTargetLogs,
+      'copied-target'
+    );
 
-    const copiedHabits: Habit[] = habitsToCopy.map((h, idx) => ({
-      ...h,
-      id: `copied-target-${Date.now()}-${idx}`,
-      monthKey: targetKey,
-      createdAt: `${targetKey}-01`,
-      order: (targetData.habits?.length || 0) + idx,
-    }));
-
-    const combinedHabits = [...(targetData.habits || []), ...copiedHabits];
-    
-    // Ensure logs for target month remain blank for newly copied habits (no old marks carried over)
-    const existingLogs = targetData.logs || {};
-    copiedHabits.forEach((h) => {
-      // Initialize fresh blank dictionary for the new habit in target month
-      existingLogs[h.id] = {};
-    });
-
-    saveMonthData(targetKey, {
+    const nextTargetData = {
       ...targetData,
       habits: combinedHabits,
-      logs: existingLogs,
+      logs: nextTargetLogs,
+    };
+
+    saveMonthData(targetKey, nextTargetData);
+    setMonthSyncNonce((n) => n + 1);
+
+    setUndoItem({
+      id: `undo-copy-target-${Date.now()}`,
+      description: `Copied ${copiedCount} habit(s) to ${MONTH_NAMES[targetMonthIndex]} ${targetYear}`,
+      timestamp: Date.now(),
+      restore: () => {
+        saveMonthData(targetKey, {
+          ...targetData,
+          habits: previousTargetHabits,
+          logs: previousTargetLogs,
+        });
+        setMonthSyncNonce((n) => n + 1);
+      },
     });
-
-    // If currently viewing the target month, immediately update state
-    if (targetKey === monthKey) {
-      setHabits(combinedHabits);
-      setLogs({ ...existingLogs });
-    }
-
-    alert(
-      `Successfully copied ${habitsToCopy.length} habit(s) to ${MONTH_NAMES[targetMonthIndex]} ${targetYear} with blank data!`
-    );
   };
 
   const handleAddDeadline = (title: string, dueDay: number, category: CategoryId) => {
@@ -944,13 +962,17 @@ export const App: React.FC = () => {
         const sData: any = res.data;
         if (sData.lastUpdated && sData.lastUpdated > lastSyncTimestampRef.current) {
           lastSyncTimestampRef.current = sData.lastUpdated;
-          if (sData.monthsData && sData.monthsData[monthKey]) {
-            const m = sData.monthsData[monthKey];
-            setHabits(m.habits || []);
-            setLogs(m.logs || {});
-            setDeadlines(m.deadlines || []);
-            setWeeklyTasks(m.weeklyTasks || []);
-            saveMonthData(monthKey, m);
+          if (sData.monthsData) {
+            Object.entries(sData.monthsData).forEach(([mKey, mVal]: [string, any]) => {
+              if (mVal) saveMonthData(mKey, mVal);
+            });
+            if (sData.monthsData[monthKey]) {
+              const m = sData.monthsData[monthKey];
+              setHabits(m.habits || []);
+              setLogs(m.logs || {});
+              setDeadlines(m.deadlines || []);
+              setWeeklyTasks(m.weeklyTasks || []);
+            }
           } else if (sData.habits) {
             setHabits(sData.habits || []);
             setLogs(sData.logs || {});
@@ -989,7 +1011,7 @@ export const App: React.FC = () => {
       syncToLocalDb();
     }, 600);
     return () => clearTimeout(timer);
-  }, [habits, logs, deadlines, weeklyTasks, chronoActivities, customSubjects, chronoProfile, syncToLocalDb, user.isGuest]);
+  }, [habits, logs, deadlines, weeklyTasks, monthSyncNonce, chronoActivities, customSubjects, chronoProfile, syncToLocalDb, user.isGuest]);
 
   // Automated End-of-Month & Smart Catch-Up Email Report Scheduler
   useEffect(() => {
@@ -1137,34 +1159,52 @@ export const App: React.FC = () => {
               </span>
             </div>
 
-            <HabitReorderGrid key={`${monthKey}:${habitSearchQuery}`} habits={visibleHabits} onReorder={handleReorderHabit}>
-              {chartsData.map((chartHabits, cIdx) => (
-                <div
-                  key={cIdx}
-                  id={`dial-card-${cIdx}`}
+            {habitSearchQuery.trim() && visibleHabits.length === 0 ? (
+              <div className="paper-card rounded-2xl border border-dashed border-[var(--border-paper)] bg-paper-card px-6 py-12 text-center space-y-3">
+                <p className="font-serif text-lg font-bold text-ink-primary">
+                  No habits match “{habitSearchQuery.trim()}”
+                </p>
+                <p className="text-xs text-ink-secondary">
+                  Try another keyword or clear your search filter to view all rings in {currentMonthName} {currentYear}.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setHabitSearchQuery('')}
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-sans font-semibold rounded-full bg-[var(--ink-primary)] text-[var(--card-paper)] hover:opacity-90 transition-opacity"
                 >
-                  <CircularRadialChart
-                    chartIndex={cIdx}
-                    totalCharts={chartsData.length}
-                    habits={chartHabits}
-                    logs={logs}
-                    daysInMonth={daysInMonth}
-                    monthKey={monthKey}
-                    onToggleCell={handleToggleCell}
-                    onOpenDayModal={(day) => setActiveDayModal(day)}
-                    onAddTaskToChart={(idx) => handleOpenAddHabitModal(idx)}
-                    onDeleteHabit={handleDeleteHabit}
-                    onDeleteChart={handleDeleteChart}
-                    onCopyFromPrevMonth={handleCopyFromPrevMonth}
-                    onCopyToOtherMonth={(chartHabits) => {
-                      setCopyTargetHabits(chartHabits || null);
-                      setIsCopyModalOpen(true);
-                    }}
-                    onDeleteAllMonthTasks={handleDeleteAllMonthTasks}
-                  />
-                </div>
-              ))}
-            </HabitReorderGrid>
+                  Clear search
+                </button>
+              </div>
+            ) : (
+              <HabitReorderGrid key={`${monthKey}:${habitSearchQuery}`} habits={visibleHabits} onReorder={handleReorderHabit}>
+                {chartsData.map((chartHabits, cIdx) => (
+                  <div
+                    key={cIdx}
+                    id={`dial-card-${cIdx}`}
+                  >
+                    <CircularRadialChart
+                      chartIndex={cIdx}
+                      totalCharts={chartsData.length}
+                      habits={chartHabits}
+                      logs={logs}
+                      daysInMonth={daysInMonth}
+                      monthKey={monthKey}
+                      onToggleCell={handleToggleCell}
+                      onOpenDayModal={(day) => setActiveDayModal(day)}
+                      onAddTaskToChart={(idx) => handleOpenAddHabitModal(idx)}
+                      onDeleteHabit={handleDeleteHabit}
+                      onDeleteChart={handleDeleteChart}
+                      onCopyFromPrevMonth={handleCopyFromPrevMonth}
+                      onCopyToOtherMonth={(chartHabits) => {
+                        setCopyTargetHabits(chartHabits ?? null);
+                        setIsCopyModalOpen(true);
+                      }}
+                      onDeleteAllMonthTasks={handleDeleteAllMonthTasks}
+                    />
+                  </div>
+                ))}
+              </HabitReorderGrid>
+            )}
           </div>
 
           {/* 2. BOTTOM: Monthly Analytics, Tasks & Deadlines, Weekly Recurring (Below the charts) */}
@@ -1308,6 +1348,7 @@ export const App: React.FC = () => {
         onClose={() => setActiveDayModal(null)}
         day={activeDayModal}
         monthName={currentMonthName}
+        monthKey={monthKey}
         year={currentYear}
         habits={habits}
         logs={logs}
@@ -1340,13 +1381,17 @@ export const App: React.FC = () => {
             onLoginSuccess={(newAuthUser, initialData) => {
               setUser(newAuthUser);
               if (initialData) {
-                if (initialData.monthsData && initialData.monthsData[monthKey]) {
-                  const m = initialData.monthsData[monthKey];
-                  setHabits(m.habits || []);
-                  setLogs(m.logs || {});
-                  setDeadlines(m.deadlines || []);
-                  setWeeklyTasks(m.weeklyTasks || []);
-                  saveMonthData(monthKey, m);
+                if (initialData.monthsData) {
+                  Object.entries(initialData.monthsData).forEach(([mKey, mVal]: [string, any]) => {
+                    if (mVal) saveMonthData(mKey, mVal);
+                  });
+                  if (initialData.monthsData[monthKey]) {
+                    const m = initialData.monthsData[monthKey];
+                    setHabits(m.habits || []);
+                    setLogs(m.logs || {});
+                    setDeadlines(m.deadlines || []);
+                    setWeeklyTasks(m.weeklyTasks || []);
+                  }
                 } else if (initialData.habits) {
                   setHabits(initialData.habits || []);
                   setLogs(initialData.logs || {});
@@ -1374,9 +1419,10 @@ export const App: React.FC = () => {
               setCopyTargetHabits(null);
             }}
             currentMonthName={currentMonthName}
+            currentMonthIndex={currentMonthIndex}
             currentYear={currentYear}
-            habitsCount={copyTargetHabits ? copyTargetHabits.length : habits.length}
-            isChartSpecific={Boolean(copyTargetHabits)}
+            habitsCount={copyTargetHabits !== null ? copyTargetHabits.length : habits.length}
+            isChartSpecific={copyTargetHabits !== null}
             onConfirmCopy={handleConfirmCopyToOtherMonth}
           />
         )}

@@ -90,28 +90,28 @@ export const Header: React.FC<HeaderProps> = ({
   });
 
   const LIGHT_THEMES = [
-    { id: 'default', label: 'Default Light' },
-    { id: 'legacy', label: 'Legacy Light' },
-    { id: 'catppuccin', label: 'Catppuccin' },
-    { id: 'everforest', label: 'Everforest' },
-    { id: 'gruvbox', label: 'Gruvbox Material' },
-    { id: 'one', label: 'One Light' },
-    { id: 'solarized', label: 'Solarized Light' },
+    { id: 'default', label: 'Default Light', bg: '#EEF2F6', card: '#FFFFFF' },
+    { id: 'legacy', label: 'Legacy Light', bg: '#F4F4F5', card: '#FFFFFF' },
+    { id: 'catppuccin', label: 'Catppuccin', bg: '#EFF1F5', card: '#FFFFFF' },
+    { id: 'everforest', label: 'Everforest', bg: '#F3EAD3', card: '#FDF6E3' },
+    { id: 'gruvbox', label: 'Gruvbox Material', bg: '#F2E5BC', card: '#FBF1C7' },
+    { id: 'one', label: 'One Light', bg: '#EAEAEB', card: '#FAFAFA' },
+    { id: 'solarized', label: 'Solarized Light', bg: '#EEE8D5', card: '#FDF6E3' },
   ] as const;
 
   const DARK_THEMES = [
-    { id: 'default', label: 'Default Dark' },
-    { id: 'legacy', label: 'Legacy Dark' },
-    { id: 'catppuccin', label: 'Catppuccin' },
-    { id: 'dracula', label: 'Dracula' },
-    { id: 'everforest', label: 'Everforest' },
-    { id: 'gruvbox', label: 'Gruvbox Material' },
-    { id: 'monokai', label: 'Monokai' },
-    { id: 'nord', label: 'Nord' },
-    { id: 'onedark', label: 'One Dark Pro' },
-    { id: 'tokyonight', label: 'Tokyo Night' },
-    { id: 'solarized', label: 'Solarized Dark' },
-    { id: 'vesper', label: 'Vesper' },
+    { id: 'default', label: 'Default Dark', bg: '#0B0C0E', card: '#16181D' },
+    { id: 'legacy', label: 'Legacy Dark', bg: '#121212', card: '#1E1E1E' },
+    { id: 'catppuccin', label: 'Catppuccin', bg: '#1E1E2E', card: '#181825' },
+    { id: 'dracula', label: 'Dracula', bg: '#282A36', card: '#21222C' },
+    { id: 'everforest', label: 'Everforest', bg: '#2D353B', card: '#232A2E' },
+    { id: 'gruvbox', label: 'Gruvbox Material', bg: '#282828', card: '#1D2021' },
+    { id: 'monokai', label: 'Monokai', bg: '#272822', card: '#1E1F1C' },
+    { id: 'nord', label: 'Nord', bg: '#2E3440', card: '#242933' },
+    { id: 'onedark', label: 'One Dark Pro', bg: '#282C34', card: '#21252B' },
+    { id: 'tokyonight', label: 'Tokyo Night', bg: '#1A1B26', card: '#16161E' },
+    { id: 'solarized', label: 'Solarized Dark', bg: '#002B36', card: '#073642' },
+    { id: 'vesper', label: 'Vesper', bg: '#101010', card: '#181818' },
   ] as const;
 
   const [darkTheme, setDarkTheme] = useState<string>(() => {
@@ -217,23 +217,23 @@ export const Header: React.FC<HeaderProps> = ({
     now.getFullYear() === currentYear && now.getMonth() === currentMonthIndex;
 
   return (
-    <header className="no-print sticky top-0 z-40 w-full border-b border-stone-300 dark:border-zinc-700/80 bg-paper-card dark:bg-paper-darkcard backdrop-blur-md transition-colors shadow-[0_1px_4px_rgba(0,0,0,0.04)]">
+    <header className="no-print sticky top-2 z-40 mx-auto w-[calc(100%-1rem)] max-w-7xl rounded-2xl border border-[var(--border-paper)] bg-[color-mix(in_srgb,var(--card-paper)_86%,transparent)] backdrop-blur-xl transition-all duration-200 shadow-[0_6px_24px_-6px_rgba(15,23,42,0.08)] dark:shadow-[0_8px_28px_-6px_rgba(0,0,0,0.55)]">
       {/* ================= DESKTOP HEADER (md and above) ================= */}
-      <div className="hidden md:flex max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 items-center justify-between gap-4">
+      <div className="hidden md:flex flex-wrap lg:flex-nowrap px-3 xl:px-5 py-2 lg:py-0 lg:h-16 items-center justify-between gap-2 xl:gap-4">
         {/* Left: Brand Identity & Precision App Switcher */}
-        <div className="flex items-center gap-4 flex-shrink-0">
-          <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5 xl:gap-4 flex-shrink-0">
+          <div className="flex items-center gap-2 xl:gap-3">
             {/* TIME Brand Logo */}
-            <div className="h-11 w-11 flex items-center justify-center flex-shrink-0">
+            <div className="h-9 w-9 xl:h-11 xl:w-11 flex items-center justify-center flex-shrink-0">
               <img
                 src="/time-clock.svg"
                 alt="TIME Logo"
-                className="time-brand-mark h-10 w-10 object-contain"
+                className="time-brand-mark h-8 w-8 xl:h-10 xl:w-10 object-contain"
               />
             </div>
 
             <div>
-              <span className="font-serif font-black text-[26px] tracking-[0.18em] bg-gradient-to-r from-[#6E5007] via-[#D2AF26] to-[#9A6B0A] dark:from-[#FFF0A3] dark:via-[#D2AF26] dark:to-[#F59E0B] bg-clip-text text-transparent drop-shadow-[0_2px_10px_rgba(210,175,38,0.45)] block leading-none">
+              <span className="font-serif font-black text-xl xl:text-[26px] tracking-[0.12em] xl:tracking-[0.18em] bg-gradient-to-r from-[#6E5007] via-[#D2AF26] to-[#9A6B0A] dark:from-[#FFF0A3] dark:via-[#D2AF26] dark:to-[#F59E0B] bg-clip-text text-transparent drop-shadow-[0_2px_10px_rgba(210,175,38,0.45)] block leading-none">
                 TIME
               </span>
             </div>
@@ -244,7 +244,7 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={() => onSwitchAppMode('radial')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-sans transition-all ${
+              className={`flex items-center gap-1.5 px-2.5 xl:px-3 py-1 xl:py-1.5 rounded-full text-[11px] xl:text-xs font-sans whitespace-nowrap transition-all ${
                 appMode === 'radial'
                   ? 'bg-white dark:bg-zinc-800 text-stone-900 dark:text-stone-100 shadow-sm border border-[#D2AF26]/60 font-semibold'
                   : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-200 font-medium'
@@ -257,7 +257,7 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={() => onSwitchAppMode('chrono')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-sans transition-all ${
+              className={`flex items-center gap-1.5 px-2.5 xl:px-3 py-1 xl:py-1.5 rounded-full text-[11px] xl:text-xs font-sans whitespace-nowrap transition-all ${
                 appMode === 'chrono'
                   ? 'bg-white dark:bg-zinc-800 text-stone-900 dark:text-stone-100 shadow-sm border border-[#D2AF26]/60 font-semibold'
                   : 'text-stone-500 hover:text-stone-800 dark:hover:text-stone-200 font-medium'
@@ -271,21 +271,21 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Center: Chronometer Month Navigator or Sub-Tabs */}
         {appMode === 'radial' ? (
-          <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-stone-100 dark:bg-zinc-900/80 border border-stone-200 dark:border-zinc-700">
+          <div className="flex items-center gap-0.5 xl:gap-1.5 px-2 xl:px-3 py-1 rounded-full bg-stone-100 dark:bg-zinc-900/80 border border-stone-200 dark:border-zinc-700 flex-shrink-0">
             <button
               type="button"
               onClick={handlePrevMonth}
               aria-label="Previous Month"
-              className="p-1 rounded-full text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-white dark:hover:bg-stone-800 transition-colors"
+              className="p-0.5 xl:p-1 rounded-full text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-white dark:hover:bg-stone-800 transition-colors"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
 
-            <div className="flex items-center gap-1.5 px-1.5">
+            <div className="flex items-center gap-1 px-1">
               <select
                 value={currentMonthIndex}
                 onChange={(e) => onChangeMonth(currentYear, parseInt(e.target.value, 10))}
-                className="bg-transparent font-serif font-bold text-sm sm:text-base text-stone-900 dark:text-stone-100 cursor-pointer focus:outline-none"
+                className="bg-transparent font-serif font-bold text-xs xl:text-base text-stone-900 dark:text-stone-100 cursor-pointer focus:outline-none"
               >
                 {MONTH_NAMES.map((name, idx) => (
                   <option key={name} value={idx} className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 font-serif">
@@ -297,7 +297,7 @@ export const Header: React.FC<HeaderProps> = ({
               <select
                 value={currentYear}
                 onChange={(e) => onChangeMonth(parseInt(e.target.value, 10), currentMonthIndex)}
-                className="bg-transparent font-sans text-xs sm:text-sm font-semibold text-stone-600 dark:text-stone-400 cursor-pointer focus:outline-none"
+                className="bg-transparent font-sans text-xs xl:text-sm font-semibold text-stone-600 dark:text-stone-400 cursor-pointer focus:outline-none"
               >
                 {YEARS.map((y) => (
                   <option key={y} value={y} className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100">
@@ -311,7 +311,7 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               onClick={handleNextMonth}
               aria-label="Next Month"
-              className="p-1 rounded-full text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-white dark:hover:bg-stone-800 transition-colors"
+              className="p-0.5 xl:p-1 rounded-full text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-white dark:hover:bg-stone-800 transition-colors"
             >
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
@@ -319,7 +319,7 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={onJumpToToday}
-              className={`ml-1 px-2.5 py-0.5 text-xs font-sans font-semibold rounded-full transition-all flex items-center gap-1 ${
+              className={`ml-0.5 xl:ml-1 px-2 xl:px-2.5 py-0.5 text-[11px] xl:text-xs font-sans font-semibold rounded-full transition-all flex items-center gap-1 whitespace-nowrap ${
                 isCurrentMonthNow
                   ? 'bg-sky-500/10 text-sky-800 dark:text-sky-300 border border-sky-500/30 font-semibold'
                   : 'bg-white dark:bg-stone-800 text-stone-700 dark:text-stone-300 border border-stone-200 dark:border-stone-700 font-medium'
@@ -355,12 +355,12 @@ export const Header: React.FC<HeaderProps> = ({
         )}
 
         {/* Right: Harmonious Executive Toolbar */}
-        <div className="flex items-center gap-1.5 flex-shrink-0">
+        <div className="flex items-center gap-1 xl:gap-1.5 flex-shrink-0">
           <button
             type="button"
             onClick={toggleSound}
             title={isMuted ? 'Unmute Audio Rewards' : 'Mute Audio Rewards'}
-            className="p-2 rounded-full border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 transition-colors"
+            className="p-1.5 xl:p-2 rounded-full border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 transition-colors"
           >
             {isMuted ? <VolumeX className="w-4 h-4 text-stone-400" /> : <Volume2 className="w-4 h-4 text-stone-700 dark:text-stone-300" />}
           </button>
@@ -370,7 +370,7 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               onClick={onOpenPdfExport}
               title="Export Curated PDF Report"
-              className="p-2 rounded-full border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 transition-colors"
+              className="p-1.5 xl:p-2 rounded-full border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 transition-colors"
             >
               <FileDown className="w-4 h-4" />
             </button>
@@ -382,12 +382,12 @@ export const Header: React.FC<HeaderProps> = ({
                 type="button"
                 onClick={() => setIsDarkMenuOpen((prev) => !prev)}
                 title="Choose Dark Theme"
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border border-stone-800 bg-stone-900 hover:bg-stone-800 text-stone-200 text-xs font-sans font-medium transition-colors"
+                className="flex items-center gap-1 xl:gap-1.5 px-2 xl:px-2.5 py-1.5 rounded-full border border-stone-800 bg-stone-900 hover:bg-stone-800 text-stone-200 text-xs font-sans font-medium transition-colors"
               >
-                <span className="max-w-[95px] truncate">
+                <span className="max-w-[76px] xl:max-w-[110px] truncate">
                   {DARK_THEMES.find((t) => t.id === darkTheme)?.label || 'Default Dark'}
                 </span>
-                <ChevronDown className="w-3.5 h-3.5 text-stone-400" />
+                <ChevronDown className="w-3.5 h-3.5 text-stone-400 flex-shrink-0" />
               </button>
 
               {isDarkMenuOpen && (
@@ -396,7 +396,7 @@ export const Header: React.FC<HeaderProps> = ({
                     className="fixed inset-0 z-40"
                     onClick={() => setIsDarkMenuOpen(false)}
                   />
-                  <div className="absolute right-0 mt-1.5 w-44 max-h-80 overflow-y-auto rounded-xl border border-zinc-800 bg-zinc-900 shadow-xl py-1 z-50">
+                  <div className="absolute right-0 mt-1.5 w-48 max-h-80 overflow-y-auto rounded-xl border border-zinc-800 bg-zinc-900 shadow-xl py-1 z-50">
                     {DARK_THEMES.map((t) => {
                       const active = darkTheme === t.id;
                       return (
@@ -404,14 +404,20 @@ export const Header: React.FC<HeaderProps> = ({
                           key={t.id}
                           type="button"
                           onClick={() => selectDarkTheme(t.id)}
-                          className={`w-full px-3 py-1.5 text-left text-xs font-sans flex items-center justify-between transition-colors ${
+                          className={`w-full px-3 py-1.5 text-left text-xs font-sans flex items-center justify-between gap-2 transition-colors ${
                             active
                               ? 'bg-zinc-800 text-white font-semibold'
                               : 'text-zinc-300 hover:bg-zinc-800/60 hover:text-white'
                           }`}
                         >
-                          <span>{t.label}</span>
-                          {active && <Check className="w-3.5 h-3.5 text-sky-400" />}
+                          <span className="flex items-center gap-2 min-w-0">
+                            <span className="flex items-center -space-x-1 flex-shrink-0" aria-hidden="true">
+                              <span className="w-2.5 h-2.5 rounded-full border border-white/25" style={{ backgroundColor: t.bg }} />
+                              <span className="w-2.5 h-2.5 rounded-full border border-white/25" style={{ backgroundColor: t.card }} />
+                            </span>
+                            <span className="truncate">{t.label}</span>
+                          </span>
+                          {active && <Check className="w-3.5 h-3.5 text-sky-400 flex-shrink-0" />}
                         </button>
                       );
                     })}
@@ -425,12 +431,12 @@ export const Header: React.FC<HeaderProps> = ({
                 type="button"
                 onClick={() => setIsLightMenuOpen((prev) => !prev)}
                 title="Choose Light Theme"
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border border-stone-200 bg-stone-100/80 hover:bg-stone-200/70 text-stone-700 text-xs font-sans font-medium transition-colors"
+                className="flex items-center gap-1 xl:gap-1.5 px-2 xl:px-2.5 py-1.5 rounded-full border border-stone-200 bg-stone-100/80 hover:bg-stone-200/70 text-stone-700 text-xs font-sans font-medium transition-colors"
               >
-                <span className="max-w-[95px] truncate">
+                <span className="max-w-[76px] xl:max-w-[110px] truncate">
                   {LIGHT_THEMES.find((t) => t.id === lightTheme)?.label || 'Default Light'}
                 </span>
-                <ChevronDown className="w-3.5 h-3.5 text-stone-500" />
+                <ChevronDown className="w-3.5 h-3.5 text-stone-500 flex-shrink-0" />
               </button>
 
               {isLightMenuOpen && (
@@ -439,7 +445,7 @@ export const Header: React.FC<HeaderProps> = ({
                     className="fixed inset-0 z-40"
                     onClick={() => setIsLightMenuOpen(false)}
                   />
-                  <div className="absolute right-0 mt-1.5 w-44 rounded-xl border border-stone-200 bg-white shadow-lg py-1 z-50">
+                  <div className="absolute right-0 mt-1.5 w-48 rounded-xl border border-stone-200 bg-white shadow-lg py-1 z-50">
                     {LIGHT_THEMES.map((t) => {
                       const active = lightTheme === t.id;
                       return (
@@ -447,14 +453,20 @@ export const Header: React.FC<HeaderProps> = ({
                           key={t.id}
                           type="button"
                           onClick={() => selectLightTheme(t.id)}
-                          className={`w-full px-3 py-1.5 text-left text-xs font-sans flex items-center justify-between transition-colors ${
+                          className={`w-full px-3 py-1.5 text-left text-xs font-sans flex items-center justify-between gap-2 transition-colors ${
                             active
                               ? 'bg-stone-100 text-stone-900 font-semibold'
                               : 'text-stone-600 hover:bg-stone-50 hover:text-stone-900'
                           }`}
                         >
-                          <span>{t.label}</span>
-                          {active && <Check className="w-3.5 h-3.5 text-stone-800" />}
+                          <span className="flex items-center gap-2 min-w-0">
+                            <span className="flex items-center -space-x-1 flex-shrink-0" aria-hidden="true">
+                              <span className="w-2.5 h-2.5 rounded-full border border-stone-300" style={{ backgroundColor: t.bg }} />
+                              <span className="w-2.5 h-2.5 rounded-full border border-stone-300" style={{ backgroundColor: t.card }} />
+                            </span>
+                            <span className="truncate">{t.label}</span>
+                          </span>
+                          {active && <Check className="w-3.5 h-3.5 text-stone-800 flex-shrink-0" />}
                         </button>
                       );
                     })}
@@ -468,7 +480,7 @@ export const Header: React.FC<HeaderProps> = ({
             type="button"
             onClick={toggleTheme}
             title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Obsidian'}
-            className="p-2 rounded-full border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 text-stone-600 dark:text-stone-400 hover:text-sky-500 transition-colors"
+            className="p-1.5 xl:p-2 rounded-full border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 text-stone-600 dark:text-stone-400 hover:text-sky-500 transition-colors"
           >
             {isDark ? <Sun className="w-4 h-4 text-sky-400" /> : <Moon className="w-4 h-4 text-stone-600" />}
           </button>
@@ -478,7 +490,7 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               onClick={onOpenEmailReportSettings}
               title={isEmailReportEnabled ? 'Monthly Email Reports Active (Click to manage)' : 'Monthly Email Reports (Disabled)'}
-              className={`p-2 rounded-full border transition-colors relative ${
+              className={`p-1.5 xl:p-2 rounded-full border transition-colors relative ${
                 isEmailReportEnabled
                   ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20'
                   : 'border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200'
@@ -496,7 +508,7 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               onClick={onOpenSecuritySettings}
               title={isSecurityEnabled ? 'Passcode Lock Active (Click to manage)' : 'Passcode Lock Disabled (Click to enable)'}
-              className={`p-2 rounded-full border transition-colors relative ${
+              className={`p-1.5 xl:p-2 rounded-full border transition-colors relative ${
                 isSecurityEnabled
                   ? 'border-[#D2AF26]/50 bg-[#D2AF26]/10 text-[#9A7B0C] dark:text-[#D2AF26] hover:bg-[#D2AF26]/20'
                   : 'border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200'
@@ -509,7 +521,7 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           )}
 
-          <div className="h-5 w-px bg-stone-200 dark:bg-stone-800 mx-1" />
+          <div className="h-5 w-px bg-stone-200 dark:bg-stone-800 mx-0.5 xl:mx-1" />
 
           {/* User Account Popover */}
           <div className="relative">
@@ -517,7 +529,7 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={onOpenAuth}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-sans font-semibold rounded-full border border-stone-300 dark:border-stone-700 bg-stone-100 hover:bg-stone-200 dark:bg-stone-800 dark:hover:bg-stone-700 text-stone-900 dark:text-stone-100 transition-all active:scale-95 shadow-sm whitespace-nowrap flex-shrink-0"
+                className="flex items-center gap-1.5 px-2.5 xl:px-3.5 py-1.5 text-xs font-sans font-semibold rounded-full border border-stone-300 dark:border-stone-700 bg-stone-100 hover:bg-stone-200 dark:bg-stone-800 dark:hover:bg-stone-700 text-stone-900 dark:text-stone-100 transition-all active:scale-95 shadow-sm whitespace-nowrap flex-shrink-0"
               >
                 <User className="w-3.5 h-3.5 text-stone-500" />
                 <span>Sign In</span>
@@ -605,7 +617,7 @@ export const Header: React.FC<HeaderProps> = ({
                 className="time-brand-mark h-8 w-8 object-contain"
               />
             </div>
-            <span className="font-serif font-black text-xl tracking-[0.14em] text-[#FAD591] block leading-none">
+            <span className="font-serif font-black text-xl tracking-[0.14em] bg-gradient-to-r from-[#6E5007] via-[#D2AF26] to-[#9A6B0A] dark:from-[#FFF0A3] dark:via-[#D2AF26] dark:to-[#F59E0B] bg-clip-text text-transparent block leading-none">
               TIME
             </span>
           </div>

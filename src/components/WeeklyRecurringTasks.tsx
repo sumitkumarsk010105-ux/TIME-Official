@@ -146,9 +146,10 @@ export const WeeklyRecurringTasks: React.FC<WeeklyRecurringTasksProps> = ({
       {/* List */}
       <div className="space-y-2.5 max-h-[300px] overflow-y-auto pr-1">
         {weeklyTasks.length === 0 ? (
-          <p className="text-xs text-stone-400 italic text-center py-6">
-            No weekly recurring routines configured.
-          </p>
+          <div className="rounded-xl border border-dashed border-[var(--border-paper)] bg-paper-light/40 px-4 py-6 text-center space-y-1">
+            <p className="font-serif text-sm font-semibold text-ink-primary">No weekly routines yet</p>
+            <p className="text-xs text-ink-muted">Add a recurring schedule to lock target days per week.</p>
+          </div>
         ) : (
           weeklyTasks.map((task) => {
             const cat = CATEGORIES[task.category] || CATEGORIES.prod;

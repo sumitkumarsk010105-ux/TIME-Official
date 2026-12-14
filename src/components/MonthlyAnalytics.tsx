@@ -84,9 +84,10 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
       {/* Scrollable Habit Rows */}
       <div className="space-y-2.5 max-h-[300px] overflow-y-auto pr-1">
         {habitStats.length === 0 ? (
-          <p className="text-xs text-stone-400 italic text-center py-6">
-            No habit data to analyze for this month.
-          </p>
+          <div className="rounded-xl border border-dashed border-[var(--border-paper)] bg-paper-light/40 px-4 py-6 text-center space-y-1">
+            <p className="font-serif text-sm font-semibold text-ink-primary">No habit data yet</p>
+            <p className="text-xs text-ink-muted">Add a habit ring above to track completion percentages and streaks.</p>
+          </div>
         ) : (
           habitStats.map(({ habit, completedCount, trackableCount, percentage }) => {
             const cat = CATEGORIES[habit.category] || CATEGORIES.prod;

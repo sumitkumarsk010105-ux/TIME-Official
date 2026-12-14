@@ -1,6 +1,7 @@
 import React from 'react';
 import { X, CheckCircle2, XCircle, RotateCcw } from 'lucide-react';
 import type { Habit, CellState } from '../types';
+import { getEffectiveCellStatus, parseCreationDate } from '../utils/storage';
 import { playCompleteSound, playMissedSound, playResetSound } from '../utils/sound';
 
 interface DayDetailModalProps {
@@ -8,6 +9,7 @@ interface DayDetailModalProps {
   onClose: () => void;
   day: number | null;
   monthName: string;
+  monthKey: string;
   year: number;
   habits: Habit[];
   logs: Record<string, Record<number, CellState>>;
@@ -20,6 +22,7 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
   onClose,
   day,
   monthName,
+  monthKey,
   year,
   habits,
   logs,
@@ -118,8 +121,13 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
           ) : (
             habits.map((habit, idx) => {
               const currentState = logs[habit.id]?.[day] || 'blank';
-              const createdDay = parseInt(habit.createdAt.split('-')[2] || '1', 10);
-              const isBefore = day < createdDay && currentState === 'blank';
+              const { isBeforeCreation } = getEffectiveCellStatus(
+                habit,
+                day,
+                monthKey,
+                logs[habit.id]?.[day]
+              );
+              const { createdDay, createdMonthKey } = parseCreationDate(habit.createdAt);
 
               return (
                 <div
@@ -136,9 +144,9 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
                           {habit.name}
                         </span>
                       </div>
-                      {isBefore && (
+                      {isBeforeCreation && (
                         <p className="text-xs text-red-500 font-mono mt-0.5">
-                          ✕ Created on Day {createdDay} (Pre-habit date, not counted)
+                          ✕ {createdMonthKey === monthKey ? `Created on Day ${createdDay}` : `Starts ${createdMonthKey}`} (Pre-habit date, not counted)
                         </p>
                       )}
                     </div>

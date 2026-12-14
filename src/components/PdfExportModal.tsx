@@ -99,8 +99,9 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
 
   const handlePrint = () => {
     if (scope === 'month') {
+      const safeYear = Math.max(1970, Math.min(9999, Math.floor(selectedYear) || currentYear));
       onTriggerPrint({
-        scope, presentation, selectionType, selectedMonth, selectedYear,
+        scope, presentation, selectionType, selectedMonth, selectedYear: safeYear,
         multipleMonths, monthRangeStart, monthRangeEnd,
       });
     } else {
