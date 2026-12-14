@@ -49,7 +49,7 @@ export const WeeklyRecurringTasks: React.FC<WeeklyRecurringTasksProps> = ({
   return (
     <div className="paper-card bg-paper-card dark:bg-paper-darkcard rounded-2xl p-4 sm:p-5 border border-stone-300 dark:border-zinc-700/80 shadow-luxury-card dark:shadow-luxury-dark flex flex-col">
       {/* Header */}
-      <div className="flex items-center justify-between pb-3.5 border-b border-stone-200 dark:border-zinc-700 mb-3.5">
+      <div className="flex items-center justify-between pb-2.5 border-b border-stone-200 dark:border-zinc-700 mb-2.5">
         <div className="flex items-center gap-2.5">
           <div className="p-2 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
             <RefreshCw className="w-4.5 h-4.5" />
@@ -58,9 +58,6 @@ export const WeeklyRecurringTasks: React.FC<WeeklyRecurringTasksProps> = ({
             <h3 className="font-serif font-bold text-base sm:text-lg text-ink-primary dark:text-ink-darkprimary leading-tight">
               Weekly Recurring Tasks
             </h3>
-            <p className="text-xs text-stone-500 dark:text-stone-400 font-sans tracking-wide">
-              Cadence Targets • Only Scheduled Days are Loggable
-            </p>
           </div>
         </div>
 

@@ -18,11 +18,11 @@ const START_ANGLE_RAD = (START_ANGLE_DEG * Math.PI) / 180;
 const TOTAL_ARC_RAD = (TOTAL_ARC_DEG * Math.PI) / 180;
 
 const RING_CONFIG = [
-  { inner: 90, outer: 114 },   // Ring 1 (Habit 1) - thickness 24px
-  { inner: 118, outer: 142 },  // Ring 2 (Habit 2) - thickness 24px
+  { inner: 202, outer: 226 },  // Ring 1 (Habit 1) - thickness 24px (outermost)
+  { inner: 174, outer: 198 },  // Ring 2 (Habit 2) - thickness 24px
   { inner: 146, outer: 170 },  // Ring 3 (Habit 3) - thickness 24px
-  { inner: 174, outer: 198 },  // Ring 4 (Habit 4) - thickness 24px
-  { inner: 202, outer: 226 },  // Ring 5 (Habit 5) - thickness 24px
+  { inner: 118, outer: 142 },  // Ring 4 (Habit 4) - thickness 24px
+  { inner: 90, outer: 114 },   // Ring 5 (Habit 5) - thickness 24px (innermost)
 ];
 
 function arcPoint(cx: number, cy: number, r: number, angleRad: number) {
@@ -219,8 +219,8 @@ export const RadialDialSvg: React.FC<RadialDialSvgProps> = ({
         {/* Radial Day Separator Lines across all concentric tracks */}
         {Array.from({ length: daysInMonth + 1 }, (_, idx) => {
           const rad = START_ANGLE_RAD + idx * angleStep;
-          const pInner = arcPoint(cx, cy, RING_CONFIG[0].inner, rad);
-          const pOuter = arcPoint(cx, cy, RING_CONFIG[4].outer, rad);
+          const pInner = arcPoint(cx, cy, RING_CONFIG[RING_CONFIG.length - 1].inner, rad);
+          const pOuter = arcPoint(cx, cy, RING_CONFIG[0].outer, rad);
 
           return (
             <line

@@ -63,7 +63,7 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
   return (
     <div className="paper-card bg-paper-card dark:bg-paper-darkcard rounded-2xl p-4 sm:p-5 border border-stone-200/80 dark:border-zinc-800/80 flex flex-col">
       {/* Header with overall percentage badge */}
-      <div className="flex items-center justify-between pb-3.5 border-b border-stone-100 dark:border-zinc-800/80 mb-3.5">
+      <div className="flex items-center justify-between pb-2.5 border-b border-stone-100 dark:border-zinc-800/80 mb-2.5">
         <div className="flex items-center gap-2.5">
           <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
             <BarChart3 className="w-4.5 h-4.5" />
@@ -72,9 +72,6 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
             <h3 className="font-serif font-bold text-base sm:text-lg text-ink-primary dark:text-ink-darkprimary leading-tight">
               Monthly Analytics
             </h3>
-            <p className="text-xs text-stone-500 dark:text-stone-400 font-sans tracking-wide">
-              Consistency & Velocity Report
-            </p>
           </div>
         </div>
 

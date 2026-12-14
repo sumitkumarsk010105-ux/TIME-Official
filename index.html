@@ -29,6 +29,14 @@
           } else {
             document.documentElement.classList.remove('dark');
           }
+          var savedLight = localStorage.getItem('radial_light_theme');
+          if (savedLight && savedLight !== 'default') {
+            document.documentElement.setAttribute('data-light-theme', savedLight);
+          }
+          var savedDark = localStorage.getItem('radial_dark_theme');
+          if (savedDark && savedDark !== 'default') {
+            document.documentElement.setAttribute('data-dark-theme', savedDark);
+          }
           // Ensure no unintended grayscale or filter lingers anywhere
           document.documentElement.style.filter = 'none';
           document.body && (document.body.style.filter = 'none');

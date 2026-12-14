@@ -16,6 +16,8 @@ import {
   MoreVertical,
   Lock,
   Mail,
+  ChevronDown,
+  Check,
 } from 'lucide-react';
 import type { UserProfile } from '../types';
 import { setSoundMuted, getSoundMuted } from '../utils/sound';
@@ -87,6 +89,89 @@ export const Header: React.FC<HeaderProps> = ({
     return document.documentElement.classList.contains('dark');
   });
 
+  const LIGHT_THEMES = [
+    { id: 'default', label: 'Default Light' },
+    { id: 'legacy', label: 'Legacy Light' },
+    { id: 'catppuccin', label: 'Catppuccin' },
+    { id: 'everforest', label: 'Everforest' },
+    { id: 'gruvbox', label: 'Gruvbox Material' },
+    { id: 'one', label: 'One Light' },
+    { id: 'solarized', label: 'Solarized Light' },
+  ] as const;
+
+  const DARK_THEMES = [
+    { id: 'default', label: 'Default Dark' },
+    { id: 'legacy', label: 'Legacy Dark' },
+    { id: 'catppuccin', label: 'Catppuccin' },
+    { id: 'dracula', label: 'Dracula' },
+    { id: 'everforest', label: 'Everforest' },
+    { id: 'gruvbox', label: 'Gruvbox Material' },
+    { id: 'monokai', label: 'Monokai' },
+    { id: 'nord', label: 'Nord' },
+    { id: 'onedark', label: 'One Dark Pro' },
+    { id: 'tokyonight', label: 'Tokyo Night' },
+    { id: 'solarized', label: 'Solarized Dark' },
+    { id: 'vesper', label: 'Vesper' },
+  ] as const;
+
+  const [darkTheme, setDarkTheme] = useState<string>(() => {
+    try {
+      return localStorage.getItem('radial_dark_theme') || 'default';
+    } catch {
+      return 'default';
+    }
+  });
+  const [isDarkMenuOpen, setIsDarkMenuOpen] = useState(false);
+
+  const selectDarkTheme = (id: string) => {
+    setDarkTheme(id);
+    setIsDarkMenuOpen(false);
+    if (!isDark) {
+      setIsDark(true);
+      document.documentElement.classList.add('dark');
+      localStorage.setItem('radial_theme', 'dark');
+    }
+    if (id === 'default') {
+      document.documentElement.removeAttribute('data-dark-theme');
+    } else {
+      document.documentElement.setAttribute('data-dark-theme', id);
+    }
+    try {
+      localStorage.setItem('radial_dark_theme', id);
+    } catch {
+      // ignore
+    }
+  };
+
+  const [lightTheme, setLightTheme] = useState<string>(() => {
+    try {
+      return localStorage.getItem('radial_light_theme') || 'default';
+    } catch {
+      return 'default';
+    }
+  });
+  const [isLightMenuOpen, setIsLightMenuOpen] = useState(false);
+
+  const selectLightTheme = (id: string) => {
+    setLightTheme(id);
+    setIsLightMenuOpen(false);
+    if (isDark) {
+      setIsDark(false);
+      document.documentElement.classList.remove('dark');
+      localStorage.setItem('radial_theme', 'light');
+    }
+    if (id === 'default') {
+      document.documentElement.removeAttribute('data-light-theme');
+    } else {
+      document.documentElement.setAttribute('data-light-theme', id);
+    }
+    try {
+      localStorage.setItem('radial_light_theme', id);
+    } catch {
+      // ignore
+    }
+  };
+
   const [isMuted, setIsMuted] = useState<boolean>(() => getSoundMuted());
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
@@ -132,7 +217,7 @@ export const Header: React.FC<HeaderProps> = ({
     now.getFullYear() === currentYear && now.getMonth() === currentMonthIndex;
 
   return (
-    <header className="no-print sticky top-0 z-40 w-full border-b border-stone-300 dark:border-zinc-700/80 bg-white/95 dark:bg-paper-darkcard/95 backdrop-blur-md transition-colors shadow-[0_1px_4px_rgba(0,0,0,0.04)]">
+    <header className="no-print sticky top-0 z-40 w-full border-b border-stone-300 dark:border-zinc-700/80 bg-paper-card dark:bg-paper-darkcard backdrop-blur-md transition-colors shadow-[0_1px_4px_rgba(0,0,0,0.04)]">
       {/* ================= DESKTOP HEADER (md and above) ================= */}
       <div className="hidden md:flex max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 items-center justify-between gap-4">
         {/* Left: Brand Identity & Precision App Switcher */}
@@ -148,7 +233,7 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
 
             <div>
-              <span className="font-serif font-black text-2xl tracking-[0.16em] text-[#D2AF26] block leading-none">
+              <span className="font-serif font-black text-[26px] tracking-[0.18em] bg-gradient-to-r from-[#6E5007] via-[#D2AF26] to-[#9A6B0A] dark:from-[#FFF0A3] dark:via-[#D2AF26] dark:to-[#F59E0B] bg-clip-text text-transparent drop-shadow-[0_2px_10px_rgba(210,175,38,0.45)] block leading-none">
                 TIME
               </span>
             </div>
@@ -291,10 +376,98 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           )}
 
+          {isDark ? (
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setIsDarkMenuOpen((prev) => !prev)}
+                title="Choose Dark Theme"
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border border-stone-800 bg-stone-900 hover:bg-stone-800 text-stone-200 text-xs font-sans font-medium transition-colors"
+              >
+                <span className="max-w-[95px] truncate">
+                  {DARK_THEMES.find((t) => t.id === darkTheme)?.label || 'Default Dark'}
+                </span>
+                <ChevronDown className="w-3.5 h-3.5 text-stone-400" />
+              </button>
+
+              {isDarkMenuOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-40"
+                    onClick={() => setIsDarkMenuOpen(false)}
+                  />
+                  <div className="absolute right-0 mt-1.5 w-44 max-h-80 overflow-y-auto rounded-xl border border-zinc-800 bg-zinc-900 shadow-xl py-1 z-50">
+                    {DARK_THEMES.map((t) => {
+                      const active = darkTheme === t.id;
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => selectDarkTheme(t.id)}
+                          className={`w-full px-3 py-1.5 text-left text-xs font-sans flex items-center justify-between transition-colors ${
+                            active
+                              ? 'bg-zinc-800 text-white font-semibold'
+                              : 'text-zinc-300 hover:bg-zinc-800/60 hover:text-white'
+                          }`}
+                        >
+                          <span>{t.label}</span>
+                          {active && <Check className="w-3.5 h-3.5 text-sky-400" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+            </div>
+          ) : (
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setIsLightMenuOpen((prev) => !prev)}
+                title="Choose Light Theme"
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border border-stone-200 bg-stone-100/80 hover:bg-stone-200/70 text-stone-700 text-xs font-sans font-medium transition-colors"
+              >
+                <span className="max-w-[95px] truncate">
+                  {LIGHT_THEMES.find((t) => t.id === lightTheme)?.label || 'Default Light'}
+                </span>
+                <ChevronDown className="w-3.5 h-3.5 text-stone-500" />
+              </button>
+
+              {isLightMenuOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-40"
+                    onClick={() => setIsLightMenuOpen(false)}
+                  />
+                  <div className="absolute right-0 mt-1.5 w-44 rounded-xl border border-stone-200 bg-white shadow-lg py-1 z-50">
+                    {LIGHT_THEMES.map((t) => {
+                      const active = lightTheme === t.id;
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => selectLightTheme(t.id)}
+                          className={`w-full px-3 py-1.5 text-left text-xs font-sans flex items-center justify-between transition-colors ${
+                            active
+                              ? 'bg-stone-100 text-stone-900 font-semibold'
+                              : 'text-stone-600 hover:bg-stone-50 hover:text-stone-900'
+                          }`}
+                        >
+                          <span>{t.label}</span>
+                          {active && <Check className="w-3.5 h-3.5 text-stone-800" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
           <button
             type="button"
             onClick={toggleTheme}
-            title={isDark ? 'Switch to Warm Vellum Stationery' : 'Switch to Dark Obsidian'}
+            title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Obsidian'}
             className="p-2 rounded-full border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 text-stone-600 dark:text-stone-400 hover:text-sky-500 transition-colors"
           >
             {isDark ? <Sun className="w-4 h-4 text-sky-400" /> : <Moon className="w-4 h-4 text-stone-600" />}

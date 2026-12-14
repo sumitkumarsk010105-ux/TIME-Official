@@ -36,13 +36,13 @@ const TOTAL_ARC_DEG = 280;
 const START_ANGLE_RAD = (START_ANGLE_DEG * Math.PI) / 180;
 const TOTAL_ARC_RAD = (TOTAL_ARC_DEG * Math.PI) / 180;
 
-// Contiguous Concentric Ring Dimensions: uniform 27px thickness, zero gaps between rings
+// Contiguous Concentric Ring Dimensions: uniform 27px thickness, zero gaps between rings (outer-to-inner)
 const RING_CONFIG = [
-  { inner: 90, outer: 117 },   // Ring 1 (Habit 1) - 27px
-  { inner: 117, outer: 144 },  // Ring 2 (Habit 2) - 27px
+  { inner: 198, outer: 225 },  // Ring 1 (Habit 1) - 27px (outermost)
+  { inner: 171, outer: 198 },  // Ring 2 (Habit 2) - 27px
   { inner: 144, outer: 171 },  // Ring 3 (Habit 3) - 27px
-  { inner: 171, outer: 198 },  // Ring 4 (Habit 4) - 27px
-  { inner: 198, outer: 225 },  // Ring 5 (Habit 5) - 27px
+  { inner: 117, outer: 144 },  // Ring 4 (Habit 4) - 27px
+  { inner: 90, outer: 117 },   // Ring 5 (Habit 5) - 27px (innermost)
 ];
 
 function arcPoint(cx: number, cy: number, r: number, angleRad: number) {
@@ -132,8 +132,8 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
     const dd = Array.from({ length: daysInMonth + 1 }, (_, idx) => {
       const rad = START_ANGLE_RAD + idx * angleStep;
       return {
-        pInner: arcPoint(50, 0, RING_CONFIG[0].inner, rad),
-        pOuter: arcPoint(50, 0, RING_CONFIG[4].outer, rad),
+        pInner: arcPoint(50, 0, RING_CONFIG[RING_CONFIG.length - 1].inner, rad),
+        pOuter: arcPoint(50, 0, RING_CONFIG[0].outer, rad),
       };
     });
     const pp = Array.from({ length: daysInMonth }, (_, dayIdx) => {
@@ -239,16 +239,14 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
 
         {/* Action Controls & Header Menu */}
         <div className="flex items-center gap-2">
-          {habits.length < 5 && (
-            <button
-              onClick={() => onAddTaskToChart(chartIndex)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-600/40 text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950/40 font-sans text-xs font-semibold transition-all shadow-xs"
-              title="Add Habit Ring to this Dial"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Add Habit</span>
-            </button>
-          )}
+          <button
+            onClick={() => onAddTaskToChart(chartIndex)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-600/40 text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950/40 font-sans text-xs font-semibold transition-all shadow-xs"
+            title={habits.length < 5 ? "Add Habit Ring to this Dial" : "Add Habit to Next Dial"}
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add Habit</span>
+          </button>
 
           <div className="relative">
             <button
@@ -389,7 +387,7 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
                   dominantBaseline="central"
                   className="font-mono text-xs font-black fill-sky-700 dark:fill-sky-300 pointer-events-none"
                 >
-                  {chartIndex * 5 + (5 - idx)}
+                  {chartIndex * 5 + idx + 1}
                 </text>
 
                 {/* Habit Name / Add Slot */}
@@ -442,7 +440,7 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
                     className="font-sans italic text-xs font-medium fill-stone-400 dark:fill-stone-500 cursor-pointer hover:fill-sky-600 transition-colors"
                     onClick={() => onAddTaskToChart(chartIndex)}
                   >
-                    Habit {chartIndex * 5 + (5 - idx)}
+                    Habit {chartIndex * 5 + idx + 1}
                   </text>
                 )}
               </g>
@@ -517,7 +515,7 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
                           y={centerPoint.y}
                           textAnchor="middle"
                           dominantBaseline="central"
-                          className="font-sans text-xs fill-stone-400 dark:fill-zinc-600 select-none pointer-events-none"
+                          className="font-sans text-xs font-medium fill-stone-600 dark:fill-zinc-500 select-none pointer-events-none"
                         >
                           –
                         </text>

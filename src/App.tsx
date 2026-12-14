@@ -423,9 +423,15 @@ export const App: React.FC = () => {
     return charts;
   }, [habits, habitSearchQuery]);
 
-  // Open Direct Add Habit Modal
+  // Open Direct Add Habit Modal (auto-overflows to next open or new dial if target is full)
   const handleOpenAddHabitModal = (chartIndex: number) => {
-    setAddHabitTargetChartIndex(chartIndex);
+    const isTargetFull = (chartsData[chartIndex]?.length ?? 0) >= 5;
+    if (isTargetFull) {
+      const openDialIdx = chartsData.findIndex((c) => c.length < 5);
+      setAddHabitTargetChartIndex(openDialIdx !== -1 ? openDialIdx : chartsData.length);
+    } else {
+      setAddHabitTargetChartIndex(chartIndex);
+    }
     setIsAddHabitModalOpen(true);
   };
 
@@ -434,7 +440,7 @@ export const App: React.FC = () => {
     name: string,
     category: CategoryId,
     startDay: number,
-    _chartIndex: number
+    chartIndex: number
   ) => {
     const effectiveStartDay =
       startDay > 0
@@ -443,18 +449,34 @@ export const App: React.FC = () => {
         ? currentDay
         : 1;
     const startDayStr = String(effectiveStartDay).padStart(2, '0');
+    // Find the first empty/placeholder slot from index 0 upwards; otherwise append
+    const firstEmptyIndex = habits.findIndex((h) => !h || !h.name?.trim());
+    const insertIndex = firstEmptyIndex !== -1 ? firstEmptyIndex : habits.length;
+
     const newHabit: Habit = {
       id: `habit-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       name,
       category,
       createdAt: `${monthKey}-${startDayStr}`,
       monthKey,
-      order: habits.length,
+      order: insertIndex,
     };
 
-    const newHabits = [...habits, newHabit];
+    const newHabits = [...habits];
+    newHabits[insertIndex] = newHabit;
     setHabits(newHabits);
     persistCurrentMonth(newHabits, logs, deadlines, weeklyTasks);
+
+    const placedDialIndex = Math.floor((newHabits.length - 1) / 5);
+    if (placedDialIndex !== chartIndex || placedDialIndex >= chartsData.length) {
+      requestAnimationFrame(() => {
+        setTimeout(() => {
+          document
+            .getElementById(`dial-card-${placedDialIndex}`)
+            ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }, 50);
+      });
+    }
   };
 
   const handleDeleteHabit = (habitId: string) => {
@@ -1079,26 +1101,30 @@ export const App: React.FC = () => {
 
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
               {chartsData.map((chartHabits, cIdx) => (
-                <CircularRadialChart
+                <div
                   key={`chart-card-${cIdx}-${chartHabits.map((h) => h.id).join('-')}`}
-                  chartIndex={cIdx}
-                  totalCharts={chartsData.length}
-                  habits={chartHabits}
-                  logs={logs}
-                  daysInMonth={daysInMonth}
-                  monthKey={monthKey}
-                  onToggleCell={handleToggleCell}
-                  onOpenDayModal={(day) => setActiveDayModal(day)}
-                  onAddTaskToChart={(idx) => handleOpenAddHabitModal(idx)}
-                  onDeleteHabit={handleDeleteHabit}
-                  onDeleteChart={handleDeleteChart}
-                  onCopyFromPrevMonth={handleCopyFromPrevMonth}
-                  onCopyToOtherMonth={(chartHabits) => {
-                    setCopyTargetHabits(chartHabits || null);
-                    setIsCopyModalOpen(true);
-                  }}
-                  onDeleteAllMonthTasks={handleDeleteAllMonthTasks}
-                />
+                  id={`dial-card-${cIdx}`}
+                >
+                  <CircularRadialChart
+                    chartIndex={cIdx}
+                    totalCharts={chartsData.length}
+                    habits={chartHabits}
+                    logs={logs}
+                    daysInMonth={daysInMonth}
+                    monthKey={monthKey}
+                    onToggleCell={handleToggleCell}
+                    onOpenDayModal={(day) => setActiveDayModal(day)}
+                    onAddTaskToChart={(idx) => handleOpenAddHabitModal(idx)}
+                    onDeleteHabit={handleDeleteHabit}
+                    onDeleteChart={handleDeleteChart}
+                    onCopyFromPrevMonth={handleCopyFromPrevMonth}
+                    onCopyToOtherMonth={(chartHabits) => {
+                      setCopyTargetHabits(chartHabits || null);
+                      setIsCopyModalOpen(true);
+                    }}
+                    onDeleteAllMonthTasks={handleDeleteAllMonthTasks}
+                  />
+                </div>
               ))}
             </div>
           </div>
@@ -1142,11 +1168,21 @@ export const App: React.FC = () => {
           <React.Suspense fallback={null}>
             {chronoTab === 'timelog' && (
               <>
-                <QuoteBanner
-                  quote={activeQuote}
-                  onNext={handleNextQuote}
-                  className="w-full"
-                />
+                <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                  <div className="space-y-1">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-stone-500 dark:text-[#8E8E93]">
+                      DAILY REGISTER
+                    </p>
+                    <h1 className="font-serif text-3xl sm:text-4xl font-semibold tracking-tight text-stone-900 dark:text-[#F5F2EB]">
+                      Time <span className="italic text-stone-600 dark:text-[#D4AF37]">Diary</span>
+                    </h1>
+                  </div>
+                  <QuoteBanner
+                    quote={activeQuote}
+                    onNext={handleNextQuote}
+                    className="w-full lg:max-w-xl"
+                  />
+                </div>
                 <TimelineView
                   currentDate={chronoDate}
                   onChangeDate={setChronoDate}

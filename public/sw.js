@@ -1,4 +1,4 @@
-const CACHE_NAME = 'time-tracker-offline-v3';
+const CACHE_NAME = 'time-tracker-offline-v4';
 
 // Static assets + build-injected bundle chunks to pre-cache on install
 const PRECACHE_URLS = [

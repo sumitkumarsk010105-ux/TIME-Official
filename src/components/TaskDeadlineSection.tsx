@@ -43,18 +43,15 @@ export const TaskDeadlineSection: React.FC<TaskDeadlineSectionProps> = ({
   return (
     <div className="paper-card bg-paper-card dark:bg-paper-darkcard rounded-2xl p-4 sm:p-5 border border-stone-300 dark:border-zinc-700/80 shadow-luxury-card dark:shadow-luxury-dark flex flex-col">
       {/* Header */}
-      <div className="flex items-center justify-between pb-3.5 border-b border-stone-200 dark:border-zinc-700 mb-3.5">
+      <div className="flex items-center justify-between pb-2.5 border-b border-stone-200 dark:border-zinc-700 mb-2.5">
         <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-lg bg-[#D2AF26]/15 text-[#8A6D0B] dark:text-[#D2AF26] border border-[#D2AF26]/35">
+          <div className="p-2 rounded-lg bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/25">
             <CalendarClock className="w-4.5 h-4.5" />
           </div>
           <div>
             <h3 className="font-serif font-bold text-base sm:text-lg text-ink-primary dark:text-ink-darkprimary leading-tight">
               Tasks & Deadlines
             </h3>
-            <p className="text-xs text-stone-500 dark:text-stone-400 font-sans tracking-wide">
-              Month-Scoped Targets for {monthName}
-            </p>
           </div>
         </div>
 
@@ -63,7 +60,7 @@ export const TaskDeadlineSection: React.FC<TaskDeadlineSectionProps> = ({
           onClick={() => setIsAdding(!isAdding)}
           className="flex items-center gap-1.5 px-3 py-1 text-xs font-sans font-semibold rounded-xl bg-sky-500/10 hover:bg-sky-500/20 text-sky-700 dark:text-sky-300 border border-sky-500/25 transition-all shadow-xs active:scale-95"
         >
-          <Plus className="w-4 h-4 text-[#9A7B0C] dark:text-[#D2AF26]" />
+          <Plus className="w-4 h-4" />
           <span>Add Task</span>
         </button>
       </div>

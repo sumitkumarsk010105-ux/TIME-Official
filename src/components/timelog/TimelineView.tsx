@@ -352,11 +352,11 @@ export const TimelineView = React.memo<TimelineViewProps>(({
       </div>
 
       {/* 24-Hour Split Two-Column Canvas: 00:00–12:00 (Left) & 12:00–24:00 (Right) */}
-      <div className="p-3 sm:p-5 bg-paper-light dark:bg-[#0D0E11]">
+      <div className="p-3 sm:p-5 bg-paper-light dark:bg-paper-dark">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8">
           {[
-            { halfStart: 0, hourStart: 0, label: '00:00 – 12:00 · Morning (AM)', dotClass: 'bg-amber-400', refObj: amContainerRef },
-            { halfStart: 720, hourStart: 12, label: '12:00 – 24:00 · Afternoon & Night (PM)', dotClass: 'bg-sky-400', refObj: pmContainerRef },
+            { halfStart: 0, hourStart: 0, label: '00:00 – 12:00 · Morning (AM)', dotClass: 'bg-emerald-400', refObj: amContainerRef },
+            { halfStart: 720, hourStart: 12, label: '12:00 – 24:00 · Afternoon & Night (PM)', dotClass: 'bg-indigo-400', refObj: pmContainerRef },
           ].map(({ halfStart, hourStart, label, dotClass, refObj }) => {
             const halfEnd = halfStart + HALF_MINUTES;
             return (
@@ -444,7 +444,7 @@ export const TimelineView = React.memo<TimelineViewProps>(({
                           }}
                           className="absolute left-1.5 right-1.5 rounded-lg border border-transparent hover:border-dashed hover:border-sky-500/40 hover:bg-sky-500/[0.04] transition-all flex items-center justify-center px-2.5 cursor-pointer group"
                         >
-                          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-stone-100/70 dark:bg-zinc-900/60 border border-stone-200/60 dark:border-zinc-800/70 text-stone-400 group-hover:text-sky-600 dark:group-hover:text-sky-300 group-hover:border-sky-500/30 transition-all opacity-60 group-hover:opacity-100">
+                          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-stone-200/70 dark:bg-zinc-900/75 border border-stone-300/80 dark:border-zinc-700/80 text-stone-700 dark:text-stone-200 group-hover:text-sky-700 dark:group-hover:text-sky-300 group-hover:border-sky-500/40 transition-all">
                             <Plus className="w-3 h-3 flex-shrink-0" />
                             <span className="font-sans text-[11px] font-medium truncate">
                               Log ({minuteToTimeString(segStart, timeFormat)} – {minuteToTimeString(segEnd, timeFormat)})
