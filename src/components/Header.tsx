@@ -129,7 +129,6 @@ export const Header: React.FC<HeaderProps> = ({
     if (!isDark) {
       setIsDark(true);
       document.documentElement.classList.add('dark');
-      localStorage.setItem('radial_theme', 'dark');
     }
     if (id === 'default') {
       document.documentElement.removeAttribute('data-dark-theme');
@@ -137,6 +136,7 @@ export const Header: React.FC<HeaderProps> = ({
       document.documentElement.setAttribute('data-dark-theme', id);
     }
     try {
+      localStorage.setItem('radial_theme', 'dark');
       localStorage.setItem('radial_dark_theme', id);
     } catch {
       // ignore
@@ -158,7 +158,6 @@ export const Header: React.FC<HeaderProps> = ({
     if (isDark) {
       setIsDark(false);
       document.documentElement.classList.remove('dark');
-      localStorage.setItem('radial_theme', 'light');
     }
     if (id === 'default') {
       document.documentElement.removeAttribute('data-light-theme');
@@ -166,6 +165,7 @@ export const Header: React.FC<HeaderProps> = ({
       document.documentElement.setAttribute('data-light-theme', id);
     }
     try {
+      localStorage.setItem('radial_theme', 'light');
       localStorage.setItem('radial_light_theme', id);
     } catch {
       // ignore
@@ -224,11 +224,11 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="flex items-center gap-4 flex-shrink-0">
           <div className="flex items-center gap-3">
             {/* TIME Brand Logo */}
-            <div className="relative h-11 w-11 rounded-none bg-black flex items-center justify-center flex-shrink-0 shadow-md border border-[#D2AF26]/40 overflow-hidden">
+            <div className="h-11 w-11 flex items-center justify-center flex-shrink-0">
               <img
-                src="/logo.png?v=108"
+                src="/time-clock.svg"
                 alt="TIME Logo"
-                className="h-10 w-10 object-contain"
+                className="time-brand-mark h-10 w-10 object-contain"
               />
             </div>
 
@@ -598,11 +598,11 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="h-14 px-3 flex items-center justify-between border-b border-stone-200/60 dark:border-stone-800/60">
           {/* Logo & TIME */}
           <div className="flex items-center gap-2.5">
-            <div className="relative h-9 w-9 rounded-none bg-black flex items-center justify-center flex-shrink-0 shadow-sm border border-amber-900/30 overflow-hidden">
+            <div className="h-9 w-9 flex items-center justify-center flex-shrink-0">
               <img
-                src="/logo.png?v=108"
+                src="/time-clock.svg"
                 alt="TIME Logo"
-                className="h-8 w-8 object-contain"
+                className="time-brand-mark h-8 w-8 object-contain"
               />
             </div>
             <span className="font-serif font-black text-xl tracking-[0.14em] text-[#FAD591] block leading-none">

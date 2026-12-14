@@ -4,6 +4,7 @@ import { localDbPlugin } from './vite-plugin-local-db.ts'
 import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
+import { createHash } from 'node:crypto'
 
 function staticCompressionPlugin(): Plugin {
   return {
@@ -37,24 +38,25 @@ function staticCompressionPlugin(): Plugin {
         }
       }
 
-      walkAndCompress(distDir)
-
       // Inject all built assets into dist/sw.js for 100% complete offline precaching
       const swPath = path.join(distDir, 'sw.js')
       if (fs.existsSync(swPath)) {
         const assetUrls: string[] = []
+        const fingerprint = createHash('sha256')
+        fingerprint.update(fs.readFileSync(path.join(distDir, 'index.html')))
         function collectAssets(dir: string) {
-          for (const entry of fs.readdirSync(dir)) {
+          for (const entry of fs.readdirSync(dir).sort()) {
             const full = path.join(dir, entry)
             if (fs.statSync(full).isDirectory()) {
               collectAssets(full)
             } else if (
-              /\.(js|css|woff2?|ttf|svg|png|ico)$/i.test(entry) &&
+              /\.(js|css|woff2?|ttf|svg|png|ico|json)$/i.test(entry) &&
               !/\.(gz|br)$/i.test(entry) &&
               full !== swPath
             ) {
-              const rel = '/' + path.relative(distDir, full).replace(/\\/g, '/')
+              const rel = '/' + path.relative(distDir, full).split(path.sep).join('/')
               assetUrls.push(rel)
+              fingerprint.update(rel).update(fs.readFileSync(full))
             }
           }
         }
@@ -63,9 +65,11 @@ function staticCompressionPlugin(): Plugin {
         const injected = swContent.replace(
           '/* __BUILD_ASSETS__ */',
           assetUrls.map((u) => JSON.stringify(u)).join(',\n  ')
-        )
+        ).replace('__BUILD_VERSION__', fingerprint.update(swContent).digest('hex').slice(0, 16))
         fs.writeFileSync(swPath, injected)
       }
+
+      walkAndCompress(distDir)
     },
   }
 }

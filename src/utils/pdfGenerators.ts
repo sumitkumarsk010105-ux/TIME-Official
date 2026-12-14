@@ -6,6 +6,9 @@ import { loadDayActivities } from './timelogStorage';
 import { formatMonthKey, getDaysInMonth, loadMonthData } from './storage';
 import { PrintableReport } from '../components/PrintableReport';
 import type { ExportReportConfig } from '../components/PdfExportModal';
+import clockLogo from '../assets/logo.png?inline';
+import { loadDailyTargets, targetLabel, targetStatus } from './dailyTargets';
+import type { DailyTargets } from './dailyTargets';
 
 export const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -38,6 +41,7 @@ export interface TimeDiaryPdfInput {
   activities: TimeDiaryPdfActivity[];
   dayCount: number;
   generatedDateText?: string;
+  targets?: DailyTargets;
 }
 
 export interface GeneratedPdfAttachment {
@@ -61,6 +65,7 @@ function dataUriToBase64(dataUri: string): string {
  * Reused by both ChronoAnalytics ("Export PDF") and the automated monthly email sender.
  */
 export async function buildTimeDiaryPdfDocument(input: TimeDiaryPdfInput) {
+  const targets = input.targets ?? loadDailyTargets();
   const { default: jsPDF } = await import('jspdf');
   const doc = new jsPDF({
     orientation: 'landscape',
@@ -71,14 +76,17 @@ export async function buildTimeDiaryPdfDocument(input: TimeDiaryPdfInput) {
   // 1. Top Obsidian Black Header Banner
   doc.setFillColor(15, 15, 18);
   doc.rect(0, 0, 297, 28, 'F');
+  doc.setFillColor(255, 255, 255);
+  doc.circle(18.5, 11.2, 4.9, 'F');
+  doc.addImage(clockLogo, 'PNG', 14, 6.7, 9, 9);
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(14);
   doc.setTextColor(245, 196, 120); // Luxury Gold
-  doc.text('TIME', 14, 13);
+  doc.text('TIME', 26, 13);
 
   doc.setTextColor(255, 255, 255);
-  doc.text('— 24-HOUR TIME DIARY & CONSISTENCY MATRIX', 32, 13);
+  doc.text('— 24-HOUR TIME DIARY & CONSISTENCY MATRIX', 44, 13);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
@@ -143,93 +151,113 @@ export async function buildTimeDiaryPdfDocument(input: TimeDiaryPdfInput) {
     doc.setFontSize(13);
     doc.setTextColor(c.textCol[0], c.textCol[1], c.textCol[2]);
     doc.text(c.val, cx + 4, cardY + 16.5);
+
+    const category = (['prod', 'fitness', 'sleep', 'waste'] as const)[idx];
+    const total = [input.totalProd, input.totalFitness, input.totalSleep, input.totalWaste][idx];
+    const minutesPerDay = Math.round(total / Math.max(1, input.dayCount));
+    const status = targetStatus(category, minutesPerDay, targets);
+    const result = category === 'waste' ? (status === 'above' ? 'Over limit' : 'Within limit')
+      : status === 'within' ? 'In range' : status === 'above' ? 'Above target' : 'Below target';
+    doc.setFontSize(7);
+    doc.text(`${targetLabel(category, targets)} / day · ${result}`, cx + 4, cardY + 20.5);
   });
 
   // 3. Multi-Day Ledger Matrix Table
-  let tableY = 64;
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(11);
-  doc.setTextColor(24, 24, 27);
-  doc.text(`Multi-Day Ledger Matrix (${input.dayCount} Days)`, 14, tableY);
-
-  tableY += 4;
-  const tableW = 269;
   const rowH = 7.5;
-  const colCategoryW = 55;
-  const colTotalW = 24;
-  const remainingW = tableW - colCategoryW - colTotalW;
-  const dayColW = remainingW / Math.max(1, input.days.length);
+  const daysPerPage = 31;
+  let tableY = 64;
+  for (let offset = 0; offset < Math.max(1, input.days.length); offset += daysPerPage) {
+    const days = input.days.slice(offset, offset + daysPerPage);
+    if (offset) {
+      doc.addPage();
+      tableY = 18;
+    }
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(24, 24, 27);
+    const period = input.days.length > daysPerPage
+      ? `${days[0].dateStr} to ${days[days.length - 1].dateStr}`
+      : `${input.dayCount} Days`;
+    doc.text(`Multi-Day Ledger Matrix (${period})`, 14, tableY);
 
-  // Table Header Row
-  doc.setFillColor(248, 250, 252);
-  doc.setDrawColor(226, 232, 240);
-  doc.rect(14, tableY, tableW, rowH, 'FD');
+    tableY += 4;
+    const tableW = 269;
+    const colCategoryW = 55;
+    const colTotalW = 24;
+    const remainingW = tableW - colCategoryW - colTotalW;
+    const dayColW = remainingW / Math.max(1, days.length);
 
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8);
-  doc.setTextColor(100, 116, 139);
-  doc.text('Category', 18, tableY + 5);
-
-  input.days.forEach((d, i) => {
-    const dx = 14 + colCategoryW + i * dayColW;
-    doc.text(d.dayNum, dx + dayColW / 2, tableY + 5, { align: 'center' });
-  });
-  doc.text('Total', 14 + colCategoryW + remainingW + colTotalW / 2, tableY + 5, { align: 'center' });
-
-  const rows = [
-    {
-      name: 'Productive',
-      field: 'prodMinutes' as const,
-      total: input.totalProd,
-      textCol: [21, 128, 61],
-    },
-    {
-      name: 'Fitness',
-      field: 'fitnessMinutes' as const,
-      total: input.totalFitness,
-      textCol: [126, 34, 206],
-    },
-    {
-      name: 'Sleep',
-      field: 'sleepMinutes' as const,
-      total: input.totalSleep,
-      textCol: [3, 105, 161],
-    },
-    {
-      name: 'Procrastination',
-      field: 'wasteMinutes' as const,
-      total: input.totalWaste,
-      textCol: [190, 18, 60],
-    },
-  ];
-
-  rows.forEach((r, rIdx) => {
-    const ry = tableY + (rIdx + 1) * rowH;
-    doc.setFillColor(255, 255, 255);
-    doc.setDrawColor(241, 245, 249);
-    doc.rect(14, ry, tableW, rowH, 'FD');
+    // Table Header Row
+    doc.setFillColor(248, 250, 252);
+    doc.setDrawColor(226, 232, 240);
+    doc.rect(14, tableY, tableW, rowH, 'FD');
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8);
-    doc.setTextColor(r.textCol[0], r.textCol[1], r.textCol[2]);
-    doc.text(r.name, 18, ry + 5);
-
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.2);
     doc.setTextColor(100, 116, 139);
+    doc.text('Category', 18, tableY + 5);
 
-    input.days.forEach((d, i) => {
+    days.forEach((d, i) => {
       const dx = 14 + colCategoryW + i * dayColW;
-      const mins = d[r.field];
-      const valStr = mins > 0 ? (mins >= 60 ? `${Math.floor(mins / 60)}h` : `${mins}m`) : '-';
-      doc.text(valStr, dx + dayColW / 2, ry + 5, { align: 'center' });
+      doc.text(d.dayNum, dx + dayColW / 2, tableY + 5, { align: 'center' });
     });
+    doc.text('Total', 14 + colCategoryW + remainingW + colTotalW / 2, tableY + 5, { align: 'center' });
 
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(r.textCol[0], r.textCol[1], r.textCol[2]);
-    const totalStr = r.total >= 60 ? `${Math.floor(r.total / 60)}h` : r.total > 0 ? `${r.total}m` : '0h';
-    doc.text(totalStr, 14 + colCategoryW + remainingW + colTotalW / 2, ry + 5, { align: 'center' });
-  });
+    const rows = [
+      {
+        name: 'Productive',
+        field: 'prodMinutes' as const,
+        textCol: [21, 128, 61],
+      },
+      {
+        name: 'Fitness',
+        field: 'fitnessMinutes' as const,
+        textCol: [126, 34, 206],
+      },
+      {
+        name: 'Sleep',
+        field: 'sleepMinutes' as const,
+        textCol: [3, 105, 161],
+      },
+      {
+        name: 'Procrastination',
+        field: 'wasteMinutes' as const,
+        textCol: [190, 18, 60],
+      },
+    ];
+
+    rows.forEach((r, rIdx) => {
+      const ry = tableY + (rIdx + 1) * rowH;
+      doc.setFillColor(255, 255, 255);
+      doc.setDrawColor(241, 245, 249);
+      doc.rect(14, ry, tableW, rowH, 'FD');
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setTextColor(r.textCol[0], r.textCol[1], r.textCol[2]);
+      doc.text(r.name, 18, ry + 5);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.2);
+      doc.setTextColor(100, 116, 139);
+
+      days.forEach((d, i) => {
+        const dx = 14 + colCategoryW + i * dayColW;
+        const mins = d[r.field];
+        const valStr = mins >= 60 ? fmtHours(mins) : `${mins}m`;
+        doc.setFontSize(7.2);
+        const textWidth = doc.getTextWidth(valStr);
+        if (textWidth > dayColW - 0.5) doc.setFontSize(7.2 * (dayColW - 0.5) / textWidth);
+        doc.text(valStr, dx + dayColW / 2, ry + 5, { align: 'center' });
+      });
+
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(r.textCol[0], r.textCol[1], r.textCol[2]);
+      doc.setFontSize(7.2);
+      const totalStr = fmtHours(days.reduce((total, day) => total + day[r.field], 0));
+      doc.text(totalStr, 14 + colCategoryW + remainingW + colTotalW / 2, ry + 5, { align: 'center' });
+    });
+  }
 
   // 4. Timeline Ledger
   let ledgerY = tableY + 4 * rowH + 12;
@@ -392,7 +420,7 @@ export async function generateHabitReportPdfBase64(params: {
   const monthKey = formatMonthKey(year, monthIndex);
   const monthName = MONTH_NAMES[monthIndex];
   const daysInMonth = getDaysInMonth(year, monthIndex);
-  const monthData = loadMonthData(monthKey);
+  const monthData = loadMonthData(monthKey, false);
 
   const exportConfig: ExportReportConfig = {
     scope: 'month',
@@ -400,23 +428,9 @@ export async function generateHabitReportPdfBase64(params: {
     selectionType: 'specific',
     selectedMonth: monthIndex,
     selectedYear: year,
-    compareMonthA: Math.max(0, monthIndex - 1),
-    compareMonthB: monthIndex,
     multipleMonths: [monthIndex],
     monthRangeStart: 0,
     monthRangeEnd: monthIndex,
-    targetYear: year,
-    compareYearA: year - 1,
-    compareYearB: year,
-    multipleYears: [year],
-    yearRangeStart: 2024,
-    yearRangeEnd: year,
-    dayMode: 'single',
-    singleDate: `${monthKey}-01`,
-    compareDateA: `${monthKey}-01`,
-    compareDateB: `${monthKey}-01`,
-    rangeStart: `${monthKey}-01`,
-    rangeEnd: `${monthKey}-${String(daysInMonth).padStart(2, '0')}`,
   };
 
   // Mount PrintableReport offscreen in pure white light-paper mode

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, ShieldCheck, KeyRound, User, Sparkles, CheckSquare, Square, Loader2 } from 'lucide-react';
+import { X, KeyRound, User, Sparkles, CheckSquare, Square, Loader2 } from 'lucide-react';
 import { UserProfile } from '../types';
 import { apiLogin, apiRegister } from '../utils/localSync';
 
@@ -148,7 +148,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         <div className="flex items-center justify-between px-6 py-4 border-b border-zinc-200 dark:border-zinc-800 bg-stone-50/50 dark:bg-zinc-900/40">
           <div className="flex items-center gap-2">
             <div className="p-2 rounded-xl bg-[#D2AF26]/15 text-[#8A6D0B] dark:text-[#D2AF26] border border-[#D2AF26]/35">
-              <ShieldCheck className="w-5 h-5" />
+              <img src="/time-clock.svg" alt="" className="time-brand-mark w-5 h-5" />
             </div>
             <div>
               <h2 className="font-serif text-lg font-bold text-ink-primary dark:text-ink-darkprimary">

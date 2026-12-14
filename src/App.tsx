@@ -33,7 +33,8 @@ import {
 } from './utils/timelogStorage';
 import { SvgPatterns } from './components/SvgPatterns';
 import { Header, ActiveAppMode, ChronoTab } from './components/Header';
-import { CircularRadialChart } from './components/CircularRadialChart';
+import { CircularRadialChart, HABITS_PER_DIAL } from './components/CircularRadialChart';
+import { HabitReorderGrid } from './components/HabitReorderGrid';
 import { MonthlyAnalytics } from './components/MonthlyAnalytics';
 import { TaskDeadlineSection } from './components/TaskDeadlineSection';
 import { WeeklyRecurringTasks } from './components/WeeklyRecurringTasks';
@@ -44,6 +45,9 @@ import { AddHabitModal } from './components/AddHabitModal';
 import { SecurityLockScreen } from './components/SecurityLockScreen';
 import { SecuritySettingsModal, SecurityConfig } from './components/SecuritySettingsModal';
 import { apiSyncUserData, apiGetUserData } from './utils/localSync';
+import { isBackupRestoring, lastRestoreTime, RESTORE_REVISION_KEY, runDailyBackup } from './utils/localBackups';
+import { DAILY_TARGETS_KEY, loadDailyTargets } from './utils/dailyTargets';
+import { LocalDataSettingsModal } from './components/LocalDataSettingsModal';
 import {
   loadEmailReportConfig,
   runScheduledEmailChecks,
@@ -269,6 +273,26 @@ export const App: React.FC = () => {
   });
 
   const [isSecurityModalOpen, setIsSecurityModalOpen] = useState(false);
+  const [isDataSettingsOpen, setIsDataSettingsOpen] = useState(false);
+  const [dailyTargets, setDailyTargets] = useState(loadDailyTargets);
+
+  useEffect(() => {
+    const check = () => { void runDailyBackup().catch(() => {}); };
+    const refreshAfterRestore = (event: StorageEvent) => {
+      if (event.key === RESTORE_REVISION_KEY) window.location.reload();
+      if (event.key === DAILY_TARGETS_KEY) setDailyTargets(loadDailyTargets());
+    };
+    const first = window.setTimeout(check, 2000);
+    const interval = window.setInterval(check, 60000);
+    window.addEventListener('online', check);
+    window.addEventListener('storage', refreshAfterRestore);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(interval);
+      window.removeEventListener('online', check);
+      window.removeEventListener('storage', refreshAfterRestore);
+    };
+  }, []);
   const [emailReportConfig, setEmailReportConfig] = useState<EmailReportConfig>(() =>
     loadEmailReportConfig()
   );
@@ -300,15 +324,6 @@ export const App: React.FC = () => {
           }
         });
       });
-    });
-
-    // When the new worker takes control, reload the page cleanly
-    let refreshing = false;
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (!refreshing) {
-        refreshing = true;
-        window.location.reload();
-      }
     });
 
     // Check for updates periodically every 60 seconds
@@ -415,19 +430,41 @@ export const App: React.FC = () => {
         )
       : habits;
 
-    const numCharts = Math.max(1, Math.ceil(filteredHabits.length / 5));
+    const numCharts = Math.max(1, Math.ceil(filteredHabits.length / HABITS_PER_DIAL));
     const charts: Habit[][] = [];
     for (let c = 0; c < numCharts; c++) {
-      charts.push(filteredHabits.slice(c * 5, (c + 1) * 5));
+      charts.push(filteredHabits.slice(c * HABITS_PER_DIAL, (c + 1) * HABITS_PER_DIAL));
     }
     return charts;
   }, [habits, habitSearchQuery]);
 
+  const visibleHabits = useMemo(() => chartsData.flat(), [chartsData]);
+
+  const handleReorderHabit = (habitId: string, destinationIndex: number) => {
+    const sourceIndex = visibleHabits.findIndex(({ id }) => id === habitId);
+    if (sourceIndex < 0 || sourceIndex === destinationIndex || destinationIndex < 0 || destinationIndex >= visibleHabits.length) return;
+
+    const reordered = [...visibleHabits];
+    const [movedHabit] = reordered.splice(sourceIndex, 1);
+    reordered.splice(destinationIndex, 0, movedHabit);
+
+    // When filtering, reorder the visible habits in their existing slots and leave the other habits in place.
+    const visibleIds = new Set(visibleHabits.map(({ id }) => id));
+    let nextVisibleIndex = 0;
+    const updated = habits.map((habit, order) => {
+      if (!visibleIds.has(habit.id)) return habit;
+      const reorderedHabit = reordered[nextVisibleIndex++];
+      return reorderedHabit.order === order ? reorderedHabit : { ...reorderedHabit, order };
+    });
+    setHabits(updated);
+    persistCurrentMonth(updated, logs, deadlines, weeklyTasks);
+  };
+
   // Open Direct Add Habit Modal (auto-overflows to next open or new dial if target is full)
   const handleOpenAddHabitModal = (chartIndex: number) => {
-    const isTargetFull = (chartsData[chartIndex]?.length ?? 0) >= 5;
+    const isTargetFull = (chartsData[chartIndex]?.length ?? 0) >= HABITS_PER_DIAL;
     if (isTargetFull) {
-      const openDialIdx = chartsData.findIndex((c) => c.length < 5);
+      const openDialIdx = chartsData.findIndex((c) => c.length < HABITS_PER_DIAL);
       setAddHabitTargetChartIndex(openDialIdx !== -1 ? openDialIdx : chartsData.length);
     } else {
       setAddHabitTargetChartIndex(chartIndex);
@@ -467,7 +504,7 @@ export const App: React.FC = () => {
     setHabits(newHabits);
     persistCurrentMonth(newHabits, logs, deadlines, weeklyTasks);
 
-    const placedDialIndex = Math.floor((newHabits.length - 1) / 5);
+    const placedDialIndex = Math.floor((newHabits.length - 1) / HABITS_PER_DIAL);
     if (placedDialIndex !== chartIndex || placedDialIndex >= chartsData.length) {
       requestAnimationFrame(() => {
         setTimeout(() => {
@@ -503,8 +540,8 @@ export const App: React.FC = () => {
   };
 
   const handleDeleteChart = (chartIndexToDelete: number) => {
-    const startIndex = chartIndexToDelete * 5;
-    const habitsToDelete = habits.slice(startIndex, startIndex + 5);
+    const startIndex = chartIndexToDelete * HABITS_PER_DIAL;
+    const habitsToDelete = habits.slice(startIndex, startIndex + HABITS_PER_DIAL);
     if (habitsToDelete.length === 0) return;
 
     const previousHabits = [...habits];
@@ -846,12 +883,12 @@ export const App: React.FC = () => {
   };
 
   // 100% Private Local Database Sync
-  const lastSyncTimestampRef = useRef<number>(0);
+  const lastSyncTimestampRef = useRef<number>(lastRestoreTime());
   const isSyncingRef = useRef<boolean>(false);
 
   // Sync to local database
   const syncToLocalDb = useCallback(async () => {
-    if (user.isGuest || !user.username) return;
+    if (user.isGuest || !user.username || isBackupRestoring()) return;
     try {
       const allMonthKeys: string[] = [];
       for (let i = 0; i < localStorage.length; i++) {
@@ -898,10 +935,11 @@ export const App: React.FC = () => {
 
   // Pull from local database
   const pullFromLocalDb = useCallback(async () => {
-    if (user.isGuest || !user.username || isSyncingRef.current) return;
+    if (user.isGuest || !user.username || isSyncingRef.current || isBackupRestoring()) return;
     try {
       isSyncingRef.current = true;
       const res = await apiGetUserData(user.username);
+      if (isBackupRestoring()) return;
       if (res.success && res.data) {
         const sData: any = res.data;
         if (sData.lastUpdated && sData.lastUpdated > lastSyncTimestampRef.current) {
@@ -1099,10 +1137,10 @@ export const App: React.FC = () => {
               </span>
             </div>
 
-            <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
+            <HabitReorderGrid key={`${monthKey}:${habitSearchQuery}`} habits={visibleHabits} onReorder={handleReorderHabit}>
               {chartsData.map((chartHabits, cIdx) => (
                 <div
-                  key={`chart-card-${cIdx}-${chartHabits.map((h) => h.id).join('-')}`}
+                  key={cIdx}
                   id={`dial-card-${cIdx}`}
                 >
                   <CircularRadialChart
@@ -1126,7 +1164,7 @@ export const App: React.FC = () => {
                   />
                 </div>
               ))}
-            </div>
+            </HabitReorderGrid>
           </div>
 
           {/* 2. BOTTOM: Monthly Analytics, Tasks & Deadlines, Weekly Recurring (Below the charts) */}
@@ -1165,7 +1203,11 @@ export const App: React.FC = () => {
       {/* ========================================================= */}
       {appMode === 'chrono' && (
         <main className="no-print flex-1 max-w-5xl xl:max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5">
-          <React.Suspense fallback={null}>
+          <React.Suspense fallback={
+            <div role="status" aria-label="Loading Time Diary" className="flex justify-center py-6">
+              <img src="/time-clock.svg" alt="" className="time-brand-mark h-10 w-10" />
+            </div>
+          }>
             {chronoTab === 'timelog' && (
               <>
                 <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
@@ -1209,6 +1251,7 @@ export const App: React.FC = () => {
                 userName={user.username}
                 quote={activeQuote}
                 onNextQuote={handleNextQuote}
+                targets={dailyTargets}
               />
             )}
           </React.Suspense>
@@ -1280,7 +1323,6 @@ export const App: React.FC = () => {
             onClose={() => setIsPdfModalOpen(false)}
             currentMonthIndex={currentMonthIndex}
             currentYear={currentYear}
-            habits={habits}
             onTriggerPrint={(cfg) => {
               setExportConfig(cfg);
               setIsPdfModalOpen(false);
@@ -1363,7 +1405,9 @@ export const App: React.FC = () => {
         config={securityConfig}
         onSaveConfig={handleSaveSecurityConfig}
         onLockNow={handleLockNow}
+        onOpenDataSettings={() => { setIsSecurityModalOpen(false); setIsDataSettingsOpen(true); }}
       />
+      {isDataSettingsOpen && <LocalDataSettingsModal onClose={() => setIsDataSettingsOpen(false)} onTargetsSaved={setDailyTargets} />}
 
       {/* Monthly Auto Email Report Settings Modal */}
       <React.Suspense fallback={null}>

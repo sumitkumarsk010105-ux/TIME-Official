@@ -1,6 +1,8 @@
-# React + TypeScript + Vite
+<img src="public/time-clock.svg" width="48" height="48" alt="TIME clock logo" />
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+# TIME
+
+TIME is a circular habit tracker and 24-hour time diary built with React, TypeScript, and Vite.
 
 Currently, two official plugins are available:
 

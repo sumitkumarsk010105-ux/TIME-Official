@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import nodemailer from 'nodemailer';
+import { makeBackupMiddleware } from './local-backups.ts';
 
 interface EmailAttachmentPayload {
   filename: string;
@@ -33,6 +34,7 @@ interface DatabaseSchema {
 export function localDbPlugin(): Plugin {
   const dataDir = path.resolve(process.cwd(), 'data');
   const dbPath = path.resolve(dataDir, 'local_db.json');
+  const backupMiddleware = makeBackupMiddleware(process.cwd(), dbPath);
 
   const ensureDb = (): DatabaseSchema => {
     try {
@@ -106,6 +108,7 @@ export function localDbPlugin(): Plugin {
   };
 
   const registerApiMiddleware = (middlewares: any) => {
+    middlewares.use(backupMiddleware);
     middlewares.use(async (req: any, res: any, next: any) => {
       const url = req.url || '';
 
@@ -359,6 +362,15 @@ export function localDbPlugin(): Plugin {
         }
 
         try {
+          const clockPath = ['public', 'dist'].map(dir => path.join(import.meta.dirname, dir, 'logo.png'))
+            .find(candidate => fs.existsSync(candidate));
+          const clockAttachment = clockPath ? [{
+            filename: 'time-clock.png',
+            path: clockPath,
+            cid: 'clock@time.local',
+            contentType: 'image/png',
+            contentDisposition: 'inline',
+          }] : [];
           const transporter = nodemailer.createTransport({
             service: 'gmail',
             auth: {
@@ -379,6 +391,7 @@ export function localDbPlugin(): Plugin {
           const html = `
             <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; background: #09090b; color: #f5f5f4; padding: 28px; border-radius: 14px; border: 1px solid #27272a;">
               <div style="border-bottom: 1px solid #27272a; padding-bottom: 16px; margin-bottom: 18px;">
+                ${clockPath ? '<img src="cid:clock@time.local" alt="" width="30" height="30" style="vertical-align:middle;margin-right:8px;" />' : ''}
                 <span style="font-size: 20px; font-weight: 800; letter-spacing: 0.16em; color: #FAD591;">TIME</span>
                 <span style="font-size: 12px; color: #a8a29e; margin-left: 8px;">Archival Chronometer Report</span>
               </div>
@@ -406,7 +419,7 @@ export function localDbPlugin(): Plugin {
             subject,
             text: `TIME — Monthly Report (${targetLabel})\nAttached files: ${validAttachments.map((a) => a.filename).join(', ')}`,
             html,
-            attachments: validAttachments,
+            attachments: [...validAttachments, ...clockAttachment],
           });
 
           return sendJson(res, 200, {

@@ -11,6 +11,7 @@ import type { Habit, CellState } from '../types';
 import { getEffectiveCellStatus, parseMonthKey } from '../utils/storage';
 import { playCompleteSound, playMissedSound, playResetSound } from '../utils/sound';
 import { triggerConfetti } from '../utils/confetti';
+import { useHabitDropTarget } from './HabitReorderGrid';
 
 interface CircularRadialChartProps {
   chartIndex: number;
@@ -44,6 +45,8 @@ const RING_CONFIG = [
   { inner: 117, outer: 144 },  // Ring 4 (Habit 4) - 27px
   { inner: 90, outer: 117 },   // Ring 5 (Habit 5) - 27px (innermost)
 ];
+
+export const HABITS_PER_DIAL = RING_CONFIG.length;
 
 function arcPoint(cx: number, cy: number, r: number, angleRad: number) {
   return {
@@ -93,6 +96,8 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
   onCopyToOtherMonth,
   onDeleteAllMonthTasks,
 }) => {
+  const dropTarget = useHabitDropTarget();
+  const firstRingIndex = chartIndex * HABITS_PER_DIAL;
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [hoveredCell, setHoveredCell] = useState<{
     habit: Habit;
@@ -359,7 +364,16 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
             const lineXEnd = cx; // Connects flush to 12 o'clock wedge boundary
 
             return (
-              <g key={`habit-ext-${idx}`} className="group/line">
+              <g key={`habit-ext-${idx}`} className="group/line" data-habit-drop-index={firstRingIndex + idx}>
+                {dropTarget && (
+                  <rect
+                    x={lineXStart}
+                    y={cy - ring.outer}
+                    width={lineXEnd - lineXStart}
+                    height={ring.outer - ring.inner}
+                    fill="transparent"
+                  />
+                )}
                 {/* Baseline ruled guideline extending from dial (underneath text, after sequence coin) */}
                 <line
                   x1={lineXStart + 30}
@@ -387,14 +401,16 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
                   dominantBaseline="central"
                   className="font-mono text-xs font-black fill-sky-700 dark:fill-sky-300 pointer-events-none"
                 >
-                  {chartIndex * 5 + idx + 1}
+                  {firstRingIndex + idx + 1}
                 </text>
 
                 {/* Habit Name / Add Slot */}
                 {habit ? (
                   <g className="group/habit">
                     <g
-                      className="cursor-pointer"
+                      key={habit.id}
+                      data-habit-drag-id={habit.id}
+                      className="cursor-grab"
                       onClick={() => handleTodayBadgeClick(habit)}
                     >
                       <text
@@ -440,7 +456,7 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
                     className="font-sans italic text-xs font-medium fill-stone-400 dark:fill-stone-500 cursor-pointer hover:fill-sky-600 transition-colors"
                     onClick={() => onAddTaskToChart(chartIndex)}
                   >
-                    Habit {chartIndex * 5 + idx + 1}
+                    Habit {firstRingIndex + idx + 1}
                   </text>
                 )}
               </g>
@@ -452,7 +468,7 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
             const habit = habits[ringIdx];
 
             return (
-              <g key={`arc-ring-${ringIdx}`}>
+              <g key={`arc-ring-${ringIdx}`} data-habit-drop-index={firstRingIndex + ringIdx}>
                 {/* Arc baseline background guide */}
                 <path
                   d={describeWedge(cx, cy, ring.inner, ring.outer, START_ANGLE_RAD, START_ANGLE_RAD + TOTAL_ARC_RAD)}
@@ -524,6 +540,24 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
                   );
                 })}
               </g>
+            );
+          })}
+
+          {RING_CONFIG.map((ring, idx) => {
+            const highlighted = dropTarget?.index === firstRingIndex + idx;
+            return (
+              <path
+                key={`drop-ring-${idx}`}
+                d={describeWedge(cx, cy, ring.inner, ring.outer, START_ANGLE_RAD, START_ANGLE_RAD + TOTAL_ARC_RAD)}
+                data-habit-drop-highlight={highlighted ? firstRingIndex + idx : undefined}
+                fill="var(--horo-lapis)"
+                fillOpacity="0.18"
+                stroke="var(--horo-lapis)"
+                strokeWidth="2.5"
+                opacity={highlighted ? 1 : 0}
+                className="pointer-events-none transition-opacity duration-150 motion-reduce:transition-none"
+                aria-hidden="true"
+              />
             );
           })}
 
@@ -627,7 +661,7 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
         </svg>
 
         {/* Hover Tooltip Box */}
-        {hoveredCell && (
+        {hoveredCell && !dropTarget && (
           <div className="absolute top-2 left-1/2 -translate-x-1/2 pointer-events-none z-30 bg-stone-900/95 dark:bg-black/95 backdrop-blur-md text-white rounded-xl px-3.5 py-2 shadow-xl border border-stone-700/60 dark:border-zinc-800 max-w-[260px] text-center animate-in fade-in duration-150">
             <div className="flex items-center justify-center gap-1.5 mb-0.5">
               <span className="font-mono text-xs font-bold text-sky-400">

@@ -20,6 +20,8 @@ if (Test-Path $distDir) {
 
 # 2. Sync Edge PWA cached TIME.ico & MD5 checksum + Manifest icons
 $edgeAppDir = Join-Path $env:LOCALAPPDATA 'Microsoft\Edge\User Data\Default\Web Applications\_crx__bcmoapcalnlobkogngbckdeaabbinlen'
+$currentEdgeAppDir = Join-Path $env:LOCALAPPDATA 'Microsoft\Edge\User Data\Default\Web Applications\_crx__cpmmkcgafdopefdacnbejjibhjpobjdo'
+if (Test-Path -LiteralPath $currentEdgeAppDir) { $edgeAppDir = $currentEdgeAppDir }
 if (Test-Path $edgeAppDir) {
     $edgeIco = Join-Path $edgeAppDir 'TIME.ico'
     Copy-Item -Path $sourceIco -Destination $edgeIco -Force
@@ -31,6 +33,8 @@ if (Test-Path $edgeAppDir) {
 }
 
 $manifestIconsDir = Join-Path $env:LOCALAPPDATA 'Microsoft\Edge\User Data\Default\Web Applications\Manifest Resources\bcmoapcalnlobkogngbckdeaabbinlen\Icons'
+$currentManifestIconsDir = Join-Path $env:LOCALAPPDATA 'Microsoft\Edge\User Data\Default\Web Applications\Manifest Resources\cpmmkcgafdopefdacnbejjibhjpobjdo\Icons'
+if (Test-Path -LiteralPath $currentManifestIconsDir) { $manifestIconsDir = $currentManifestIconsDir }
 if (Test-Path $manifestIconsDir) {
     $icon192 = Join-Path $publicDir 'icon-192.png'
     $icon512 = Join-Path $publicDir 'icon-512.png'
@@ -64,6 +68,16 @@ foreach ($lnkPath in $shortcutPaths) {
     $sc.IconLocation = "$sourceIco,0"
     $sc.Description = 'TIME Chronometer (Direct Silent App)'
     $sc.Save()
+}
+
+$pinnedDir = Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar'
+foreach ($link in (Get-ChildItem -LiteralPath $pinnedDir -Filter 'TIME*.lnk' -File)) {
+    $sc = $wsh.CreateShortcut($link.FullName)
+    if ($sc.Arguments -match 'Launch_TIME_Silent\.vbs|bcmoapcalnlobkogngbckdeaabbinlen|cpmmkcgafdopefdacnbejjibhjpobjdo') {
+        $sc.IconLocation = "$sourceIco,0"
+        $sc.Save()
+        $shortcutPaths += $link.FullName
+    }
 }
 
 # 4. Notify Windows Shell & flush icon cache immediately

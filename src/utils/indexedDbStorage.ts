@@ -8,6 +8,9 @@
  * - Transparent LocalStorage auto-migration (zero data loss from existing sessions)
  */
 
+import { BACKUP_STORES } from './backupSchema';
+import type { BrowserBackup } from './backupSchema';
+
 const DB_NAME = 'CircularTrackerEnterpriseDB';
 const DB_VERSION = 1;
 const STORE_MONTHS = 'radial_months';
@@ -126,3 +129,36 @@ export async function initEnterpriseStorageMigration(): Promise<void> {
 }
 
 export { STORE_MONTHS, STORE_TIMELOGS, STORE_PREFS };
+
+export async function readBackupStores(): Promise<BrowserBackup['stores']> {
+  const db = await getDB();
+  const tx = db.transaction([...BACKUP_STORES], 'readonly');
+  const stores = {} as BrowserBackup['stores'];
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve(stores);
+    tx.onabort = () => reject(tx.error);
+    for (const name of BACKUP_STORES) {
+      const request = tx.objectStore(name).getAll();
+      request.onsuccess = () => { stores[name] = request.result; };
+    }
+  });
+}
+
+export async function replaceBackupStores(stores: BrowserBackup['stores']): Promise<void> {
+  const db = await getDB();
+  const tx = db.transaction([...BACKUP_STORES], 'readwrite');
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error);
+    try {
+      for (const name of BACKUP_STORES) {
+        const store = tx.objectStore(name);
+        store.clear();
+        for (const entry of stores[name]) store.add(entry);
+      }
+    } catch (error) {
+      tx.abort();
+      reject(error);
+    }
+  });
+}

@@ -12,6 +12,19 @@ dist
 dist-ssr
 *.local
 
+# Local TIME data and credentials
+/data/local_db.json
+/data/local_db.json.*.tmp
+*.timebackup
+*.timebackup.*.tmp
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

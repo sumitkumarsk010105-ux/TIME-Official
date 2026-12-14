@@ -21,8 +21,7 @@
     "files": [
       "dist/**/*",
       "electron/**/*",
-      "public/desktop_icon.ico",
-      "data/local_db.json"
+      "public/desktop_icon.ico"
     ],
     "win": {
       "target": [

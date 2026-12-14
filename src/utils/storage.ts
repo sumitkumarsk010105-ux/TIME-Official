@@ -39,7 +39,7 @@ export function createEmptyMonthData(): MonthData {
   };
 }
 
-export function loadMonthData(monthKey: string): MonthData {
+export function loadMonthData(monthKey: string, persistFallback = true): MonthData {
   // Check fast in-memory cache first
   if (memoryCache.has(monthKey)) {
     return memoryCache.get(monthKey)!;
@@ -74,7 +74,7 @@ export function loadMonthData(monthKey: string): MonthData {
         cleanDeadlines.length !== (parsed.deadlines?.length || 0) ||
         cleanWeekly.length !== (parsed.weeklyTasks?.length || 0)
       ) {
-        saveMonthData(monthKey, cleanData);
+        if (persistFallback) saveMonthData(monthKey, cleanData);
       } else {
         memoryCache.set(monthKey, cleanData);
       }
@@ -87,7 +87,7 @@ export function loadMonthData(monthKey: string): MonthData {
 
   // Clean Slate: Empty clean month with no sample data injected
   const initial = createEmptyMonthData();
-  saveMonthData(monthKey, initial);
+  if (persistFallback) saveMonthData(monthKey, initial);
   return initial;
 }
 

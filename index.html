@@ -2,13 +2,12 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" sizes="64x64" href="/favicon-tab.png?v=400" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=400" />
-    <link rel="icon" type="image/png" href="/favicon.png?v=400" />
-    <link rel="shortcut icon" href="/favicon.ico?v=400" />
-    <link rel="alternate icon" type="image/x-icon" href="/desktop_icon.ico?v=400" />
-    <link rel="manifest" href="/manifest.json?v=2" />
-    <link rel="apple-touch-icon" href="/icon-192.png?v=400" />
+    <link rel="icon" type="image/png" sizes="64x64" href="/favicon-tab.png?v=clock" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=clock" />
+    <link rel="shortcut icon" href="/favicon.ico?v=clock" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=clock" />
+    <link rel="manifest" href="/manifest.json?v=clock" />
+    <link rel="apple-touch-icon" href="/icon-192.png?v=clock" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -23,32 +22,34 @@
       (function() {
         try {
           var savedTheme = localStorage.getItem('radial_theme');
-          var systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-          if (savedTheme === 'dark' || (!savedTheme && systemDark)) {
-            document.documentElement.classList.add('dark');
-          } else {
-            document.documentElement.classList.remove('dark');
-          }
           var savedLight = localStorage.getItem('radial_light_theme');
+          var savedDark = localStorage.getItem('radial_dark_theme');
+          var systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (savedTheme !== 'dark' && savedTheme !== 'light') {
+            savedTheme = savedLight && !savedDark ? 'light' : savedDark && !savedLight ? 'dark' : null;
+          }
+          var isDark = savedTheme === 'dark' || (!savedTheme && systemDark);
+          document.documentElement.classList.toggle('dark', isDark);
           if (savedLight && savedLight !== 'default') {
             document.documentElement.setAttribute('data-light-theme', savedLight);
           }
-          var savedDark = localStorage.getItem('radial_dark_theme');
           if (savedDark && savedDark !== 'default') {
             document.documentElement.setAttribute('data-dark-theme', savedDark);
           }
-          // Ensure no unintended grayscale or filter lingers anywhere
-          document.documentElement.style.filter = 'none';
-          document.body && (document.body.style.filter = 'none');
-          localStorage.removeItem('radial_greyscale_test');
         } catch (e) {}
       })();
     </script>
     <!-- Offline Service Worker Registration for PWA -->
     <script>
       if ('serviceWorker' in navigator) {
+        let controller = navigator.serviceWorker.controller;
+        navigator.serviceWorker.addEventListener('controllerchange', function() {
+          var previous = controller;
+          controller = navigator.serviceWorker.controller;
+          if (previous && controller && previous !== controller) window.location.reload();
+        });
         window.addEventListener('load', function() {
-          navigator.serviceWorker.register('/sw.js').then(function(reg) {
+          navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(function(reg) {
             console.log('[PWA] Offline Service Worker registered:', reg.scope);
           }).catch(function(err) {
             console.warn('[PWA] Service Worker registration failed:', err);
@@ -58,7 +59,11 @@
     </script>
   </head>
   <body class="bg-paper-light dark:bg-paper-dark text-ink-primary dark:text-ink-darkprimary font-sans antialiased min-h-screen selection:bg-cyan-500/20 selection:text-cyan-900 dark:selection:text-cyan-200">
-    <div id="root"></div>
+    <div id="root">
+      <div role="status" aria-label="Loading TIME" style="display:grid;place-items:center;min-height:100vh">
+        <img src="/logo.png?v=clock" alt="" width="56" height="56" />
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

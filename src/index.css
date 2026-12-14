@@ -2,8 +2,18 @@
 @tailwind components;
 @tailwind utilities;
 
+.habit-reorder-active,
+.habit-reorder-active * {
+  cursor: grabbing !important;
+}
+
+.dark .time-brand-mark {
+  filter: drop-shadow(0 0 1px white) drop-shadow(0 0 1px white);
+}
+
 @layer base {
   :root {
+    --paper-background-image: radial-gradient(ellipse 80% 45% at 50% -10%, rgba(210, 175, 38, 0.10), transparent 70%);
     --bg-paper: #EEF2F6; /* Nordic Frost - Crisp, airy, zero glare */
     --card-paper: #FFFFFF; /* Pure Frost Cards */
     --border-paper: rgba(15, 23, 42, 0.10);
@@ -60,6 +70,7 @@
     --ink-secondary: #504945;
     --ink-muted: #7C6F64;
     --ruled-line: rgba(60, 56, 54, 0.16);
+    --gilt-accent: #876318;
   }
 
   :root:not(.dark)[data-light-theme="one"] {
@@ -85,6 +96,7 @@
   }
 
   .dark {
+    --paper-background-image: radial-gradient(ellipse 80% 45% at 50% -10%, rgba(210, 175, 38, 0.08), transparent 70%);
     --bg-paper: #0B0C0E;
     --card-paper: #16181D;
     --border-paper: rgba(255, 255, 255, 0.22);
@@ -189,16 +201,12 @@
 
   body {
     background-color: var(--bg-paper);
-    background-image: radial-gradient(ellipse 80% 45% at 50% -10%, rgba(210, 175, 38, 0.10), transparent 70%);
+    background-image: var(--paper-background-image);
     color: var(--ink-primary);
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-  }
-
-  .dark body {
-    background-image: radial-gradient(ellipse 80% 45% at 50% -10%, rgba(210, 175, 38, 0.08), transparent 70%);
   }
 
   .tabular-nums {

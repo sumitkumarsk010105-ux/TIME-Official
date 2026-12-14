@@ -8,10 +8,12 @@ import {
 } from 'lucide-react';
 import type { Activity } from '../../types/timelog';
 import type { CategoryId } from '../../types';
-import { loadDayActivities } from '../../utils/timelogStorage';
+import { getTodayDateString, loadDayActivities } from '../../utils/timelogStorage';
 import { buildTimeDiaryPdfDocument } from '../../utils/pdfGenerators';
 import type { CuratedQuote } from '../../data/quotes';
 import { QuoteBanner } from '../QuoteBanner';
+import { targetLabel, targetStatus } from '../../utils/dailyTargets';
+import type { DailyTargets } from '../../utils/dailyTargets';
 
 function formatToDDMMYYYY(dateStr: string): string {
   if (!dateStr) return '';
@@ -29,6 +31,7 @@ interface ChronoAnalyticsProps {
   userName?: string;
   quote?: CuratedQuote;
   onNextQuote?: () => void;
+  targets: DailyTargets;
 }
 
 export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
@@ -37,12 +40,13 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
   userName = 'Traveler',
   quote,
   onNextQuote,
+  targets,
 }) => {
   const [selectedPreset, setSelectedPreset] = useState<'today' | 7 | 14 | 30 | 'custom'>(7);
   const [customStartDate, setCustomStartDate] = useState(() => {
-    const d = new Date(currentDate);
+    const d = new Date(`${currentDate}T12:00:00`);
     d.setDate(d.getDate() - 6);
-    return d.toISOString().slice(0, 10);
+    return getTodayDateString(d);
   });
   const [customEndDate, setCustomEndDate] = useState(currentDate);
   const [showCustomPicker, setShowCustomPicker] = useState(false);
@@ -126,11 +130,12 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
     } else if (typeof selectedPreset === 'number') {
       dayCount = selectedPreset;
     } else if (selectedPreset === 'custom') {
-      const s = new Date(customStartDate);
-      const e = new Date(customEndDate);
+      const [startDate, endDate] = [customStartDate, customEndDate].sort();
+      const s = new Date(startDate);
+      const e = new Date(endDate);
       const diffDays = Math.max(1, Math.round((e.getTime() - s.getTime()) / (1000 * 3600 * 24)) + 1);
       dayCount = Math.min(60, diffDays);
-      targetEndDate = customEndDate;
+      targetEndDate = endDate;
     }
 
     const [year, month, day] = targetEndDate.split('-').map(Number);
@@ -291,7 +296,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
     const dateFormatted = currentDate.split('-').reverse().join('/');
     const doc = await buildTimeDiaryPdfDocument({
       userName,
-      periodLabel: `Period: ${trendData.dayCount} Days (ending ${dateFormatted})`,
+      periodLabel: `Period: ${trendData.days[0]?.dateStr ?? currentDate} to ${trendData.days.at(-1)?.dateStr ?? currentDate} (${trendData.dayCount} Days)`,
       ledgerTitle: `Active Day Timeline Ledger (${dateFormatted})`,
       emptyLedgerMessage: 'No activities logged for this day yet.',
       days: trendData.days,
@@ -301,6 +306,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
       totalWaste: trendData.totalWaste,
       activities,
       dayCount: trendData.dayCount,
+      targets,
     });
 
     doc.save(`TIME_24h_Diary_Matrix_${currentDate}.pdf`);
@@ -744,10 +750,9 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
           {/* 1. Productive */}
           {(() => {
             const m = todayBreakdown.totals.prod;
-            const isUnder = m < 420;
-            const isBaseline = m >= 420 && m <= 570;
-            const isElite = m > 570 && m <= 780;
-            const isBeast = m > 780;
+            const isBaseline = targetStatus('prod', m, targets) === 'within';
+            const isBeast = m > targets.prod.max + 180;
+            const isElite = m > targets.prod.max && !isBeast;
             return (
               <div className="p-3 rounded-xl border border-emerald-200 dark:border-emerald-900/40 bg-emerald-50/40 dark:bg-emerald-950/20 flex flex-col justify-between gap-1.5">
                 <div className="flex items-center justify-between">
@@ -784,8 +789,9 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
           {/* 2. Fitness & Wellness */}
           {(() => {
             const m = todayBreakdown.totals.fitness;
-            const isOptimal = m >= 60 && m <= 120;
-            const isUnder = m < 60;
+            const status = targetStatus('fitness', m, targets);
+            const isOptimal = status === 'within';
+            const isUnder = status === 'below';
             return (
               <div className="p-3 rounded-xl border border-purple-200 dark:border-purple-900/40 bg-purple-50/40 dark:bg-purple-950/20 flex flex-col justify-between gap-1.5">
                 <div className="flex items-center justify-between">
@@ -820,8 +826,9 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
           {/* 3. Sleep & Recovery */}
           {(() => {
             const m = todayBreakdown.totals.sleep;
-            const isOptimal = m >= 420 && m <= 510;
-            const isDeficit = m < 420;
+            const status = targetStatus('sleep', m, targets);
+            const isOptimal = status === 'within';
+            const isDeficit = status === 'below';
             return (
               <div className="p-3 rounded-xl border border-sky-200 dark:border-sky-900/40 bg-sky-50/40 dark:bg-sky-950/20 flex flex-col justify-between gap-1.5">
                 <div className="flex items-center justify-between">
@@ -856,10 +863,9 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
           {/* 4. Procrastination */}
           {(() => {
             const m = todayBreakdown.totals.waste;
-            const isDisciplined = m < 30;
-            const isDistracted = m >= 30 && m <= 60;
-            const isBrainRot = m > 60 && m <= 120;
-            const isZombie = m > 120;
+            const isDisciplined = targetStatus('waste', m, targets) === 'below';
+            const isDistracted = !isDisciplined && m <= targets.waste.max + 30;
+            const isBrainRot = m > targets.waste.max + 30 && m <= targets.waste.max + 90;
             return (
               <div className="p-3 rounded-xl border border-red-200 dark:border-red-900/40 bg-red-50/40 dark:bg-red-950/20 flex flex-col justify-between gap-1.5">
                 <div className="flex items-center justify-between">
@@ -1128,21 +1134,16 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
                   {selectedPreset === 'today' ? 'Productive Time by Hour (24h Timeline)' : 'Productive'}
                 </span>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-bold">
-                  Target: 7–12h
+                  Target: {targetLabel('prod', targets)}
                 </span>
               </div>
               <div className="flex items-center gap-2.5 sm:gap-3 text-xs sm:text-sm font-mono flex-wrap">
                 <span>Total: <strong className="font-bold text-stone-900 dark:text-stone-100">{fmtHours(trendData.totalProd)}</strong></span>
                 {(() => {
                   const evalMins = selectedPreset === 'today' ? todayBreakdown.totals.prod : Math.round(trendData.totalProd / trendData.dayCount);
-                  // Under Target: < 7h (420m)
-                  // Baseline: 7h - 9.5h (420m - 570m)
-                  // Elite: 10h - 12h (571m - 720m)
-                  // Beast Mode: 13h+ (>= 721m / 13h)
-                  const isUnder = evalMins < 420;
-                  const isBaseline = evalMins >= 420 && evalMins <= 570;
-                  const isElite = evalMins > 570 && evalMins <= 780;
-                  const isBeast = evalMins > 780;
+                  const isBaseline = targetStatus('prod', evalMins, targets) === 'within';
+                  const isBeast = evalMins > targets.prod.max + 180;
+                  const isElite = evalMins > targets.prod.max && !isBeast;
 
                   return (
                     <>
@@ -1171,7 +1172,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
             </div>
 
             {/* Real SVG Curve */}
-            {renderTrendSvg('prodMinutes', trendData.maxProdMins, '#10B981', 'prodGrad', { targetMin: 420, targetMax: 600, label: '7–10h Baseline' })}
+            {renderTrendSvg('prodMinutes', Math.max(trendData.maxProdMins, targets.prod.max), '#10B981', 'prodGrad', { targetMin: targets.prod.min, targetMax: targets.prod.max, label: targetLabel('prod', targets) })}
           </div>
 
           {/* 2. Fitness & Wellness Trend Card */}
@@ -1183,16 +1184,16 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
                   {selectedPreset === 'today' ? 'Fitness & Wellness by Hour (24h Timeline)' : 'Fitness & Wellness'}
                 </span>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 font-bold">
-                  Target: 1–2h
+                  Target: {targetLabel('fitness', targets)}
                 </span>
               </div>
               <div className="flex items-center gap-2.5 sm:gap-3 text-xs sm:text-sm font-mono flex-wrap">
                 <span>Total: <strong className="font-bold text-stone-900 dark:text-stone-100">{fmtHours(trendData.totalFitness)}</strong></span>
                 {(() => {
                   const evalMins = selectedPreset === 'today' ? todayBreakdown.totals.fitness : Math.round(trendData.totalFitness / trendData.dayCount);
-                  // 1h to 2h is optimal
-                  const isOptimal = evalMins >= 60 && evalMins <= 120;
-                  const isUnder = evalMins < 60;
+                  const status = targetStatus('fitness', evalMins, targets);
+                  const isOptimal = status === 'within';
+                  const isUnder = status === 'below';
                   return (
                     <>
                       {selectedPreset !== 'today' && (
@@ -1209,7 +1210,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
                           ? 'bg-stone-500/10 text-stone-600 dark:text-stone-400 border border-stone-400/20'
                           : 'bg-[#D2AF26]/10 text-[#D2AF26] dark:text-[#D2AF26] border border-[#D2AF26]/30'
                       }`}>
-                        {isOptimal ? '✓ Optimal (1–2h)' : isUnder ? '• Light (<1h)' : '⚡ High (>2h)'}
+                        {isOptimal ? '✓ In Range' : isUnder ? '• Below Target' : '⚡ Above Target'}
                       </span>
                     </>
                   );
@@ -1218,7 +1219,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
             </div>
 
             {/* Real SVG Curve */}
-            {renderTrendSvg('fitnessMinutes', trendData.maxFitnessMins, '#8B5CF6', 'fitnessGrad', { targetMin: 60, targetMax: 120, label: '1–2h Target' })}
+            {renderTrendSvg('fitnessMinutes', Math.max(trendData.maxFitnessMins, targets.fitness.max), '#8B5CF6', 'fitnessGrad', { targetMin: targets.fitness.min, targetMax: targets.fitness.max, label: targetLabel('fitness', targets) })}
           </div>
 
           {/* 3. Sleep & Recovery Trend Card */}
@@ -1230,16 +1231,16 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
                   {selectedPreset === 'today' ? 'Sleep & Recovery by Hour (24h Timeline)' : 'Sleep & Recovery'}
                 </span>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20 font-bold">
-                  Target: 7–8h
+                  Target: {targetLabel('sleep', targets)}
                 </span>
               </div>
               <div className="flex items-center gap-2.5 sm:gap-3 text-xs sm:text-sm font-mono flex-wrap">
                 <span>Total: <strong className="font-bold text-stone-900 dark:text-stone-100">{fmtHours(trendData.totalSleep)}</strong></span>
                 {(() => {
                   const evalMins = selectedPreset === 'today' ? todayBreakdown.totals.sleep : Math.round(trendData.totalSleep / trendData.dayCount);
-                  // 7h to 8.5h is optimal
-                  const isOptimal = evalMins >= 420 && evalMins <= 510;
-                  const isDeficit = evalMins < 420;
+                  const status = targetStatus('sleep', evalMins, targets);
+                  const isOptimal = status === 'within';
+                  const isDeficit = status === 'below';
                   return (
                     <>
                       {selectedPreset !== 'today' && (
@@ -1256,7 +1257,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
                           ? 'bg-[#D2AF26]/10 text-[#D2AF26] dark:text-[#D2AF26] border border-[#D2AF26]/30'
                           : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/30'
                       }`}>
-                        {isOptimal ? '✓ Optimal (7–8h)' : isDeficit ? '⚠ Sleep Debt (<7h)' : '💤 Excess (>8.5h)'}
+                        {isOptimal ? '✓ In Range' : isDeficit ? '⚠ Below Target' : '💤 Above Target'}
                       </span>
                     </>
                   );
@@ -1265,7 +1266,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
             </div>
 
             {/* Real SVG Curve */}
-            {renderTrendSvg('sleepMinutes', trendData.maxSleepMins, '#0EA5E9', 'sleepGrad', { targetMin: 420, targetMax: 480, label: '7–8h Target' })}
+            {renderTrendSvg('sleepMinutes', Math.max(trendData.maxSleepMins, targets.sleep.max), '#0EA5E9', 'sleepGrad', { targetMin: targets.sleep.min, targetMax: targets.sleep.max, label: targetLabel('sleep', targets) })}
           </div>
 
           {/* 4. Procrastination Trend Card */}
@@ -1277,21 +1278,16 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
                   {selectedPreset === 'today' ? 'Procrastination by Hour (24h Timeline)' : 'Procrastination'}
                 </span>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 font-bold">
-                  Limit: &lt;30m
+                  Limit: {targetLabel('waste', targets)}
                 </span>
               </div>
               <div className="flex items-center gap-2.5 sm:gap-3 text-xs sm:text-sm font-mono flex-wrap">
                 <span>Total: <strong className="font-bold text-stone-900 dark:text-stone-100">{fmtHours(trendData.totalWaste)}</strong></span>
                 {(() => {
                   const evalMins = selectedPreset === 'today' ? todayBreakdown.totals.waste : Math.round(trendData.totalWaste / trendData.dayCount);
-                  // < 30m: Disciplined (Green)
-                  // 30m - 60m: Distracted (Yellow / Amber)
-                  // 60m - 120m (1-2h): Brain Rot (Orange / Amber)
-                  // 2h+: Zombie (Red)
-                  const isDisciplined = evalMins < 30;
-                  const isDistracted = evalMins >= 30 && evalMins <= 60;
-                  const isBrainRot = evalMins > 60 && evalMins <= 120;
-                  const isZombie = evalMins > 120;
+                  const isDisciplined = targetStatus('waste', evalMins, targets) === 'below';
+                  const isDistracted = !isDisciplined && evalMins <= targets.waste.max + 30;
+                  const isBrainRot = evalMins > targets.waste.max + 30 && evalMins <= targets.waste.max + 90;
 
                   return (
                     <>
@@ -1326,7 +1322,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
             </div>
 
             {/* Real SVG Curve */}
-            {renderTrendSvg('wasteMinutes', trendData.maxWasteMins, '#E11D48', 'wasteGrad', { targetMin: 0, targetMax: 30, label: '< 30m Limit' })}
+            {renderTrendSvg('wasteMinutes', Math.max(trendData.maxWasteMins, targets.waste.max), '#E11D48', 'wasteGrad', { targetMin: targets.waste.min, targetMax: targets.waste.max, label: targetLabel('waste', targets) })}
           </div>
         </div>
       </div>

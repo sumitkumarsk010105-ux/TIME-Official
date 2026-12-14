@@ -13,6 +13,7 @@ interface SecuritySettingsModalProps {
   config: SecurityConfig;
   onSaveConfig: (newConfig: SecurityConfig) => void;
   onLockNow: () => void;
+  onOpenDataSettings: () => void;
 }
 
 export const SecuritySettingsModal: React.FC<SecuritySettingsModalProps> = ({
@@ -21,6 +22,7 @@ export const SecuritySettingsModal: React.FC<SecuritySettingsModalProps> = ({
   config,
   onSaveConfig,
   onLockNow,
+  onOpenDataSettings,
 }) => {
   const [isEnabled, setIsEnabled] = useState(config.enabled);
   const [newPin, setNewPin] = useState('');
@@ -225,6 +227,10 @@ export const SecuritySettingsModal: React.FC<SecuritySettingsModalProps> = ({
           )}
 
           {/* Actions */}
+          <button type="button" onClick={onOpenDataSettings}
+            className="w-full rounded-xl border border-[var(--border-paper)] px-3 py-2 text-left text-xs font-semibold text-ink-primary hover:bg-paper-light">
+            Backup &amp; Restore and Daily Targets
+          </button>
           <div className="pt-2 flex items-center justify-between gap-2 border-t border-stone-200 dark:border-zinc-800">
             {config.enabled && (
               <button
