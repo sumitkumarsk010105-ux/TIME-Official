@@ -15,8 +15,9 @@
 - [x] Verified `data/local_db.json` removed from Git `HEAD` while local disk DB remains untouched
 - [x] Verified DPAPI local backup creation, decryption, schema check, and SHA-256 byte-for-byte recovery (`tests/core.test.mjs` #10)
 - [x] Restarted local Vite preview server on `127.0.0.1:5174` and verified `/api/local-backups` (`200` same-origin in Chromium; `403` cross-origin)
-- [x] Audited cleaned Git history in isolated clone (`scratch\time-clean-history`: `ZERO` `local_db` objects across all historical commits)
-- [!] Force-push cleaned history to `origin/main`, reconcile local `.git`, and restore Public visibility (awaiting explicit user approval)
+- [x] Audited cleaned Git history (`e44890a`, `12` commits, `ZERO` `local_db` objects, exact tree parity `b704c7b`) and force-pushed cleaned history to **Private** `origin/main`
+- [x] Safely reconciled local `C:\Circular tracker` `.git` (`git reset --soft origin/main`, reflog expired, `git gc --prune=now --aggressive`: `0` local `local_db` objects) while preserving `data/local_db.json` (`4394` bytes) and `Daily Backups`
+- [!] Request GitHub Support purge for cached orphaned commit SHAs (`59ac8adc`, `3cf76cf0`, `d3cb1439`, `d345633b`) and restore Public visibility (repo must stay **Private** until approved & purged)
 
 ## Phase 2 — Habit Tracker, Copy Month & Extended Features
 - [x] Multi-dial auto-overflow (`6` habits → `DIAL 01 / 02` & `DIAL 02 / 02`, `2 Active Dials`)

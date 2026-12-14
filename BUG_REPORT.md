@@ -6,8 +6,8 @@
 
 ## BUG-001 · Critical (Privacy) — `data/local_db.json` in Historical Git Commits
 - **Area:** Git Repository History (`origin/main`)
-- **Status:** **Repo Private; Cleaned History Prepared & Audited (Awaiting Force-Push Approval)**
-- **Details:** Removed `data/local_db.json` from Git `HEAD`, switched `sumitkumarsk010105-ux/TIME` to **Private**, and created `scratch/time-clean-history` with `ZERO` `local_db` Git objects across all commits. Awaiting explicit user approval to force-push and later switch back to Public.
+- **Status:** **Cleaned History Force-Pushed to Private Repo (`e44890a`); GitHub Support Purge Pending Before Public**
+- **Details:** Force-pushed rewritten 12-commit clean history (`e44890a962c01c81775ff63e7cd142245a60aeb3`) to **Private** `sumitkumarsk010105-ux/TIME`, verified exact tree parity (`b704c7b64e600b51afa0a79be1bf442e0830a5b0`), reconciled local `.git` with `git reflog expire` + `git gc --prune=now --aggressive` (`0` local/remote mirror `local_db` objects), and verified personal `data/local_db.json` stayed intact (`4394` bytes). Structural audit of old dirty commits showed no passwords, PINs, SMTP passwords, or API keys were present—only personal username/habit/diary JSON—while post-push `gh api` SHA probing confirmed the 4 old orphaned commits remain accessible by direct SHA on GitHub until GitHub Support clears cached dangling views. Keep repo **Private** until GitHub Support purge completes.
 
 ## BUG-002 · High (Security) — Plaintext Password Storage, Cross-Origin Local API & Admin Fallback
 - **Area:** `vite-plugin-local-db.ts`, `local-db-security.ts`, `src/components/AuthModal.tsx`, `src/components/SecuritySettingsModal.tsx`

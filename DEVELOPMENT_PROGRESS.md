@@ -37,7 +37,7 @@
   - Upgraded analytics X/Y typography and labels globally: AM/PM default (`12 AM..11 PM` on `24h` graphs and `timelogStorage` default profile, switching cleanly to `00:00..23:00` in `24h` mode), complete non-zero-padded `D MMM` dates (`1 Dec`, `15 Nov`), adaptive `-32°..-44°` diagonal tilt with generous bottom/left padding via `computeAxisLabelLayout`, `12–13px` high-contrast axis labels, `MonthlyAnalytics.tsx` theme CSS variable contrast, SVG point key isolation (zero preset-switch dot slide), and Page 2 vector Category Trend Curves + complete date column headers inside `pdfGenerators.ts`.
 
 ## Pending Explicit User Approval / External Tasks
-1. **Force-push cleaned Git history** (`scratch\time-clean-history` → `origin/main`) after reviewing final audit evidence, then reconcile original local `.git` refs cleanly without deleting `data/local_db.json`.
-2. **Restore GitHub repository visibility to Public** after confirming the pushed clean history.
+1. **GitHub Support Purge of Orphaned Commit Cache**: Clean 12-commit history (`e44890a`) is now pushed to **Private** `origin/main` and reconciled locally (`0` `local_db` objects in mirror or local `.git`). Contact GitHub Support to purge the 4 old cached commit SHAs (`59ac8adc`, `3cf76cf0`, `d3cb1439`, `d345633b`) while still Private.
+2. **Restore GitHub repository visibility to Public** after confirming GitHub Support returns `404`/`422` for old SHAs (separate user approval required).
 3. **Publish live Vercel deployment** (`vercel` MCP verified authenticated; pending explicit user approval to run production deployment).
 4. **Codex handoff items**: Visual inspection of native Windows 11 taskbar icon (`desktop_icon.ico` assets already multi-resolution on disk) and optional wiring of Split/Merge buttons in `ActivityEditorModal` + final independent security audit.
