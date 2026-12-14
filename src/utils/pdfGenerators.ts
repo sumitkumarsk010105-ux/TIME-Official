@@ -15,6 +15,7 @@ import {
 } from './dailyTargets';
 import type { DailyTargets } from './dailyTargets';
 import { isLocalDesktopRuntime } from './runtimeEnv';
+import { formatHourlyAxisLabel, formatMultiDayAxisLabel } from './analyticsMath';
 
 export const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -24,10 +25,20 @@ export const MONTH_NAMES = [
 export interface TimeDiaryDaySummary {
   dateStr: string;
   dayNum: string;
+  dayLabel?: string;
   prodMinutes: number;
   fitnessMinutes: number;
   sleepMinutes: number;
   wasteMinutes: number;
+}
+
+export interface TimeDiaryHourlyPoint {
+  hour: number;
+  label?: string;
+  prod: number;
+  fitness: number;
+  sleep: number;
+  waste: number;
 }
 
 export interface TimeDiaryPdfActivity extends Activity {
@@ -40,6 +51,9 @@ export interface TimeDiaryPdfInput {
   ledgerTitle: string;
   emptyLedgerMessage: string;
   days: TimeDiaryDaySummary[];
+  hourly24?: TimeDiaryHourlyPoint[];
+  isHourlyMode?: boolean;
+  timeFormat?: '12h' | '24h';
   totalProd: number;
   totalFitness: number;
   totalSleep: number;
@@ -93,8 +107,6 @@ export async function buildTimeDiaryPdfDocument(input: TimeDiaryPdfInput) {
   // 1. Top Obsidian Black Header Banner
   doc.setFillColor(15, 15, 18);
   doc.rect(0, 0, 297, 28, 'F');
-  doc.setFillColor(255, 255, 255);
-  doc.circle(18.5, 11.2, 4.9, 'F');
   doc.addImage(clockLogo, 'PNG', 14, 6.7, 9, 9);
 
   doc.setFont('helvetica', 'bold');
@@ -212,21 +224,34 @@ export async function buildTimeDiaryPdfDocument(input: TimeDiaryPdfInput) {
     const remainingW = tableW - colCategoryW - colTotalW;
     const dayColW = remainingW / Math.max(1, days.length);
 
-    // Table Header Row
+    // Table Header Row (use complete "1 Dec" date labels; tilt cleanly when crowded)
+    const tableSpansYears =
+      days.length > 1 && days[0].dateStr.slice(0, 4) !== days[days.length - 1].dateStr.slice(0, 4);
+    const headerRowH = days.length > 10 ? 12.5 : rowH;
     doc.setFillColor(248, 250, 252);
     doc.setDrawColor(226, 232, 240);
-    doc.rect(14, tableY, tableW, rowH, 'FD');
+    doc.rect(14, tableY, tableW, headerRowH, 'FD');
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8);
-    doc.setTextColor(100, 116, 139);
-    doc.text('Category', 18, tableY + 5);
+    doc.setTextColor(60, 72, 88);
+    doc.text('Category', 18, tableY + headerRowH / 2 + 1.5);
 
     days.forEach((d, i) => {
       const dx = 14 + colCategoryW + i * dayColW;
-      doc.text(d.dayNum, dx + dayColW / 2, tableY + 5, { align: 'center' });
+      const fullDateLbl = d.dayLabel ?? formatMultiDayAxisLabel(d.dateStr, tableSpansYears);
+      if (days.length > 10) {
+        doc.setFontSize(6.5);
+        doc.text(fullDateLbl, dx + dayColW * 0.45, tableY + headerRowH - 2, { angle: 40 });
+      } else {
+        doc.setFontSize(7.5);
+        doc.text(fullDateLbl, dx + dayColW / 2, tableY + headerRowH / 2 + 1.5, { align: 'center' });
+      }
     });
-    doc.text('Total', 14 + colCategoryW + remainingW + colTotalW / 2, tableY + 5, { align: 'center' });
+    doc.setFontSize(8);
+    doc.text('Total', 14 + colCategoryW + remainingW + colTotalW / 2, tableY + headerRowH / 2 + 1.5, { align: 'center' });
+
+    const headerDelta = headerRowH - rowH;
 
     const rows = [
       {
@@ -252,7 +277,7 @@ export async function buildTimeDiaryPdfDocument(input: TimeDiaryPdfInput) {
     ];
 
     rows.forEach((r, rIdx) => {
-      const ry = tableY + (rIdx + 1) * rowH;
+      const ry = tableY + headerDelta + (rIdx + 1) * rowH;
       doc.setFillColor(255, 255, 255);
       doc.setDrawColor(241, 245, 249);
       doc.rect(14, ry, tableW, rowH, 'FD');
@@ -284,8 +309,143 @@ export async function buildTimeDiaryPdfDocument(input: TimeDiaryPdfInput) {
     });
   }
 
-  // 4. Timeline Ledger
-  let ledgerY = tableY + 4 * rowH + 12;
+  // 4. Vector Analytics Trend Graphs Page (Complete Readable Axes & Target Bands)
+  const pdfTimeFormat = input.timeFormat ?? '12h';
+  const useHourlyChart = Boolean(input.isHourlyMode && input.hourly24 && input.hourly24.length === 24);
+  const graphSpansYears =
+    input.days.length > 1 && input.days[0].dateStr.slice(0, 4) !== input.days[input.days.length - 1].dateStr.slice(0, 4);
+
+  if (useHourlyChart || input.days.length >= 1) {
+    doc.addPage();
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11.5);
+    doc.setTextColor(24, 24, 27);
+    doc.text(
+      useHourlyChart
+        ? `Category 24-Hour Velocity Curves (${pdfTimeFormat === '12h' ? 'AM / PM' : '24-Hour'})`
+        : `Category Consistency & Trend Curves (${input.dayCount} Days)`,
+      14,
+      16
+    );
+
+    const chartSpecs = [
+      { key: 'prod' as const, title: 'Productive', col: [16, 185, 129] as const, field: 'prodMinutes' as const },
+      { key: 'fitness' as const, title: 'Fitness & Wellness', col: [139, 92, 246] as const, field: 'fitnessMinutes' as const },
+      { key: 'sleep' as const, title: 'Sleep & Recovery', col: [14, 165, 233] as const, field: 'sleepMinutes' as const },
+      { key: 'waste' as const, title: 'Procrastination', col: [244, 63, 94] as const, field: 'wasteMinutes' as const },
+    ];
+
+    const panelW = 131;
+    const panelH = 82;
+    const colGap = 7;
+    const rowGap = 6;
+
+    chartSpecs.forEach((spec, idx) => {
+      const colIdx = idx % 2;
+      const rowIdx = Math.floor(idx / 2);
+      const px = 14 + colIdx * (panelW + colGap);
+      const py = 22 + rowIdx * (panelH + rowGap);
+
+      doc.setFillColor(255, 255, 255);
+      doc.setDrawColor(226, 232, 240);
+      doc.roundedRect(px, py, panelW, panelH, 2.5, 2.5, 'FD');
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9.5);
+      doc.setTextColor(24, 24, 27);
+      doc.text(spec.title, px + 4, py + 7);
+
+      const configured = !useHourlyChart ? targets[spec.key] : null;
+      const lbl = configured ? targetLabel(spec.key, targets) : null;
+      if (lbl) {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.5);
+        doc.setTextColor(spec.col[0], spec.col[1], spec.col[2]);
+        doc.text(`${spec.key === 'waste' ? 'Limit' : 'Target'}: ${lbl}`, px + panelW - 4, py + 7, { align: 'right' });
+      }
+
+      const pointsData = useHourlyChart
+        ? (input.hourly24 ?? []).map((h) => ({
+            label: formatHourlyAxisLabel(h.hour, pdfTimeFormat),
+            val: h[spec.key],
+          }))
+        : input.days.map((d) => ({
+            label: d.dayLabel ?? formatMultiDayAxisLabel(d.dateStr, graphSpansYears),
+            val: d[spec.field],
+          }));
+
+      const rawMax = Math.max(60, ...pointsData.map((p) => p.val));
+      const yMaxVal = configured ? Math.max(rawMax, configured.max) : rawMax;
+
+      const xPlot0 = px + 18;
+      const xPlot1 = px + panelW - 6;
+      const plotW = Math.max(10, xPlot1 - xPlot0);
+      const yPlotTop = py + 14;
+      const yPlotBot = py + panelH - 18;
+      const plotH = yPlotBot - yPlotTop;
+      const yPlotMid = yPlotTop + plotH / 2;
+
+      // Y-axis grid & high-contrast 8pt labels
+      doc.setDrawColor(228, 228, 231);
+      doc.setLineWidth(0.25);
+      doc.line(xPlot0, yPlotTop, xPlot1, yPlotTop);
+      doc.line(xPlot0, yPlotMid, xPlot1, yPlotMid);
+      doc.setDrawColor(161, 161, 170);
+      doc.line(xPlot0, yPlotBot, xPlot1, yPlotBot);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.setTextColor(39, 39, 42);
+      doc.text(useHourlyChart ? '60m' : fmtHours(yMaxVal), xPlot0 - 2, yPlotTop + 2.2, { align: 'right' });
+      doc.text(useHourlyChart ? '30m' : fmtHours(Math.round(yMaxVal / 2)), xPlot0 - 2, yPlotMid + 2.2, { align: 'right' });
+      doc.text(useHourlyChart ? '0m' : '0h', xPlot0 - 2, yPlotBot + 2.2, { align: 'right' });
+
+      // Dynamic target dashed reference band/line on multi-day graphs
+      if (configured && yMaxVal > 0) {
+        const yMaxT = yPlotBot - (Math.min(configured.max, yMaxVal) / yMaxVal) * plotH;
+        const yMinT = yPlotBot - (Math.min(configured.min, yMaxVal) / yMaxVal) * plotH;
+        doc.setDrawColor(spec.col[0], spec.col[1], spec.col[2]);
+        doc.setLineWidth(0.35);
+        doc.line(xPlot0, yMaxT, xPlot1, yMaxT);
+        if (spec.key !== 'waste' && configured.min > 0 && configured.min !== configured.max) {
+          doc.line(xPlot0, yMinT, xPlot1, yMinT);
+        }
+      }
+
+      // Curve line & points + readable X-axis labels (tilted 38deg when needed)
+      const ptCoords = pointsData.map((p, pIdx) => {
+        const x = xPlot0 + (pointsData.length > 1 ? (pIdx / (pointsData.length - 1)) * plotW : plotW / 2);
+        const y = yPlotBot - (yMaxVal > 0 ? Math.min(1, p.val / yMaxVal) * plotH : 0);
+        return { x, y, label: p.label };
+      });
+
+      doc.setDrawColor(spec.col[0], spec.col[1], spec.col[2]);
+      doc.setLineWidth(0.75);
+      for (let i = 0; i < ptCoords.length - 1; i++) {
+        doc.line(ptCoords[i].x, ptCoords[i].y, ptCoords[i + 1].x, ptCoords[i + 1].y);
+      }
+
+      const slotW = plotW / Math.max(1, ptCoords.length - 1);
+      const tiltPdfLabels = slotW < 15 || ptCoords.length > 7;
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(ptCoords.length > 16 ? 5.8 : 7.2);
+      doc.setTextColor(39, 39, 42);
+      ptCoords.forEach((pt) => {
+        doc.setFillColor(spec.col[0], spec.col[1], spec.col[2]);
+        doc.circle(pt.x, pt.y, ptCoords.length > 16 ? 0.55 : 0.85, 'F');
+        if (tiltPdfLabels) {
+          doc.text(pt.label, pt.x - 0.5, yPlotBot + 3.2, { angle: 38, align: 'right' });
+        } else {
+          doc.text(pt.label, pt.x, yPlotBot + 5.2, { align: 'center' });
+        }
+      });
+    });
+
+    doc.addPage();
+  }
+
+  // 5. Timeline Ledger
+  let ledgerY = (useHourlyChart || input.days.length >= 1) ? 18 : tableY + 4 * rowH + 12;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
   doc.setTextColor(24, 24, 27);
@@ -330,13 +490,14 @@ export async function buildTimeDiaryPdfDocument(input: TimeDiaryPdfInput) {
           : [190, 18, 60];
       doc.setTextColor(catCol[0], catCol[1], catCol[2]);
       const badgeText = `[${CATEGORIES[normCat as keyof typeof CATEGORIES]?.badge || 'LOG'}]`;
+      const badgeEndX = itemX + 3 + doc.getTextWidth(badgeText);
       doc.text(badgeText, itemX + 3, itemY + 5.5);
 
       doc.setFont('helvetica', 'normal');
       doc.setTextColor(39, 39, 42);
       const fullTitle = act.dateLabel ? `${act.dateLabel} · ${act.title}` : act.title;
       const titleTrimmed = fullTitle.length > 32 ? `${fullTitle.slice(0, 32)}...` : fullTitle;
-      doc.text(titleTrimmed, itemX + 28, itemY + 5.5);
+      doc.text(titleTrimmed, Math.max(itemX + 29, badgeEndX + 2.5), itemY + 5.5);
 
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(113, 113, 122);
@@ -364,7 +525,6 @@ export async function generateTimeDiaryMonthlyPdfBase64(params: {
   const { year, monthIndex, userName } = params;
   const daysInMonth = getDaysInMonth(year, monthIndex);
   const monthName = MONTH_NAMES[monthIndex];
-  const shortMonth = monthName.slice(0, 3);
 
   const days: TimeDiaryDaySummary[] = [];
   const allMonthActivities: TimeDiaryPdfActivity[] = [];
@@ -392,7 +552,7 @@ export async function generateTimeDiaryMonthlyPdfBase64(params: {
 
       allMonthActivities.push({
         ...act,
-        dateLabel: `${String(d).padStart(2, '0')} ${shortMonth}`,
+        dateLabel: formatMultiDayAxisLabel(dateStr),
       });
     });
 
@@ -404,6 +564,7 @@ export async function generateTimeDiaryMonthlyPdfBase64(params: {
     days.push({
       dateStr,
       dayNum: String(d),
+      dayLabel: formatMultiDayAxisLabel(dateStr),
       prodMinutes,
       fitnessMinutes,
       sleepMinutes,

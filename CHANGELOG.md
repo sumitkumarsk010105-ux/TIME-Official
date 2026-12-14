@@ -2,7 +2,12 @@
 
 All notable engineering, quality, security, privacy, and UI/UX updates for **TIME**.
 
-## [Unreleased — Personalised Daily Targets, Analytics Graph Precision & Security Hardening]
+## [Unreleased — Global Clock + Checkmark Logo, Graph Readability, Personalised Targets & Security Hardening]
+### Global Branding & Iconography
+- **Vector Clock + Checkmark Logo Replacement (`TimeLogo.tsx`, `public/time-clock.svg`, `public/favicon.svg`, multi-res `.ico`/`.png`)**:
+  - Replaced legacy branding logos everywhere (header desktop/mobile, `SecurityLockScreen`, `AuthModal`, `PrintableReport`, `pdfGenerators`, `index.html` splash loader, browser favicons, PWA manifest icons, desktop/Windows `desktop_icon.ico`, and `README.md`) with pure solid-color SVG art matching the golden clock ring (`#F4B144`) + bottom-right checkmark and theme-adaptive `currentColor` clock hands/markers.
+  - Removed dark backdrop boxes and `.dark .time-brand-mark` drop-shadow glow so active theme backgrounds show cleanly across all 19 themes; bumped cache-busters (`?v=clock-check-v1`) and Service Worker precache (`v7`).
+
 ### Personalised Daily Targets & Threshold Engine
 - **Optional Per-User Targets (`dailyTargets.ts`, `DailyTargetsEditor.tsx`, `TargetSetupModal.tsx`, `App.tsx`)**:
   - Replaced hardcoded defaults for new users with `EMPTY_DAILY_TARGETS` (`null` per category) while preserving existing explicitly saved targets via one-time migration (`time_daily_targets_migrated_v1`).
@@ -11,10 +16,10 @@ All notable engineering, quality, security, privacy, and UI/UX updates for **TIM
   - Preserved original category and status badge names/icons/colors, including the `0m` Procrastination limit rule (`0m => Disciplined`, `>= 1m => Distracted`).
 
 ### Analytics Graph Labels & Swiss Minimalist Precision
-- **Axis Formatting & Responsive Geometry (`analyticsMath.ts`, `ChronoAnalytics.tsx`)**:
-  - Upgraded `24h` graphs to display all 24 full ticks (`00:00..23:00` default, `12 AM..11 PM` in `12h` mode) and multi-day graphs to render every date in `DD MMM` (or `DD MMM YYYY` when crossing years).
-  - Increased SVG axis font sizing, contrast via CSS theme variables (`--border-paper`, `--ink-secondary`, `--card-paper`), plot height (`148px` viewBox), and horizontal scroll support to prevent label overlap across all 19 themes.
-  - Clamped monotone Hermite spline control points (`buildSmoothCurvePaths`) within plot bounds, fixed hover + click/tap tooltip pinning, and omitted target reference lines/bands when a category is unconfigured or in hourly `24h` mode.
+- **Global Typography, Complete Dates & AM/PM Default (`analyticsMath.ts`, `ChronoAnalytics.tsx`, `MonthlyAnalytics.tsx`, `pdfGenerators.ts`, `timelogStorage.ts`)**:
+  - Updated hourly graphs and default Time Diary profiles to AM/PM format (`12 AM`, `1 AM`, ..., `12 PM`, `1 PM`..`11 PM`) by default while continuing to support `24h` (`00:00..23:00`).
+  - Replaced zero-padded/abbreviated dates with complete `D MMM` labels (`1 Dec`, `15 Nov`, cross-year `D MMM YYYY`) across all graphs and Time Diary PDF tables/charts; added adaptive diagonal rotation (`-32°..-44°` via `computeAxisLabelLayout`) with extra bottom & left padding when horizontal space requires tilting.
+  - Increased X/Y axis fonts (`12–13px` on desktop) and contrast across all 19 themes using CSS theme variables (`--ink-primary`, `--border-paper`, `--card-paper`), tightened `svg` point key isolation (`transition-[fill,stroke-width]` avoiding preset-switch dot slide), added Page 2 vector Category Trend Curves (`pdfGenerators.ts`), and fixed PDF ledger badge spacing.
 
 ### Security & Privacy Architecture
 - **Public Web vs Desktop Separation (`src/utils/runtimeEnv.ts`, `vite.config.ts`, `vercel.json`)**:

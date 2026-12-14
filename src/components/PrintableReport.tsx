@@ -4,7 +4,7 @@ import { CATEGORIES } from '../types';
 import { getEffectiveCellStatus, getDaysInMonth, formatMonthKey, loadMonthData, parseMonthKey } from '../utils/storage';
 import { RadialDialSvg } from './RadialDialSvg';
 import type { ExportReportConfig } from './PdfExportModal';
-import clockLogo from '../assets/logo.png?inline';
+import { TimeLogo } from './TimeLogo';
 
 interface PrintableReportProps {
   config: ExportReportConfig | null;
@@ -81,7 +81,7 @@ export const PrintableReport: React.FC<PrintableReportProps> = ({
         <div className="border-b-2 border-stone-800 pb-4 mb-6 flex justify-between items-end">
           <div>
             <h1 className="flex items-center gap-2 font-serif text-3xl font-extrabold tracking-tight">
-              <img src={clockLogo} alt="" className="h-7 w-7 shrink-0" />
+              <TimeLogo className="h-8 w-8 text-stone-900 shrink-0" decorative />
               TIME — Monthly Habit Report
             </h1>
             <p className="text-xs font-mono text-stone-600 mt-1">
@@ -266,7 +266,7 @@ export const PrintableReport: React.FC<PrintableReportProps> = ({
       <div className="border-b-2 border-stone-800 pb-4 mb-6 flex justify-between items-end">
         <div>
           <h1 className="flex items-center gap-2 font-serif text-3xl font-extrabold tracking-tight">
-            <img src={clockLogo} alt="" className="h-7 w-7 shrink-0" />
+            <TimeLogo className="h-8 w-8 text-stone-900 shrink-0" decorative />
             TIME — Daily Habit Verification Matrix
           </h1>
           <p className="text-xs font-mono text-stone-600 mt-1">

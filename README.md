@@ -1,4 +1,4 @@
-<img src="public/time-clock.svg" width="48" height="48" alt="TIME clock logo" />
+<img src="public/time-clock.svg" width="48" height="48" alt="TIME golden clock and checkmark logo" />
 
 # TIME
 

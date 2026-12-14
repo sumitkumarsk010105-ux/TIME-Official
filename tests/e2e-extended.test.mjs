@@ -284,8 +284,8 @@ test('TIME Extended E2E: Reordering, Dial Delete/Undo, PrintableReport PDFs, Dia
         await dismissInitialTargetSetupIfPresent(page);
         await page.getByRole('button', { name: '24h Time Diary' }).first().click();
 
-        // Click unlogged morning gap "Log (00:00 – 12:00)" -> creates a 1h block
-        await page.getByText('Log (00:00 – 12:00)').click();
+        // Click unlogged morning gap "Log (12:00 AM – 12:00 PM)" -> creates a 1h block
+        await page.getByText('Log (12:00 AM – 12:00 PM)').click();
         await page.getByPlaceholder(/e\.g\. Deep Work/i).fill('Morning coding sprint');
         await page.locator('form select').nth(0).selectOption('540');
         await page.locator('form select').nth(1).selectOption('600');

@@ -33,6 +33,7 @@ import {
   mergeActivities,
 } from './utils/timelogStorage';
 import { SvgPatterns } from './components/SvgPatterns';
+import { TimeLogo } from './components/TimeLogo';
 import { Header, ActiveAppMode, ChronoTab } from './components/Header';
 import { CircularRadialChart, HABITS_PER_DIAL } from './components/CircularRadialChart';
 import { HabitReorderGrid } from './components/HabitReorderGrid';
@@ -1291,7 +1292,7 @@ export const App: React.FC = () => {
         <main className="no-print flex-1 max-w-5xl xl:max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5">
           <React.Suspense fallback={
             <div role="status" aria-label="Loading Time Diary" className="flex justify-center py-6">
-              <img src="/time-clock.svg" alt="" className="time-brand-mark h-10 w-10" />
+              <TimeLogo className="h-10 w-10 text-[var(--ink-primary)]" decorative />
             </div>
           }>
             {chronoTab === 'timelog' && (

@@ -239,6 +239,8 @@ test('24h Time Diary formatting, local date, split, and merge calculations are e
 
   const localDate = timelogStorage.getTodayDateString(new Date(2026, 11, 14, 0, 15, 0));
   assert.equal(localDate, '2026-12-14');
+  localStorage.clear();
+  assert.equal(timelogStorage.loadTimeDiaryProfile().timeFormat, '12h');
 
   const act = {
     id: 'act-1',
@@ -395,14 +397,26 @@ test('ChronoAnalytics math: computeTodayBreakdown, computeCustomRangeWindow, and
     assert.ok(yVal >= 22 && yVal <= 106, `Curve point Y ${yVal} overshot bounds [22, 106]`);
   }
 
-  // Hourly & Multi-day axis formatters
+  // Hourly (AM/PM default) & Multi-day axis formatters + adaptive angle layout
+  assert.equal(analyticsMath.formatHourlyAxisLabel(0), '12 AM');
+  assert.equal(analyticsMath.formatHourlyAxisLabel(1), '1 AM');
+  assert.equal(analyticsMath.formatHourlyAxisLabel(12), '12 PM');
+  assert.equal(analyticsMath.formatHourlyAxisLabel(13), '1 PM');
   assert.equal(analyticsMath.formatHourlyAxisLabel(0, '24h'), '00:00');
   assert.equal(analyticsMath.formatHourlyAxisLabel(14, '24h'), '14:00');
   assert.equal(analyticsMath.formatHourlyAxisLabel(23, '24h'), '23:00');
-  assert.equal(analyticsMath.formatHourlyAxisLabel(0, '12h'), '12 AM');
-  assert.equal(analyticsMath.formatHourlyAxisLabel(13, '12h'), '1 PM');
   assert.equal(analyticsMath.formatMultiDayAxisLabel('2026-11-15', false), '15 Nov');
+  assert.equal(analyticsMath.formatMultiDayAxisLabel('2026-12-01', false), '1 Dec');
   assert.equal(analyticsMath.formatMultiDayAxisLabel('2026-12-31', true), '31 Dec 2026');
+
+  const wideLayout = analyticsMath.computeAxisLabelLayout(480, 7, 6, 12.5);
+  assert.equal(wideLayout.angleDeg, 0);
+  assert.equal(wideLayout.textAnchor, 'middle');
+
+  const tightLayout = analyticsMath.computeAxisLabelLayout(300, 30, 6, 12.5);
+  assert.ok(tightLayout.angleDeg <= -32 && tightLayout.angleDeg >= -44, `Expected diagonal angle, got ${tightLayout.angleDeg}`);
+  assert.equal(tightLayout.textAnchor, 'end');
+  assert.ok(tightLayout.bottomPadding > wideLayout.bottomPadding);
 });
 
 test('DPAPI local backup middleware creates, verifies, prepares, and recovers database byte-for-byte', async (t) => {

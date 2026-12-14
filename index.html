@@ -2,12 +2,12 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" sizes="64x64" href="/favicon-tab.png?v=clock" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=clock" />
-    <link rel="shortcut icon" href="/favicon.ico?v=clock" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=clock" />
-    <link rel="manifest" href="/manifest.json?v=clock" />
-    <link rel="apple-touch-icon" href="/icon-192.png?v=clock" />
+    <link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg?v=clock-check-v1" />
+    <link rel="icon" type="image/png" sizes="64x64" href="/favicon-tab.png?v=clock-check-v1" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=clock-check-v1" />
+    <link rel="shortcut icon" href="/favicon.ico?v=clock-check-v1" />
+    <link rel="manifest" href="/manifest.json?v=clock-check-v1" />
+    <link rel="apple-touch-icon" href="/icon-192.png?v=clock-check-v1" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -61,7 +61,21 @@
   <body class="bg-paper-light dark:bg-paper-dark text-ink-primary dark:text-ink-darkprimary font-sans antialiased min-h-screen selection:bg-cyan-500/20 selection:text-cyan-900 dark:selection:text-cyan-200">
     <div id="root">
       <div role="status" aria-label="Loading TIME" style="display:grid;place-items:center;min-height:100vh">
-        <img src="/logo.png?v=clock" alt="" width="56" height="56" />
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="56" height="56" fill="none" aria-hidden="true">
+          <path d="M 56.4 90.0 A 40.5 40.5 0 1 1 90.4 53.0" stroke="#F4B144" stroke-width="8.2" stroke-linecap="round" />
+          <path d="M 58.0 73.5 L 66.8 82.2 L 85.6 64.8" stroke="#F4B144" stroke-width="8.8" stroke-linecap="round" stroke-linejoin="round" />
+          <g stroke="currentColor" stroke-width="3.8" stroke-linecap="round">
+            <line x1="50" y1="16.8" x2="50" y2="21.6" />
+            <line x1="83.2" y1="50" x2="78.4" y2="50" />
+            <line x1="50" y1="83.2" x2="50" y2="78.4" />
+            <line x1="16.8" y1="50" x2="21.6" y2="50" />
+          </g>
+          <g stroke="currentColor" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="50" y1="50" x2="50" y2="29.5" />
+            <line x1="50" y1="50" x2="68.5" y2="39.0" />
+          </g>
+          <circle cx="50" cy="50" r="5.2" fill="currentColor" />
+        </svg>
       </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>

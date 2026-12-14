@@ -18,6 +18,7 @@ import {
 } from '../../utils/dailyTargets';
 import {
   buildSmoothCurvePaths,
+  computeAxisLabelLayout,
   computeCustomRangeWindow,
   computeTodayBreakdown,
   formatHourlyAxisLabel,
@@ -142,7 +143,7 @@ function badgeClassesForStatus(evaluated: EvaluatedTargetStatus): string {
 export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
   currentDate,
   activities,
-  timeFormat = '24h',
+  timeFormat = '12h',
   userName = 'Traveler',
   quote,
   onNextQuote,
@@ -360,6 +361,9 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
       ledgerTitle: `Active Day Timeline Ledger (${dateFormatted})`,
       emptyLedgerMessage: 'No activities logged for this day yet.',
       days: trendData.days,
+      hourly24: selectedPreset === 'today' ? trendData.hourly24 : undefined,
+      isHourlyMode: selectedPreset === 'today',
+      timeFormat,
       totalProd: trendData.totalProd,
       totalFitness: trendData.totalFitness,
       totalSleep: trendData.totalSleep,
@@ -387,28 +391,34 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
     const configuredLabel = configuredRange ? targetLabel(spec.key, targets) : null;
     const maxMins = configuredRange ? Math.max(maxDataMins, configuredRange.max) : maxDataMins;
 
-    const svgHeight = 148;
-    const yTopPlot = 22;
-    const yBasePlot = 106;
-    const plotH = yBasePlot - yTopPlot; // 84px height
-    const yMidPlot = yTopPlot + plotH / 2; // 64
-    const xLeft = 52;
-    const xPlotStart = 64;
-    const rightMargin = 28;
+    const labelsList = isHourly
+      ? trendData.hourly24.map((h) => h.label)
+      : trendData.days.map((d) => d.dayLabel);
+    const maxLabelChars = Math.max(5, ...labelsList.map((s) => s.length));
 
-    const minSpacing = isHourly
-      ? timeFormat === '12h'
-        ? 50
-        : 46
-      : trendData.spansMultipleYears
-      ? 84
-      : 58;
-    const pointCount = isHourly ? trendData.hourly24.length : trendData.days.length;
-    const requiredMinWidth = xPlotStart + Math.max(1, pointCount - 1) * minSpacing + rightMargin;
+    const yTopPlot = 24;
+    const yBasePlot = 114;
+    const plotH = yBasePlot - yTopPlot; // 90px plotting height
+    const yMidPlot = yTopPlot + plotH / 2; // 69
+    const xLeft = 64;
+    const rightMargin = 28;
+    const estAvailPlot = Math.max(220, chartWidth - 76 - rightMargin);
+    const axisLayout = computeAxisLabelLayout(estAvailPlot, labelsList.length, maxLabelChars, 12.5);
+
+    const xPlotStart = Math.max(
+      76,
+      axisLayout.angleDeg !== 0 ? Math.ceil(axisLayout.leftOverflowReach + 24) : 76
+    );
+    const svgHeight = yBasePlot + axisLayout.bottomPadding;
+
+    const pointCount = labelsList.length;
+    const requiredMinWidth = xPlotStart + Math.max(1, pointCount - 1) * axisLayout.minPointSpacing + rightMargin;
     const w = Math.max(chartWidth, requiredMinWidth);
     const xRight = w - 16;
     const xPlotEnd = w - rightMargin;
     const plotSpan = Math.max(1, xPlotEnd - xPlotStart);
+    const isAngled = axisLayout.angleDeg !== 0;
+    const labelY = isAngled ? yBasePlot + 17 : yBasePlot + 26;
 
     const active = activeTooltip?.cardKey === spec.minutesField ? activeTooltip : null;
 
@@ -454,10 +464,11 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
       );
 
       return (
-        <div className="w-full overflow-x-auto pt-1 pb-0.5">
-          <div className="h-40 relative" style={{ width: `${w}px`, minWidth: '100%' }}>
+        <div className="w-full overflow-x-auto pt-1 pb-1">
+          <div className="relative" style={{ width: `${w}px`, minWidth: '100%', height: `${svgHeight + 6}px` }}>
             <svg
-              className="w-full h-full overflow-visible"
+              className="analytics-trend-svg w-full h-full overflow-visible"
+              data-axis-angle={String(axisLayout.angleDeg)}
               viewBox={`0 0 ${w} ${svgHeight}`}
               onClick={() => setActiveTooltip(null)}
             >
@@ -469,17 +480,17 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
               </defs>
 
               <line x1={xLeft} y1={yTopPlot} x2={xRight} y2={yTopPlot} stroke="var(--border-paper)" strokeDasharray="3 3" strokeWidth="1" />
-              <text x={xLeft - 8} y={yTopPlot + 4} textAnchor="end" className="text-[11px] font-mono font-medium select-none pointer-events-none" fill="var(--ink-secondary)">
+              <text x={xLeft - 10} y={yTopPlot + 4} textAnchor="end" className="text-[12px] sm:text-[13px] font-mono font-semibold select-none pointer-events-none" fill="var(--ink-primary)" fillOpacity="0.82">
                 60m
               </text>
 
               <line x1={xLeft} y1={yMidPlot} x2={xRight} y2={yMidPlot} stroke="var(--border-paper)" strokeDasharray="3 3" strokeWidth="1" />
-              <text x={xLeft - 8} y={yMidPlot + 4} textAnchor="end" className="text-[11px] font-mono font-medium select-none pointer-events-none" fill="var(--ink-secondary)">
+              <text x={xLeft - 10} y={yMidPlot + 4} textAnchor="end" className="text-[12px] sm:text-[13px] font-mono font-semibold select-none pointer-events-none" fill="var(--ink-primary)" fillOpacity="0.82">
                 30m
               </text>
 
               <line x1={xLeft} y1={yBasePlot} x2={xRight} y2={yBasePlot} stroke="var(--border-paper)" strokeWidth="1.25" />
-              <text x={xLeft - 8} y={yBasePlot + 4} textAnchor="end" className="text-[11px] font-mono font-medium select-none pointer-events-none" fill="var(--ink-secondary)">
+              <text x={xLeft - 10} y={yBasePlot + 4} textAnchor="end" className="text-[12px] sm:text-[13px] font-mono font-semibold select-none pointer-events-none" fill="var(--ink-primary)" fillOpacity="0.82">
                 0m
               </text>
 
@@ -503,7 +514,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
               {pts.map((p, idx) => {
                 const isHovered = active?.idx === idx;
                 return (
-                  <g key={idx}>
+                  <g key={`hr-${idx}`}>
                     <line
                       x1={p.x}
                       y1={yBasePlot + 2}
@@ -515,10 +526,12 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
                     />
                     <text
                       x={p.x}
-                      y={yBasePlot + 24}
-                      textAnchor="middle"
-                      className="font-mono text-[10.5px] font-medium select-none pointer-events-none"
-                      fill="var(--ink-secondary)"
+                      y={labelY}
+                      textAnchor={axisLayout.textAnchor}
+                      transform={isAngled ? `rotate(${axisLayout.angleDeg} ${p.x} ${labelY})` : undefined}
+                      className="font-mono text-[12px] sm:text-[12.5px] font-medium select-none pointer-events-none"
+                      fill="var(--ink-primary)"
+                      fillOpacity="0.86"
                     >
                       {p.axisLabel}
                     </text>
@@ -530,7 +543,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
                       fill={isHovered || p.val > 0 ? spec.colorHex : 'var(--card-paper)'}
                       stroke={spec.colorHex}
                       strokeWidth={isHovered ? 3 : 1.75}
-                      className="pointer-events-none transition-all duration-150"
+                      className="pointer-events-none transition-[fill,stroke-width] duration-150"
                     />
                     <circle
                       cx={p.x}
@@ -568,23 +581,23 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
 
               {active && (
                 <g
-                  transform={`translate(${Math.min(Math.max(active.x, 74), w - 74)}, ${Math.max(active.y - 30, 18)})`}
+                  transform={`translate(${Math.min(Math.max(active.x, 84), w - 84)}, ${Math.max(active.y - 32, 20)})`}
                   className="pointer-events-none transition-all duration-75"
                 >
                   <rect
-                    x="-62"
-                    y="-16"
-                    width="124"
-                    height="25"
+                    x="-76"
+                    y="-17"
+                    width="152"
+                    height="27"
                     rx="6"
                     className="fill-stone-900/95 dark:fill-zinc-950/95 stroke-stone-700/80 dark:stroke-zinc-700 shadow-xl"
                     strokeWidth="1.2"
                   />
                   <text
                     x="0"
-                    y="0"
+                    y="1"
                     textAnchor="middle"
-                    className="font-mono text-[10.5px] font-bold fill-white tracking-wide"
+                    className="font-mono text-[12px] font-bold fill-white tracking-wide"
                   >
                     <tspan className="fill-stone-300 font-medium">{active.label} · </tspan>
                     <tspan fill={spec.colorHex}>{fmtHours(active.val)}</tspan>
@@ -614,10 +627,11 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
     );
 
     return (
-      <div className="w-full overflow-x-auto pt-1 pb-0.5">
-        <div className="h-40 relative" style={{ width: `${w}px`, minWidth: '100%' }}>
+      <div className="w-full overflow-x-auto pt-1 pb-1">
+        <div className="relative" style={{ width: `${w}px`, minWidth: '100%', height: `${svgHeight + 6}px` }}>
           <svg
-            className="w-full h-full overflow-visible"
+            className="analytics-trend-svg w-full h-full overflow-visible"
+            data-axis-angle={String(axisLayout.angleDeg)}
             viewBox={`0 0 ${w} ${svgHeight}`}
             onClick={() => setActiveTooltip(null)}
           >
@@ -629,17 +643,17 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
             </defs>
 
             <line x1={xLeft} y1={yTopPlot} x2={xRight} y2={yTopPlot} stroke="var(--border-paper)" strokeDasharray="3 3" strokeWidth="1" />
-            <text x={xLeft - 8} y={yTopPlot + 4} textAnchor="end" className="text-[11px] font-mono font-medium select-none pointer-events-none" fill="var(--ink-secondary)">
+            <text x={xLeft - 10} y={yTopPlot + 4} textAnchor="end" className="text-[12px] sm:text-[13px] font-mono font-semibold select-none pointer-events-none" fill="var(--ink-primary)" fillOpacity="0.82">
               {fmtHours(maxMins)}
             </text>
 
             <line x1={xLeft} y1={yMidPlot} x2={xRight} y2={yMidPlot} stroke="var(--border-paper)" strokeDasharray="3 3" strokeWidth="1" />
-            <text x={xLeft - 8} y={yMidPlot + 4} textAnchor="end" className="text-[11px] font-mono font-medium select-none pointer-events-none" fill="var(--ink-secondary)">
+            <text x={xLeft - 10} y={yMidPlot + 4} textAnchor="end" className="text-[12px] sm:text-[13px] font-mono font-semibold select-none pointer-events-none" fill="var(--ink-primary)" fillOpacity="0.82">
               {fmtHours(Math.round(maxMins / 2))}
             </text>
 
             <line x1={xLeft} y1={yBasePlot} x2={xRight} y2={yBasePlot} stroke="var(--border-paper)" strokeWidth="1.25" />
-            <text x={xLeft - 8} y={yBasePlot + 4} textAnchor="end" className="text-[11px] font-mono font-medium select-none pointer-events-none" fill="var(--ink-secondary)">
+            <text x={xLeft - 10} y={yBasePlot + 4} textAnchor="end" className="text-[12px] sm:text-[13px] font-mono font-semibold select-none pointer-events-none" fill="var(--ink-primary)" fillOpacity="0.82">
               0h
             </text>
 
@@ -696,11 +710,11 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
                   )}
                   <text
                     x={xPlotEnd - 4}
-                    y={Math.max(15, yMaxTarget - 4)}
+                    y={Math.max(16, yMaxTarget - 5)}
                     textAnchor="end"
-                    className="font-mono text-[10px] font-bold"
+                    className="font-mono text-[11px] sm:text-[12px] font-bold"
                     fill={spec.colorHex}
-                    fillOpacity="0.88"
+                    fillOpacity="0.92"
                   >
                     {spec.key === 'waste' ? `Limit: ${configuredLabel}` : `Target: ${configuredLabel}`}
                   </text>
@@ -728,7 +742,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
             {pts.map((p, idx) => {
               const isHovered = active?.idx === idx;
               return (
-                <g key={idx}>
+                <g key={`day-${pointCount}-${idx}`}>
                   <line
                     x1={p.x}
                     y1={yBasePlot + 2}
@@ -741,12 +755,14 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
 
                   <text
                     x={p.x}
-                    y={yBasePlot + 24}
-                    textAnchor="middle"
-                    className={`font-mono text-[10.5px] select-none pointer-events-none ${
+                    y={labelY}
+                    textAnchor={axisLayout.textAnchor}
+                    transform={isAngled ? `rotate(${axisLayout.angleDeg} ${p.x} ${labelY})` : undefined}
+                    className={`font-mono text-[12px] sm:text-[12.5px] select-none pointer-events-none ${
                       p.isToday ? 'font-bold fill-emerald-600 dark:fill-emerald-400' : 'font-medium'
                     }`}
-                    fill={p.isToday ? undefined : 'var(--ink-secondary)'}
+                    fill={p.isToday ? undefined : 'var(--ink-primary)'}
+                    fillOpacity={p.isToday ? 1 : 0.86}
                   >
                     {p.date}
                   </text>
@@ -758,7 +774,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
                     fill={isHovered || p.isToday ? spec.colorHex : 'var(--card-paper)'}
                     stroke={spec.colorHex}
                     strokeWidth={isHovered ? 3 : 2}
-                    className="pointer-events-none transition-all duration-150"
+                    className="pointer-events-none transition-[fill,stroke-width] duration-150"
                   />
                   <circle
                     cx={p.x}
@@ -796,23 +812,23 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
 
             {active && (
               <g
-                transform={`translate(${Math.min(Math.max(active.x, 78), w - 78)}, ${Math.max(active.y - 30, 18)})`}
+                transform={`translate(${Math.min(Math.max(active.x, 84), w - 84)}, ${Math.max(active.y - 32, 20)})`}
                 className="pointer-events-none transition-all duration-75"
               >
                 <rect
-                  x="-66"
-                  y="-16"
-                  width="132"
-                  height="25"
+                  x="-76"
+                  y="-17"
+                  width="152"
+                  height="27"
                   rx="6"
                   className="fill-stone-900/95 dark:fill-zinc-950/95 stroke-stone-700/80 dark:stroke-zinc-700 shadow-xl"
                   strokeWidth="1.2"
                 />
                 <text
                   x="0"
-                  y="0"
+                  y="1"
                   textAnchor="middle"
-                  className="font-mono text-[10.5px] font-bold fill-white tracking-wide"
+                  className="font-mono text-[12px] font-bold fill-white tracking-wide"
                 >
                   <tspan className="fill-stone-300 font-medium">{active.label}: </tspan>
                   <tspan fill={spec.colorHex}>{fmtHours(active.val)}</tspan>

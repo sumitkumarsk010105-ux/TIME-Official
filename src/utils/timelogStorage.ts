@@ -126,7 +126,7 @@ export function loadTimeDiaryProfile(): TimeDiaryProfile {
     id: 'user-chrono-01',
     email: 'chronologger@notebook.internal',
     fullName: 'Journal Diarist',
-    timeFormat: '24h',
+    timeFormat: '12h',
     theme: 'light',
     notificationsEnabled: false,
     dailyReminderEnabled: true,

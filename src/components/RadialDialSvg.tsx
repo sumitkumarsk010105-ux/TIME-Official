@@ -280,7 +280,8 @@ export const RadialDialSvg: React.FC<RadialDialSvgProps> = ({
           x={cx}
           y={cy - 24}
           textAnchor="middle"
-          className="font-sans text-[9px] uppercase font-bold tracking-[0.2em] fill-stone-500"
+          fontSize="10.5"
+          className="font-sans uppercase font-bold tracking-[0.18em] fill-stone-600"
         >
           COMPLETION %
         </text>

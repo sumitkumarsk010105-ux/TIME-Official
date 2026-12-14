@@ -12,9 +12,9 @@ export interface TodayBreakdown {
 }
 
 /**
- * Format 0..23 hour index for X-axis labels cleanly in 24-hour ("00:00".."23:00") or 12-hour ("12 AM".."11 PM") mode.
+ * Format 0..23 hour index for X-axis labels cleanly in 12-hour AM/PM ("12 AM".."11 PM", default) or 24-hour ("00:00".."23:00") mode.
  */
-export function formatHourlyAxisLabel(hour: number, timeFormat: '24h' | '12h' = '24h'): string {
+export function formatHourlyAxisLabel(hour: number, timeFormat: '24h' | '12h' = '12h'): string {
   const safeHour = ((Math.floor(hour) % 24) + 24) % 24;
   if (timeFormat === '24h') {
     return `${String(safeHour).padStart(2, '0')}:00`;
@@ -28,7 +28,7 @@ export function formatHourlyAxisLabel(hour: number, timeFormat: '24h' | '12h' = 
 /**
  * Format 0..23 hour index for interactive tooltips.
  */
-export function formatHourlyTooltipLabel(hour: number, timeFormat: '24h' | '12h' = '24h'): string {
+export function formatHourlyTooltipLabel(hour: number, timeFormat: '24h' | '12h' = '12h'): string {
   const safeHour = ((Math.floor(hour) % 24) + 24) % 24;
   if (timeFormat === '24h') {
     return `${String(safeHour).padStart(2, '0')}:00`;
@@ -39,15 +39,64 @@ export function formatHourlyTooltipLabel(hour: number, timeFormat: '24h' | '12h'
 }
 
 /**
- * Deterministic DD MMM (or DD MMM YYYY across multi-year windows) date formatting for analytics graphs.
+ * Deterministic "D MMM" (e.g. "15 Nov", "1 Dec") or cross-year "D MMM YYYY" formatting for analytics graphs.
  */
 export function formatMultiDayAxisLabel(dateStr: string, includeYear = false): string {
   const parts = dateStr.split('-').map(Number);
   if (parts.length !== 3 || parts.some(Number.isNaN)) return dateStr;
   const [year, month, day] = parts;
   const shortMonth = MONTH_SHORT[Math.max(0, Math.min(11, month - 1))];
-  const dd = String(day).padStart(2, '0');
-  return includeYear ? `${dd} ${shortMonth} ${year}` : `${dd} ${shortMonth}`;
+  return includeYear ? `${day} ${shortMonth} ${year}` : `${day} ${shortMonth}`;
+}
+
+export interface AxisLabelLayout {
+  angleDeg: number;
+  textAnchor: 'middle' | 'end';
+  minPointSpacing: number;
+  bottomPadding: number;
+  leftOverflowReach: number;
+}
+
+/**
+ * Computes readable X-axis rotation (-32deg..-44deg only when horizontal spacing gets tight),
+ * minimum horizontal point spacing, left overhang reach, and generous bottom padding so rotated labels never clip.
+ */
+export function computeAxisLabelLayout(
+  availablePlotWidth: number,
+  pointCount: number,
+  maxLabelChars: number,
+  fontPx = 12.5
+): AxisLabelLayout {
+  const charW = fontPx * 0.62;
+  const estLabelWidth = Math.max(30, maxLabelChars * charW + 4);
+  const neededHorizontalSlot = estLabelWidth + 14;
+  const minRotatedSpacing = Math.max(40, Math.round(fontPx * 3.35 + Math.max(0, maxLabelChars - 6) * 2.1));
+  const intervals = Math.max(1, pointCount - 1);
+  const effectivePlotWidth = Math.max(availablePlotWidth, intervals * minRotatedSpacing);
+  const actualSlot = effectivePlotWidth / intervals;
+
+  if (actualSlot >= neededHorizontalSlot || pointCount <= 2) {
+    return {
+      angleDeg: 0,
+      textAnchor: 'middle',
+      minPointSpacing: neededHorizontalSlot,
+      bottomPadding: 44,
+      leftOverflowReach: Math.ceil(estLabelWidth / 2),
+    };
+  }
+
+  const tightness = Math.min(1, Math.max(0, 1 - actualSlot / neededHorizontalSlot));
+  const angleDeg = -Math.round(32 + tightness * 12);
+  const rad = (Math.abs(angleDeg) * Math.PI) / 180;
+  const bottomPadding = Math.ceil(estLabelWidth * Math.sin(rad)) + 34;
+
+  return {
+    angleDeg,
+    textAnchor: 'end',
+    minPointSpacing: minRotatedSpacing,
+    bottomPadding,
+    leftOverflowReach: Math.ceil(estLabelWidth * Math.cos(rad)),
+  };
 }
 
 /**
@@ -111,8 +160,8 @@ export function buildSmoothCurvePaths(
   pts: ReadonlyArray<{ x: number; y: number }>,
   xStart: number,
   xEnd: number,
-  baselineY = 106,
-  topY = 22
+  baselineY = 114,
+  topY = 24
 ): { linePath: string; areaPath: string } {
   if (pts.length === 0) return { linePath: '', areaPath: '' };
   if (pts.length === 1) {

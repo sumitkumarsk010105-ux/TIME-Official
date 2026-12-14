@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Lock, Delete, ShieldAlert } from 'lucide-react';
+import { TimeLogo } from './TimeLogo';
 
 const digitButtonClassName = `h-14 rounded-full border border-[var(--border-paper)]
   bg-[var(--card-paper)] text-[var(--ink-primary)] font-mono text-xl font-medium shadow-sm
@@ -79,11 +80,10 @@ export const SecurityLockScreen: React.FC<SecurityLockScreenProps> = ({
       <div className="relative w-full max-w-xs flex flex-col items-center text-center space-y-6">
         {/* Brand Icon & Logo matching Header */}
         <div className="flex flex-col items-center space-y-2.5">
-          <div className="relative h-14 w-14 rounded-full flex items-center justify-center flex-shrink-0 shadow-md ring-1 ring-black/10 dark:ring-white/15 overflow-hidden">
-            <img
-              src="/time-clock.svg"
-              alt="TIME Logo"
-              className="time-brand-mark h-12 w-12 object-contain"
+          <div className="h-14 w-14 flex items-center justify-center flex-shrink-0">
+            <TimeLogo
+              className="h-14 w-14 text-[var(--ink-primary)]"
+              label="TIME Logo"
             />
           </div>
           <h1 className="font-serif font-black text-2xl tracking-[0.18em] text-[var(--gilt-accent)] uppercase">

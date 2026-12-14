@@ -1,19 +1,19 @@
-const CACHE_NAME = 'time-tracker-offline-v6-__BUILD_VERSION__';
+const CACHE_NAME = 'time-tracker-offline-v7-__BUILD_VERSION__';
 
 // Static assets + build-injected bundle chunks to pre-cache on install
 const PRECACHE_URLS = [
   '/',
   '/index.html',
-  '/manifest.json?v=clock',
-  '/favicon-tab.png?v=clock',
-  '/favicon-32.png?v=clock',
-  '/favicon.ico?v=clock',
-  '/favicon.svg?v=clock',
-  '/icon-192.png?v=clock',
-  '/icon-512.png?v=clock',
-  '/icon-maskable-192.png?v=clock',
-  '/icon-maskable-512.png?v=clock',
-  '/logo.png?v=clock',
+  '/manifest.json?v=clock-check-v1',
+  '/favicon-tab.png?v=clock-check-v1',
+  '/favicon-32.png?v=clock-check-v1',
+  '/favicon.ico?v=clock-check-v1',
+  '/favicon.svg?v=clock-check-v1',
+  '/icon-192.png?v=clock-check-v1',
+  '/icon-512.png?v=clock-check-v1',
+  '/icon-maskable-192.png?v=clock-check-v1',
+  '/icon-maskable-512.png?v=clock-check-v1',
+  '/logo.png?v=clock-check-v1',
   '/time-clock.svg',
   /* __BUILD_ASSETS__ */
 ];

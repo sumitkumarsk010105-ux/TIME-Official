@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { TimeLogo } from './TimeLogo';
 import {
   ChevronLeft,
   ChevronRight,
@@ -225,10 +226,9 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="flex items-center gap-2 xl:gap-3">
             {/* TIME Brand Logo */}
             <div className="h-9 w-9 xl:h-11 xl:w-11 flex items-center justify-center flex-shrink-0">
-              <img
-                src="/time-clock.svg"
-                alt="TIME Logo"
-                className="time-brand-mark h-8 w-8 xl:h-10 xl:w-10 object-contain"
+              <TimeLogo
+                className="h-8 w-8 xl:h-10 xl:w-10 text-[var(--ink-primary)]"
+                label="TIME Logo"
               />
             </div>
 
@@ -611,10 +611,9 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Logo & TIME */}
           <div className="flex items-center gap-2.5">
             <div className="h-9 w-9 flex items-center justify-center flex-shrink-0">
-              <img
-                src="/time-clock.svg"
-                alt="TIME Logo"
-                className="time-brand-mark h-8 w-8 object-contain"
+              <TimeLogo
+                className="h-8 w-8 text-[var(--ink-primary)]"
+                label="TIME Logo"
               />
             </div>
             <span className="font-serif font-black text-xl tracking-[0.14em] bg-gradient-to-r from-[#6E5007] via-[#D2AF26] to-[#9A6B0A] dark:from-[#FFF0A3] dark:via-[#D2AF26] dark:to-[#F59E0B] bg-clip-text text-transparent block leading-none">

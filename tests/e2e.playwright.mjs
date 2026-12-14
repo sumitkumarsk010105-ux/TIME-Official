@@ -27,8 +27,8 @@ function decodePdfStrings(pdfBuf) {
       decoded += '\n' + zlib.inflateSync(buf).toString('latin1');
     } catch {}
   }
-  return [...decoded.matchAll(/\(([^()]*)\)\s*Tj|\[([^\]]+)\]\s*TJ/g)].map((m) =>
-    (m[1] || m[2]).replace(/\)\s*-?\d+(?:\.\d+)?\s*\(/g, '')
+  return [...decoded.matchAll(/\(((?:\\.|[^()\\])*)\)\s*Tj|\[([^\]]+)\]\s*TJ/g)].map((m) =>
+    (m[1] || m[2]).replace(/\)\s*-?\d+(?:\.\d+)?\s*\(/g, '').replace(/\\([()\\])/g, '$1')
   );
 }
 
@@ -250,11 +250,12 @@ test('TIME Comprehensive Playwright E2E Suite', { timeout: 180000 }, async (t) =
         await addBlock('Doomscrolling Instagram reels', 1410, 1425);
         await addBlock('Evening book study', 1425, 1440);
 
-        // Verify 12h / 24h format toggle
-        await page.getByRole('button', { name: '12h', exact: true }).click();
+        // Verify default AM/PM (12h) mode and 12h / 24h toggle
         await page.getByText('12:00 PM').first().waitFor({ state: 'visible' });
         await page.getByRole('button', { name: '24h', exact: true }).click();
         await page.getByText('12:00').first().waitFor({ state: 'visible' });
+        await page.getByRole('button', { name: '12h', exact: true }).click();
+        await page.getByText('12:00 PM').first().waitFor({ state: 'visible' });
 
         // Overlap prevention check: open editor at 09:00-10:00 and verify inline overlap warning + Jump to Next Free Time
         await page.getByRole('button', { name: /Log Activity/i }).click();
@@ -282,7 +283,7 @@ test('TIME Comprehensive Playwright E2E Suite', { timeout: 180000 }, async (t) =
         await page.getByText('Logged: 15h 30m').waitFor({ state: 'visible' });
         await page.getByText('Unlogged: 8h 30m').waitFor({ state: 'visible' });
         assert.equal(await page.getByText(/Baseline|Under Target|Disciplined|Optimal|Target:|Limit:/i).count(), 0);
-        assert.equal(await page.locator('svg[viewBox$=" 148"] rect[fill-opacity="0.09"]').count(), 0);
+        assert.equal(await page.locator('svg.analytics-trend-svg rect[fill-opacity="0.09"]').count(), 0);
 
         // Export unconfigured Time Diary PDF and confirm zero target judgment strings
         const [unconfDl] = await Promise.all([
@@ -310,67 +311,77 @@ test('TIME Comprehensive Playwright E2E Suite', { timeout: 180000 }, async (t) =
             )
           ));
 
-        // Current Day (24h): verify 1-col, all 24 full 00:00..23:00 hour labels, zero target lines, smooth curve & touch tooltip
+        // Current Day (24h): verify 1-col, AM/PM default (24 full 12 AM..11 PM labels), >=12px axis font, zero target lines, smooth curve & tooltip
         await page.getByRole('button', { name: 'Current Day (24h)' }).click();
         assert.equal(await isSingleCol(), true);
+        const hourlyDefaultInfo = await page.evaluate(() => {
+          const firstSvg = document.querySelector('svg.analytics-trend-svg');
+          if (!firstSvg) return { count: 0, fontPx: 0 };
+          const texts = Array.from(firstSvg.querySelectorAll('text'));
+          const labels = texts.filter((t) => /^(?:1[0-2]|[1-9])\s+(?:AM|PM)$/.test(t.textContent?.trim() || ''));
+          const fontPx = labels[0] ? parseFloat(getComputedStyle(labels[0]).fontSize) : 0;
+          return { count: labels.length, fontPx };
+        });
+        assert.equal(hourlyDefaultInfo.count, 24);
+        assert.ok(hourlyDefaultInfo.fontPx >= 12, `Expected >=12px X-axis font, got ${hourlyDefaultInfo.fontPx}px`);
+        assert.equal(await page.locator('svg.analytics-trend-svg rect[fill-opacity="0.09"]').count(), 0);
+        const hasSmoothCurve = await page.evaluate(() =>
+          Array.from(document.querySelectorAll('svg.analytics-trend-svg path')).some((p) => (p.getAttribute('d') || '').includes(' C '))
+        );
+        assert.equal(hasSmoothCurve, true);
+        await page.screenshot({ path: path.join(SCREENSHOT_DIR, '07-analytics-24h-ampm.png') });
+
+        // Tap 9 AM hit target (index 9) to verify click/touch tooltip shows exact hour + duration (9:00 AM · 1h 0m)
+        await page.locator('svg.analytics-trend-svg').first().locator('circle.cursor-pointer').nth(9).click();
+        await page.locator('svg.analytics-trend-svg').first().getByText('9:00 AM · 1h 0m').waitFor({ state: 'visible' });
+
+        // Switch Timeline to 24h mode and verify Analytics Current Day switches cleanly to 24h (00:00..23:00), then restore 12h default
+        await page.getByRole('button', { name: 'Timeline' }).first().click();
+        await page.getByRole('button', { name: '24h', exact: true }).click();
+        await page.getByRole('button', { name: 'Analytics' }).first().click();
+        await page.getByRole('button', { name: 'Current Day (24h)' }).click();
         const hour24Count = await page.evaluate(() => {
-          const firstSvg = document.querySelector('svg[viewBox$=" 148"]');
+          const firstSvg = document.querySelector('svg.analytics-trend-svg');
           if (!firstSvg) return 0;
           return Array.from(firstSvg.querySelectorAll('text')).filter((t) => /^(?:[01]\d|2[0-3]):00$/.test(t.textContent?.trim() || '')).length;
         });
         assert.equal(hour24Count, 24);
-        assert.equal(await page.locator('svg[viewBox$=" 148"] rect[fill-opacity="0.09"]').count(), 0);
-        const hasSmoothCurve = await page.evaluate(() =>
-          Array.from(document.querySelectorAll('svg[viewBox$=" 148"] path')).some((p) => (p.getAttribute('d') || '').includes(' C '))
-        );
-        assert.equal(hasSmoothCurve, true);
 
-        // Tap 09:00 hit target (index 9) to verify click/touch tooltip shows exact hour + duration (1h 0m for 09:00-10:00 slice)
-        await page.locator('svg[viewBox$=" 148"]').first().locator('circle.cursor-pointer').nth(9).click();
-        await page.locator('svg[viewBox$=" 148"]').first().getByText('09:00 · 1h 0m').waitFor({ state: 'visible' });
-
-        // Switch Timeline to 12h mode and verify Analytics Current Day renders 24 AM/PM labels
         await page.getByRole('button', { name: 'Timeline' }).first().click();
         await page.getByRole('button', { name: '12h', exact: true }).click();
         await page.getByRole('button', { name: 'Analytics' }).first().click();
-        await page.getByRole('button', { name: 'Current Day (24h)' }).click();
-        const hour12Count = await page.evaluate(() => {
-          const firstSvg = document.querySelector('svg[viewBox$=" 148"]');
-          if (!firstSvg) return 0;
-          return Array.from(firstSvg.querySelectorAll('text')).filter((t) => /^(?:1[0-2]|[1-9])\s+(?:AM|PM)$/.test(t.textContent?.trim() || '')).length;
-        });
-        assert.equal(hour12Count, 24);
 
-        // Switch Timeline back to 24h default
-        await page.getByRole('button', { name: 'Timeline' }).first().click();
-        await page.getByRole('button', { name: '24h', exact: true }).click();
-        await page.getByRole('button', { name: 'Analytics' }).first().click();
-
-        // Switch to 14 Days -> verify single column & 14 full DD MMM date labels
+        // Switch to 14 Days -> verify single column & 14 full "D MMM" date labels (e.g. 1 Dec, 15 Nov)
         await page.getByRole('button', { name: '14 Days' }).click();
         assert.equal(await isSingleCol(), true);
         const day14Count = await page.evaluate(() => {
-          const firstSvg = document.querySelector('svg[viewBox$=" 148"]');
+          const firstSvg = document.querySelector('svg.analytics-trend-svg');
           return firstSvg
             ? Array.from(firstSvg.querySelectorAll('text')).filter((t) =>
-                /^\d{2}\s+[A-Z][a-z]{2}$/.test(t.textContent?.trim() || '')
+                /^\d{1,2}\s+[A-Z][a-z]{2}$/.test(t.textContent?.trim() || '')
               ).length
             : 0;
         });
         assert.equal(day14Count, 14);
 
-        // Switch to 30 Days -> verify single column & 30 full DD MMM labels
+        // Switch to 30 Days -> verify single column, 30 full "D MMM" labels, diagonal tilt (-30..-45deg), and no clipping
         await page.getByRole('button', { name: '30 Days' }).click();
         assert.equal(await isSingleCol(), true);
-        const day30Count = await page.evaluate(() => {
-          const firstSvg = document.querySelector('svg[viewBox$=" 148"]');
-          return firstSvg
-            ? Array.from(firstSvg.querySelectorAll('text')).filter((t) =>
-                /^\d{2}\s+[A-Z][a-z]{2}$/.test(t.textContent?.trim() || '')
-              ).length
-            : 0;
+        const day30Metrics = await page.evaluate(() => {
+          const firstSvg = document.querySelector('svg.analytics-trend-svg');
+          if (!firstSvg) return { count: 0, angle: 0, clipped: true };
+          const texts = Array.from(firstSvg.querySelectorAll('text')).filter((t) =>
+            /^\d{1,2}\s+[A-Z][a-z]{2}$/.test(t.textContent?.trim() || '')
+          );
+          const angle = Number(firstSvg.getAttribute('data-axis-angle') || 0);
+          const vb = (firstSvg.getAttribute('viewBox') || '').split(' ').map(Number);
+          const svgHeight = vb[3] || 0;
+          return { count: texts.length, angle, svgHeight };
         });
-        assert.equal(day30Count, 30);
+        assert.equal(day30Metrics.count, 30);
+        assert.ok(day30Metrics.angle <= -30 && day30Metrics.angle >= -45, `Expected diagonal tilt on 30 Days, got ${day30Metrics.angle}`);
+        assert.ok(day30Metrics.svgHeight >= 165, `Expected extra bottom padding for tilted 30d labels, got ${day30Metrics.svgHeight}`);
+        await page.screenshot({ path: path.join(SCREENSHOT_DIR, '06-analytics-30d-tilted.png') });
 
         // Custom Range: 7 days across Dec->Jan year boundary (2-col & YYYY included), and 10 days (1-col)
         await page.getByRole('button', { name: /Custom Range/i }).click();
@@ -380,10 +391,10 @@ test('TIME Comprehensive Playwright E2E Suite', { timeout: 180000 }, async (t) =
         await page.getByText(/\(7 Days\)/i).waitFor({ state: 'visible' });
         assert.equal(await isSingleCol(), false);
         const crossYearCount = await page.evaluate(() => {
-          const firstSvg = document.querySelector('svg[viewBox$=" 148"]');
+          const firstSvg = document.querySelector('svg.analytics-trend-svg');
           return firstSvg
             ? Array.from(firstSvg.querySelectorAll('text')).filter((t) =>
-                /^\d{2}\s+[A-Z][a-z]{2}\s+202[67]$/.test(t.textContent?.trim() || '')
+                /^\d{1,2}\s+[A-Z][a-z]{2}\s+202[67]$/.test(t.textContent?.trim() || '')
               ).length
             : 0;
         });
@@ -433,7 +444,7 @@ test('TIME Comprehensive Playwright E2E Suite', { timeout: 180000 }, async (t) =
         await page.getByText('☣ Brain Rot').first().waitFor({ state: 'visible' });
         assert.equal(await page.locator('main').getByText(/✓ Optimal|In Range|• Light|Below Target|⚠ Debt|💤 Excess/).count(), 0);
         // Only Prod has non-zero band height (>0), Sleep & Fitness have 0 target bands
-        assert.equal(await page.locator('svg[viewBox$=" 148"] rect[fill-opacity="0.09"]').count(), 1);
+        assert.equal(await page.locator('svg.analytics-trend-svg rect[fill-opacity="0.09"]').count(), 1);
 
         // Modify targets to Productive 7h-10h, Fitness 1h-2h, Sleep 7h-8h, Waste 2h (375m->Under, 60m->Optimal, 420m->Optimal, 75m->Disciplined)
         await page.locator('button[title*="Passcode Lock"]').click();
@@ -479,6 +490,16 @@ test('TIME Comprehensive Playwright E2E Suite', { timeout: 180000 }, async (t) =
         assert.match(tokens, /7h/);
         assert.match(tokens, /Under Target/);
         assert.match(tokens, /Disciplined/);
+        assert.match(tokens, /Category Consistency/);
+        assert.match(tokens, /\b\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/);
+        const faviconOk = await page.evaluate(async () => {
+          const link = document.querySelector('link[rel="icon"][type="image/svg+xml"]');
+          if (!link) return false;
+          const res = await fetch(link.getAttribute('href'));
+          const svg = await res.text();
+          return res.ok && svg.includes('#F4B144') && svg.includes('prefers-color-scheme');
+        });
+        assert.equal(faviconOk, true);
 
         // Reset Targets -> verify return to unconfigured state cleanly
         await page.locator('button[title*="Passcode Lock"]').click();
@@ -513,11 +534,17 @@ test('TIME Comprehensive Playwright E2E Suite', { timeout: 180000 }, async (t) =
         await pageA.getByRole('button', { name: 'Save Preferences' }).click();
         await pageA.getByText('Personalise Daily Targets').waitFor({ state: 'hidden' });
 
-        // Test all 7 Light themes
+        // Test all 7 Light themes + vector Clock+Checkmark Logo adaptation
         const lightThemes = ['Default Light', 'Legacy Light', 'Catppuccin', 'Everforest', 'Gruvbox Material', 'One Light', 'Solarized Light'];
         for (const label of lightThemes) {
           await pageA.locator('button[title="Choose Light Theme"]').click();
           await pageA.getByRole('button', { name: label, exact: true }).last().click();
+          const logoColorLight = await pageA.evaluate(() => {
+            const svg = document.querySelector('header svg[aria-label="TIME Logo"]');
+            return svg ? { present: true, stroke: svg.querySelector('path')?.getAttribute('stroke'), color: getComputedStyle(svg).color } : { present: false };
+          });
+          assert.equal(logoColorLight.present, true);
+          assert.equal(logoColorLight.stroke, '#F4B144');
         }
         const gruvboxLightBg = await pageA.evaluate(() => getComputedStyle(document.body).backgroundColor);
         assert.notEqual(gruvboxLightBg, 'rgb(11, 12, 14)');
@@ -547,7 +574,7 @@ test('TIME Comprehensive Playwright E2E Suite', { timeout: 180000 }, async (t) =
         }
         await pageA.getByText(/App Locked/i).waitFor({ state: 'hidden' });
 
-        // Test all 12 Dark themes
+        // Test all 12 Dark themes + adaptive logo check
         await pageA.locator('button[title*="Switch to Dark"]').click();
         const darkThemes = [
           'Default Dark', 'Legacy Dark', 'Catppuccin', 'Dracula', 'Everforest',
@@ -557,6 +584,8 @@ test('TIME Comprehensive Playwright E2E Suite', { timeout: 180000 }, async (t) =
         for (const label of darkThemes) {
           await pageA.locator('button[title="Choose Dark Theme"]').click();
           await pageA.getByRole('button', { name: label, exact: true }).last().click();
+          const hasLogoDark = await pageA.evaluate(() => Boolean(document.querySelector('header svg[aria-label="TIME Logo"]')));
+          assert.equal(hasLogoDark, true);
         }
         const vesperBg = await pageA.evaluate(() => getComputedStyle(document.body).backgroundColor);
         assert.equal(vesperBg, 'rgb(16, 16, 16)');
