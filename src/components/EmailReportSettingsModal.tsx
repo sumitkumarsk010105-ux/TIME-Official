@@ -21,6 +21,7 @@ import {
 import { formatMonthKey, getDaysInMonth } from '../utils/storage';
 import { MONTH_NAMES } from '../utils/pdfGenerators';
 import { isLocalDesktopRuntime } from '../utils/runtimeEnv';
+import { useModalKeyboard } from '../utils/useModalKeyboard';
 
 interface EmailReportSettingsModalProps {
   isOpen: boolean;
@@ -41,6 +42,7 @@ export const EmailReportSettingsModal: React.FC<EmailReportSettingsModalProps> =
   currentMonthIndex,
   username,
 }) => {
+  useModalKeyboard(isOpen, onClose);
   const [enabled, setEnabled] = useState(config.enabled);
   const [gmailAddress, setGmailAddress] = useState(config.gmailAddress);
   const [appPassword, setAppPassword] = useState(config.appPassword);

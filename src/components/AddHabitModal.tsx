@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Calendar } from 'lucide-react';
 import type { CategoryId } from '../types';
+import { useModalKeyboard } from '../utils/useModalKeyboard';
 
 interface AddHabitModalProps {
   isOpen: boolean;
@@ -34,6 +35,8 @@ export const AddHabitModal: React.FC<AddHabitModalProps> = ({
       setChartIdx(targetChartIndex);
     }
   }, [isOpen, currentDay, targetChartIndex]);
+
+  useModalKeyboard(isOpen, onClose);
 
   if (!isOpen) return null;
 

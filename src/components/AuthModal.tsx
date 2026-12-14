@@ -3,6 +3,7 @@ import { X, KeyRound, User, Sparkles, CheckSquare, Square, Loader2, ShieldCheck 
 import { UserProfile } from '../types';
 import { apiLogin, apiRegister } from '../utils/localSync';
 import { isLocalDesktopRuntime } from '../utils/runtimeEnv';
+import { useModalKeyboard } from '../utils/useModalKeyboard';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -24,6 +25,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [errorMessage, setErrorMessage] = useState('');
   const [successToast, setSuccessToast] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+
+  useModalKeyboard(isOpen, onClose);
 
   if (!isOpen) return null;
 

@@ -97,7 +97,12 @@ test('TIME Extended E2E: Reordering, Dial Delete/Undo, PrintableReport PDFs, Dia
         await page.getByRole('button', { name: /Undo/i }).click();
         await page.getByText('2 Active Dials').waitFor({ state: 'visible' });
 
-        // QuoteBanner cycle
+        // Verify QuoteBanner cycle + Escape modal dismissal shortcut (useModalKeyboard)
+        await page.getByRole('button', { name: /Add Ring/i }).click();
+        await page.getByPlaceholder(/e\.g\. Coding DSA/i).waitFor({ state: 'visible' });
+        await page.keyboard.press('Escape');
+        await page.getByPlaceholder(/e\.g\. Coding DSA/i).waitFor({ state: 'hidden' });
+
         const quoteCard = page.locator('[title="Click for next quote"]');
         const firstQuote = await quoteCard.innerText();
         await quoteCard.click();
@@ -371,6 +376,8 @@ test('TIME Extended E2E: Reordering, Dial Delete/Undo, PrintableReport PDFs, Dia
           await pageA.getByRole('button', { name: '24h Time Diary' }).first().click();
           await pageA.getByRole('button', { name: /Log Activity/i }).click();
           await pageA.getByPlaceholder(/e\.g\. Deep Work/i).fill('Public study session');
+          await pageA.locator('form select').nth(0).selectOption('540');
+          await pageA.locator('form select').nth(1).selectOption('600');
           await pageA.getByRole('button', { name: /Save Diary Block/i }).click();
           await pageA.getByText('Public study session').first().waitFor({ state: 'visible' });
 

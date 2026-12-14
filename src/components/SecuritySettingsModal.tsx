@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { X, Lock, Unlock, KeyRound, ShieldCheck, Check, AlertCircle } from 'lucide-react';
+import { useModalKeyboard } from '../utils/useModalKeyboard';
 
 export interface SecurityConfig {
   enabled: boolean;
@@ -31,6 +32,8 @@ export const SecuritySettingsModal: React.FC<SecuritySettingsModalProps> = ({
   const [hint, setHint] = useState(config.hint || '');
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  useModalKeyboard(isOpen, onClose);
 
   if (!isOpen) return null;
 

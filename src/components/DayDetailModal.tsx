@@ -3,6 +3,7 @@ import { X, CheckCircle2, XCircle, RotateCcw } from 'lucide-react';
 import type { Habit, CellState } from '../types';
 import { getEffectiveCellStatus, parseCreationDate } from '../utils/storage';
 import { playCompleteSound, playMissedSound, playResetSound } from '../utils/sound';
+import { useModalKeyboard } from '../utils/useModalKeyboard';
 
 interface DayDetailModalProps {
   isOpen: boolean;
@@ -29,6 +30,7 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
   onToggleHabitDay,
   onBatchAction,
 }) => {
+  useModalKeyboard(isOpen && day !== null, onClose, onClose);
   if (!isOpen || day === null) return null;
 
   const handleMarkAllComplete = () => {

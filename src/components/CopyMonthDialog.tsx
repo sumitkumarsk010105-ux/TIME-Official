@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { X, Copy, AlertCircle } from 'lucide-react';
 import { getDefaultCopyTarget } from '../utils/storage';
+import { useModalKeyboard } from '../utils/useModalKeyboard';
 
 interface CopyMonthDialogProps {
   isOpen: boolean;
@@ -60,10 +61,17 @@ export const CopyMonthDialog: React.FC<CopyMonthDialogProps> = ({
     return Array.from({ length: endYear - startYear + 1 }, (_, i) => startYear + i);
   }, [currentYear]);
 
-  if (!isOpen) return null;
-
   const isSameMonth = targetYear === currentYear && targetMonthIndex === currentMonthIndex;
   const isDisabled = habitsCount <= 0 || isSameMonth;
+
+  useModalKeyboard(isOpen, onClose, () => {
+    if (!isDisabled) {
+      onConfirmCopy(targetYear, targetMonthIndex);
+      onClose();
+    }
+  });
+
+  if (!isOpen) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

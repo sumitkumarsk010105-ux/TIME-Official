@@ -6,6 +6,7 @@ import { CATEGORIES } from '../../types';
 import { classifyActivityTitle } from '../../utils/nlpClassifier';
 import { minuteToTimeString } from '../../utils/timelogStorage';
 import { playCompleteSound, playResetSound } from '../../utils/sound';
+import { useModalKeyboard } from '../../utils/useModalKeyboard';
 
 interface ActivityEditorModalProps {
   isOpen: boolean;
@@ -69,6 +70,8 @@ export const ActivityEditorModal: React.FC<ActivityEditorModalProps> = ({
     setAutoReason('Manually overridden by you');
     setConfidence('high');
   };
+
+  useModalKeyboard(isOpen && Boolean(activity), onClose);
 
   if (!isOpen || !activity) return null;
 

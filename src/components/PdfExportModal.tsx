@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, FileDown, Printer, Grid, Table as TableIcon, Layers, Check } from 'lucide-react';
 import { getTodayDateString } from '../utils/timelogStorage';
+import { useModalKeyboard } from '../utils/useModalKeyboard';
 
 type ReportScope = 'month' | 'day';
 type PresentationMode = 'circular' | 'tabular' | 'mixed';
@@ -95,8 +96,6 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
   });
   const [rangeEnd, setRangeEnd] = useState(() => getTodayDateString());
 
-  if (!isOpen) return null;
-
   const handlePrint = () => {
     if (scope === 'month') {
       const safeYear = Math.max(1970, Math.min(9999, Math.floor(selectedYear) || currentYear));
@@ -109,6 +108,10 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
     }
     onClose();
   };
+
+  useModalKeyboard(isOpen, onClose, handlePrint);
+
+  if (!isOpen) return null;
 
   const toggleMonth = (month: number) => {
     setMultipleMonths((selected) => {

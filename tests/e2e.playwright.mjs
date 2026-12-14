@@ -475,6 +475,8 @@ test('TIME Comprehensive Playwright E2E Suite', { timeout: 180000 }, async (t) =
         await page.getByRole('button', { name: '24h Time Diary' }).first().click();
         await page.getByRole('button', { name: /Log Activity/i }).click();
         await page.getByPlaceholder(/e\.g\. Deep Work/i).fill('Offline coding block');
+        await page.locator('form select').nth(0).selectOption('540');
+        await page.locator('form select').nth(1).selectOption('600');
         await page.getByRole('button', { name: /Save Diary Block/i }).click();
         await page.getByText('Offline coding block').first().waitFor({ state: 'visible' });
 

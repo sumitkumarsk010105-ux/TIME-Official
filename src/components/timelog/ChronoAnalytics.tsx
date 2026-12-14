@@ -19,6 +19,7 @@ import {
   computeCustomRangeWindow,
   computeTodayBreakdown,
 } from '../../utils/analyticsMath';
+import { useModalKeyboard } from '../../utils/useModalKeyboard';
 
 function formatToDDMMYYYY(dateStr: string): string {
   if (!dateStr) return '';
@@ -55,6 +56,15 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
   });
   const [customEndDate, setCustomEndDate] = useState(currentDate);
   const [showCustomPicker, setShowCustomPicker] = useState(false);
+
+  useModalKeyboard(
+    showCustomPicker,
+    () => setShowCustomPicker(false),
+    () => {
+      setSelectedPreset('custom');
+      setShowCustomPicker(false);
+    }
+  );
   const [activeTooltip, setActiveTooltip] = useState<{
     cardKey: string;
     idx: number;
