@@ -65,6 +65,15 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
     y: number;
   } | null>(null);
 
+  // Two-column layout for 7-day periods or custom ranges <= 7 days; single-column for 24h or >7 days
+  const useTwoColumnGrid = useMemo(() => {
+    if (selectedPreset === 7) return true;
+    if (selectedPreset === 'custom') {
+      return computeCustomRangeWindow(customStartDate, customEndDate).dayCount <= 7;
+    }
+    return false;
+  }, [selectedPreset, customStartDate, customEndDate]);
+
   // Dynamic card content width observer to eliminate left/right blank space and span 100% full width
   const cardsContainerRef = useRef<HTMLDivElement>(null);
   const [chartWidth, setChartWidth] = useState<number>(1000);
@@ -75,9 +84,12 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
       if (cardsContainerRef.current) {
         const rect = cardsContainerRef.current.getBoundingClientRect();
         if (rect.width > 100) {
+          const cols = useTwoColumnGrid && window.innerWidth >= 1024 ? 2 : 1;
+          const gapPx = cols === 2 ? 16 : 0;
+          const cardW = (rect.width - gapPx) / cols;
           // Account for card padding (p-4 = 32px on mobile, sm:p-5 = 40px on desktop)
           const pad = window.innerWidth >= 640 ? 40 : 32;
-          setChartWidth(Math.max(500, Math.round(rect.width - pad)));
+          setChartWidth(Math.max(420, Math.round(cardW - pad)));
         }
       }
     };
@@ -90,7 +102,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
       ro.disconnect();
       window.removeEventListener('resize', updateWidth);
     };
-  }, []);
+  }, [useTwoColumnGrid]);
 
   // 1. Calculations for Today
   const todayBreakdown = useMemo(() => computeTodayBreakdown(activities), [activities]);
@@ -376,34 +388,34 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
             {/* Interactive Data Dots on each hour & Time Label directly below */}
             {pts.map((p, idx) => {
               const isHovered = active?.idx === idx;
-              // Show label for key milestones or every 3 hours: 12 AM, 3 AM, 6 AM, 9 AM, 12 PM, 3 PM, 6 PM, 9 PM, 11 PM
-              const showTime = idx % 3 === 0 || idx === 23;
+              const compactHour =
+                p.hour === 0
+                  ? '12a'
+                  : p.hour < 12
+                  ? `${p.hour}a`
+                  : p.hour === 12
+                  ? '12p'
+                  : `${p.hour - 12}p`;
               return (
                 <g key={idx}>
-                  {/* Subtle tick indicator directly under dot to guide the eye */}
-                  {showTime && (
-                    <line
-                      x1={p.x}
-                      y1={82}
-                      x2={p.x}
-                      y2={87}
-                      stroke="currentColor"
-                      className="text-stone-300 dark:text-zinc-700 pointer-events-none"
-                      strokeWidth="1"
-                    />
-                  )}
+                  <line
+                    x1={p.x}
+                    y1={82}
+                    x2={p.x}
+                    y2={86}
+                    stroke="currentColor"
+                    className="text-stone-300 dark:text-zinc-700 pointer-events-none"
+                    strokeWidth="1"
+                  />
 
-                  {/* Time label directly centered under the dot */}
-                  {showTime && (
-                    <text
-                      x={p.x}
-                      y={99}
-                      textAnchor="middle"
-                      className="font-mono text-[9px] fill-stone-500 dark:fill-stone-400 select-none pointer-events-none"
-                    >
-                      {p.label}
-                    </text>
-                  )}
+                  <text
+                    x={p.x}
+                    y={98}
+                    textAnchor="middle"
+                    className="font-mono text-[8px] fill-stone-500 dark:fill-stone-400 select-none pointer-events-none"
+                  >
+                    {compactHour}
+                  </text>
 
                   {/* Visual Circle Dot */}
                   <circle
@@ -461,7 +473,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
                   className="font-mono text-[10px] font-bold fill-white tracking-wide"
                 >
                   <tspan className="fill-stone-300 font-medium">{active.label} · </tspan>
-                  <tspan fill={colorHex}>{active.val}m</tspan>
+                  <tspan fill={colorHex}>{fmtHours(active.val)}</tspan>
                 </text>
               </g>
             )}
@@ -474,18 +486,12 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
       const x = (i / (trendData.days.length - 1 || 1)) * plotSpan + xPlotStart;
       const ratio = maxMins > 0 ? d[field] / maxMins : 0;
       const y = 80 - ratio * 60; // range 20 to 80
-      return { x, y, val: d[field], date: d.dayLabel, isToday: d.isToday };
+      return { x, y, val: d[field], date: d.dayLabel, dayNum: d.dayNum, isToday: d.isToday };
     });
 
     const { linePath: pathD, areaPath: areaD } = buildSmoothCurvePaths(pts, xPlotStart, xPlotEnd, 85);
 
     const active = activeTooltip?.cardKey === field ? activeTooltip : null;
-
-    // Label step frequency for clean legibility without overlap:
-    // 7 days or fewer: EVERY dot gets its label directly underneath
-    // 14 days: every 2nd dot + today
-    // 30 days: every 4th or 5th dot + today
-    const step = pts.length <= 7 ? 1 : pts.length <= 14 ? 2 : Math.ceil(pts.length / 7);
 
     return (
       <div className="h-32 w-full pt-1 relative">
@@ -577,46 +583,47 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
             />
           )}
 
-          {/* Interactive Data Dots & Date Label directly beneath each dot */}
+          {/* Interactive Data Dots & Date Label directly beneath each dot (every date displayed) */}
           {pts.map((p, idx) => {
             const isHovered = active?.idx === idx;
-            // Always show first, last, today, or every 'step'
-            const isLast = idx === pts.length - 1;
             const isFirst = idx === 0;
-            const farFromEnds = idx >= Math.max(1, Math.floor(step / 2)) && pts.length - 1 - idx >= Math.max(2, Math.ceil(step / 2));
-            const showDateLabel = isFirst || isLast || p.isToday || (idx % step === 0 && (pts.length <= 7 || farFromEnds));
+            const isLast = idx === pts.length - 1;
+            const axisText =
+              pts.length <= 10
+                ? p.date
+                : pts.length <= 15
+                ? p.date
+                : isFirst || isLast || p.dayNum === '1'
+                ? p.date
+                : p.dayNum;
 
             return (
               <g key={idx}>
-                {/* Subtle vertical tick at the baseline (y=80..85) directly aligning dot to label */}
-                {showDateLabel && (
-                  <line
-                    x1={p.x}
-                    y1={82}
-                    x2={p.x}
-                    y2={86}
-                    stroke="currentColor"
-                    className={p.isToday ? 'text-emerald-500 dark:text-emerald-400' : 'text-stone-300 dark:text-zinc-700'}
-                    strokeWidth={p.isToday ? '1.5' : '1'}
-                  />
-                )}
+                <line
+                  x1={p.x}
+                  y1={82}
+                  x2={p.x}
+                  y2={86}
+                  stroke="currentColor"
+                  className={p.isToday ? 'text-emerald-500 dark:text-emerald-400' : 'text-stone-300 dark:text-zinc-700'}
+                  strokeWidth={p.isToday ? '1.5' : '1'}
+                />
 
-                {/* Date Label precisely centered at x={p.x} directly below the dot */}
-                {showDateLabel && (
-                  <text
-                    x={p.x}
-                    y={99}
-                    textAnchor="middle"
-                    className={`font-mono text-[9px] select-none pointer-events-none ${
-                      p.isToday
-                        ? 'font-bold fill-emerald-600 dark:fill-emerald-400'
-                        : 'fill-stone-500 dark:fill-stone-400'
-                    }`}
-                  >
-                    {p.date}
-                    {p.isToday && pts.length <= 14 ? ' •' : ''}
-                  </text>
-                )}
+                <text
+                  x={p.x}
+                  y={99}
+                  textAnchor="middle"
+                  className={`font-mono select-none pointer-events-none ${
+                    pts.length > 15 ? 'text-[8px]' : 'text-[8.5px]'
+                  } ${
+                    p.isToday
+                      ? 'font-bold fill-emerald-600 dark:fill-emerald-400'
+                      : 'fill-stone-500 dark:fill-stone-400'
+                  }`}
+                >
+                  {axisText}
+                  {p.isToday && pts.length <= 14 ? ' •' : ''}
+                </text>
 
                 {/* Visual Circle Dot */}
                 <circle
@@ -876,37 +883,6 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
             );
           })()}
         </div>
-
-        {/* 24-Hour Consolidated Progress Bar */}
-        <div className="space-y-1.5 pt-1">
-          <div className="h-2.5 w-full rounded-full bg-stone-100 dark:bg-zinc-800 overflow-hidden flex shadow-inner border border-stone-200 dark:border-zinc-700">
-            <div
-              style={{ width: `${(todayBreakdown.totals.prod / 1440) * 100}%` }}
-              className="bg-emerald-600 transition-all duration-500"
-              title={`Productive: ${fmtHours(todayBreakdown.totals.prod)}`}
-            />
-            <div
-              style={{ width: `${(todayBreakdown.totals.fitness / 1440) * 100}%` }}
-              className="bg-purple-500 transition-all duration-500"
-              title={`Fitness: ${fmtHours(todayBreakdown.totals.fitness)}`}
-            />
-            <div
-              style={{ width: `${(todayBreakdown.totals.sleep / 1440) * 100}%` }}
-              className="bg-sky-500 transition-all duration-500"
-              title={`Sleep: ${fmtHours(todayBreakdown.totals.sleep)}`}
-            />
-            <div
-              style={{ width: `${(todayBreakdown.totals.waste / 1440) * 100}%` }}
-              className="bg-rose-600 transition-all duration-500"
-              title={`Procrastination: ${fmtHours(todayBreakdown.totals.waste)}`}
-            />
-          </div>
-          <div className="flex justify-between text-xs font-mono font-medium text-stone-400 dark:text-stone-400 pt-0.5">
-            <span>00:00 (Start)</span>
-            <span>Unlogged: {fmtHours(todayBreakdown.unlogged)}</span>
-            <span>24:00 (End)</span>
-          </div>
-        </div>
       </div>
 
       {/* ================= SECTION 2: CONSISTENCY TRENDS & SHIFTS ================= */}
@@ -1092,8 +1068,11 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
           </div>
         )}
 
-        {/* Consistency & Trend Curve Cards (Productive, Fitness, Sleep, Procrastination) */}
-        <div ref={cardsContainerRef} className="space-y-3.5">
+        {/* Consistency & Trend Curve Cards (2-col for <=7 days, 1-col for 24h or >7 days) */}
+        <div
+          ref={cardsContainerRef}
+          className={useTwoColumnGrid ? 'grid grid-cols-1 lg:grid-cols-2 gap-4' : 'space-y-3.5'}
+        >
           {/* 1. Productive Trend Card */}
           <div className="paper-card rounded-2xl p-4 sm:p-5 bg-paper-card dark:bg-paper-darkcard border border-stone-200/90 dark:border-zinc-800/90 shadow-sm space-y-2.5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">

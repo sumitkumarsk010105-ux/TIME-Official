@@ -66,9 +66,12 @@ test('TIME End-to-End Browser Verification (Isolated Context)', async (t) => {
     await page.getByText('Deep coding session on React').first().waitFor({ state: 'visible' });
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '02-time-diary-timeline.png') });
 
-    // Switch to Analytics & verify smooth cubic curve path + PDF download
+    // Switch to Analytics & verify smooth cubic curve path + simplified Today's Distribution + PDF download
     await page.getByRole('button', { name: 'Analytics' }).first().click();
     await page.getByText('Executive Performance Dashboard').waitFor({ state: 'visible' });
+    assert.equal(await page.getByText('00:00 (Start)').count(), 0);
+    assert.equal(await page.getByText('24:00 (End)').count(), 0);
+    assert.equal(await page.getByText(/Unlogged:/).count(), 0);
     const hasSmoothCurve = await page.evaluate(() =>
       Array.from(document.querySelectorAll('svg path')).some((p) => (p.getAttribute('d') || '').includes(' C '))
     );
