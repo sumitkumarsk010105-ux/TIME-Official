@@ -56,17 +56,21 @@ self.addEventListener('fetch', (event) => {
       try {
         const response = await fetch(request, { cache: 'no-store' });
         if (response.status < 500) return response;
-        return (await cache.match('/')) ?? response;
+        return (await cache.match('/', { ignoreVary: true })) ?? (await cache.match('/index.html', { ignoreVary: true })) ?? response;
       } catch {
-        return (await cache.match('/')) ?? Response.error();
+        return (await cache.match('/', { ignoreVary: true })) ?? (await cache.match('/index.html', { ignoreVary: true })) ?? Response.error();
       }
     }
 
-    const cached = await cache.match(request);
+    const cached = (await cache.match(request, { ignoreVary: true })) ?? (await cache.match(url.pathname, { ignoreVary: true }));
     if (cached) return cached;
 
-    const response = await fetch(request);
-    if (response.ok) await cache.put(request, response.clone()).catch(() => {});
-    return response;
+    try {
+      const response = await fetch(request);
+      if (response.ok) await cache.put(request, response.clone()).catch(() => {});
+      return response;
+    } catch {
+      return (await cache.match(url.pathname, { ignoreVary: true })) ?? Response.error();
+    }
   })());
 });

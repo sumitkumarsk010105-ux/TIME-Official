@@ -20,6 +20,7 @@ import {
 } from '../utils/emailReportService';
 import { formatMonthKey, getDaysInMonth } from '../utils/storage';
 import { MONTH_NAMES } from '../utils/pdfGenerators';
+import { isLocalDesktopRuntime } from '../utils/runtimeEnv';
 
 interface EmailReportSettingsModalProps {
   isOpen: boolean;
@@ -190,6 +191,11 @@ export const EmailReportSettingsModal: React.FC<EmailReportSettingsModalProps> =
 
         {/* Scrollable Form Body */}
         <form onSubmit={handleSave} className="flex-1 overflow-y-auto p-5 space-y-4 text-xs font-sans">
+          {!isLocalDesktopRuntime() && (
+            <div className="p-3 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300 leading-relaxed">
+              Direct Gmail SMTP delivery runs only in the local desktop TIME server. In the public browser app, use <strong>Export Report</strong> or <strong>Analytics → Export PDF</strong> to download your PDFs directly offline.
+            </div>
+          )}
           {/* Main Toggle */}
           <div className="flex items-center justify-between p-3 rounded-xl bg-stone-100/60 dark:bg-zinc-900/60 border border-stone-200/80 dark:border-zinc-800">
             <div className="space-y-0.5 pr-3">

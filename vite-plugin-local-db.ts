@@ -4,6 +4,7 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import nodemailer from 'nodemailer';
 import { makeBackupMiddleware } from './local-backups.ts';
+import { hashPassword, trustedApiRequest, verifyPassword } from './local-db-security.ts';
 
 interface EmailAttachmentPayload {
   filename: string;
@@ -101,9 +102,7 @@ export function localDbPlugin(): Plugin {
   const sendJson = (res: any, status: number, data: any) => {
     res.statusCode = status;
     res.setHeader('Content-Type', 'application/json');
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Cache-Control', 'no-store');
     res.end(JSON.stringify(data));
   };
 
@@ -112,14 +111,8 @@ export function localDbPlugin(): Plugin {
     middlewares.use(async (req: any, res: any, next: any) => {
       const url = req.url || '';
 
-      // Handle CORS Preflight
-      if (req.method === 'OPTIONS' && url.startsWith('/api/')) {
-        res.statusCode = 204;
-        res.setHeader('Access-Control-Allow-Origin', '*');
-        res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-        res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-        res.end();
-        return;
+      if (url.startsWith('/api/') && !trustedApiRequest(req)) {
+        return sendJson(res, 403, { error: 'Local API endpoints are restricted to same-origin localhost requests.' });
       }
 
       // Endpoint 1: Register
@@ -127,6 +120,9 @@ export function localDbPlugin(): Plugin {
         const { username, password, initialData } = await parseBody(req);
         if (!username || typeof username !== 'string') {
           return sendJson(res, 400, { error: 'Username required' });
+        }
+        if (typeof password !== 'string' || password.length < 6) {
+          return sendJson(res, 400, { error: 'Password must be at least 6 characters' });
         }
         const uname = username.trim();
         const db = ensureDb();
@@ -139,7 +135,7 @@ export function localDbPlugin(): Plugin {
         const newUser: UserRecord = {
           id: `user-${Date.now()}`,
           username: uname,
-          password: password || '',
+          password: hashPassword(password),
           createdAt: Date.now(),
           data: initialData || {
             habits: [],
@@ -217,8 +213,15 @@ export function localDbPlugin(): Plugin {
           return sendJson(res, 404, { error: 'Account not found. Please register first.' });
         }
 
-        if (userRecord.password && password && userRecord.password !== password) {
-          return sendJson(res, 401, { error: 'Incorrect password' });
+        if (userRecord.password) {
+          const check = verifyPassword(typeof password === 'string' ? password : '', userRecord.password);
+          if (!check.valid) {
+            return sendJson(res, 401, { error: 'Incorrect password' });
+          }
+          if (check.needsUpgrade && typeof password === 'string') {
+            userRecord.password = hashPassword(password);
+            saveDb(db);
+          }
         }
 
         return sendJson(res, 200, {

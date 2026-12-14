@@ -517,7 +517,7 @@ export const TimelineView = React.memo<TimelineViewProps>(({
                                 currentEnd: act.endMinute,
                               });
                             }}
-                            className="h-1.5 w-full cursor-ns-resize hover:bg-black/20 dark:hover:bg-white/20 transition-colors flex-shrink-0"
+                            className={`${displayEnd - displayStart <= 25 ? 'h-0.5' : 'h-1.5'} w-full cursor-ns-resize hover:bg-black/20 dark:hover:bg-white/20 transition-colors flex-shrink-0`}
                             title="Drag to adjust start time"
                           />
 
@@ -536,29 +536,31 @@ export const TimelineView = React.memo<TimelineViewProps>(({
                                 currentEnd: act.endMinute,
                               });
                             }}
-                            className="flex-1 px-2.5 py-0.5 flex flex-row items-center justify-between gap-2 overflow-hidden cursor-move"
+                            className={`flex-1 px-2.5 flex flex-row items-center justify-between gap-2 overflow-hidden cursor-move ${displayEnd - displayStart <= 25 ? 'py-0 leading-none' : 'py-0.5'}`}
                           >
                             <div className="flex items-center gap-1.5 min-w-0">
                               <span
                                 className="w-2 h-2 rounded-full flex-shrink-0"
                                 style={{ backgroundColor: cat.color }}
                               />
-                              <span className="font-serif font-bold text-xs sm:text-sm text-ink-primary dark:text-ink-darkprimary truncate">
+                              <span className={`font-serif font-bold text-ink-primary dark:text-ink-darkprimary truncate ${displayEnd - displayStart <= 25 ? 'text-[10.5px] leading-none' : 'text-xs sm:text-sm'}`}>
                                 {act.title}
                               </span>
-                              <span
-                                className="text-[10px] font-mono px-1.5 py-0.5 rounded font-bold uppercase flex-shrink-0 hidden sm:inline"
-                                style={{
-                                  color: cat.color,
-                                  backgroundColor: `${cat.color}20`,
-                                  border: `1px solid ${cat.color}50`,
-                                }}
-                              >
-                                {cat.badge}
-                              </span>
+                              {displayEnd - displayStart > 20 && (
+                                <span
+                                  className="text-[10px] font-mono px-1.5 py-0.5 rounded font-bold uppercase flex-shrink-0 hidden sm:inline whitespace-nowrap"
+                                  style={{
+                                    color: cat.color,
+                                    backgroundColor: `${cat.color}20`,
+                                    border: `1px solid ${cat.color}50`,
+                                  }}
+                                >
+                                  {cat.badge}
+                                </span>
+                              )}
                             </div>
 
-                            <div className="flex items-center gap-1.5 flex-shrink-0 font-mono text-[11px] text-zinc-700 dark:text-zinc-200">
+                            <div className={`flex items-center gap-1.5 flex-shrink-0 font-mono text-zinc-700 dark:text-zinc-200 whitespace-nowrap ${displayEnd - displayStart <= 25 ? 'text-[10px] leading-none' : 'text-[11px]'}`}>
                               <span>
                                 {minuteToTimeString(displayStart, timeFormat)} – {minuteToTimeString(displayEnd, timeFormat)}
                               </span>
@@ -583,7 +585,7 @@ export const TimelineView = React.memo<TimelineViewProps>(({
                                 currentEnd: act.endMinute,
                               });
                             }}
-                            className="h-1.5 w-full cursor-ns-resize hover:bg-black/20 dark:hover:bg-white/20 transition-colors flex-shrink-0"
+                            className={`${displayEnd - displayStart <= 25 ? 'h-0.5' : 'h-1.5'} w-full cursor-ns-resize hover:bg-black/20 dark:hover:bg-white/20 transition-colors flex-shrink-0`}
                             title="Drag to adjust end time"
                           />
                         </div>

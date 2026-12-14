@@ -7,12 +7,16 @@ import zlib from 'node:zlib'
 import { createHash } from 'node:crypto'
 
 function staticCompressionPlugin(): Plugin {
+  let outDir = 'dist'
   return {
     name: 'static-compression',
     apply: 'build',
     enforce: 'post',
+    configResolved(config) {
+      outDir = config.build.outDir || 'dist'
+    },
     closeBundle() {
-      const distDir = path.resolve(import.meta.dirname, 'dist')
+      const distDir = path.resolve(import.meta.dirname, outDir)
       if (!fs.existsSync(distDir)) return
 
       function walkAndCompress(dir: string) {
@@ -75,8 +79,11 @@ function staticCompressionPlugin(): Plugin {
 }
 
 // https://vite.dev/config/
+const isPublicWebBuild = process.env.VITE_PUBLIC_WEB === 'true' || process.env.VERCEL === '1';
+
 export default defineConfig({
-  plugins: [react(), localDbPlugin(), staticCompressionPlugin()],
+  define: isPublicWebBuild ? { 'import.meta.env.VITE_PUBLIC_WEB': JSON.stringify('true') } : undefined,
+  plugins: [react(), ...(isPublicWebBuild ? [] : [localDbPlugin()]), staticCompressionPlugin()],
   server: {
     host: '127.0.0.1', // Strictly local to this machine only (not exposed on Wi-Fi/LAN)
     port: 5174,

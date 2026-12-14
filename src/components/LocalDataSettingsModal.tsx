@@ -1,9 +1,17 @@
-import { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { X, Download, Upload, ShieldCheck } from 'lucide-react';
 import { DAILY_TARGETS_KEY, DEFAULT_DAILY_TARGETS, loadDailyTargets, TARGET_CATEGORIES, validTargetRange } from '../utils/dailyTargets';
 import type { DailyTargets } from '../utils/dailyTargets';
-import { loadBackupStatus, makeManualBackup, restoreLocalBackup, saveBackupSettings } from '../utils/localBackups';
+import {
+  exportBrowserWorkspaceBackup,
+  importBrowserWorkspaceBackup,
+  loadBackupStatus,
+  makeManualBackup,
+  restoreLocalBackup,
+  saveBackupSettings,
+} from '../utils/localBackups';
 import type { BackupStatus } from '../utils/localBackups';
+import { isLocalDesktopRuntime } from '../utils/runtimeEnv';
 
 const field = 'w-full min-w-0 rounded-lg border border-[var(--border-paper)] bg-paper-card px-2.5 py-2 text-sm text-ink-primary';
 const button = 'rounded-lg border border-[var(--border-paper)] px-3 py-2 text-xs font-semibold text-ink-primary hover:bg-paper-light disabled:opacity-50';
@@ -27,6 +35,8 @@ function DurationInput({ name, value, onChange }: { name: string; value: number;
 }
 
 export function LocalDataSettingsModal({ onClose, onTargetsSaved }: { onClose: () => void; onTargetsSaved: (targets: DailyTargets) => void }) {
+  const isDesktopLocal = import.meta.env.VITE_PUBLIC_WEB !== 'true' && isLocalDesktopRuntime();
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<'backups' | 'targets'>('backups');
   const [status, setStatus] = useState<BackupStatus | null>(null);
   const [location, setLocation] = useState('');
@@ -36,10 +46,15 @@ export function LocalDataSettingsModal({ onClose, onTargetsSaved }: { onClose: (
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [isPersistedStorage, setIsPersistedStorage] = useState<boolean | null>(null);
   const [targets, setTargets] = useState(loadDailyTargets);
 
   useEffect(() => {
     if (tab !== 'backups') return;
+    if (!isDesktopLocal) {
+      navigator.storage?.persisted?.().then(setIsPersistedStorage).catch(() => {});
+      return;
+    }
     let cancelled = false;
     loadBackupStatus().then((next) => {
       if (cancelled) return;
@@ -50,7 +65,7 @@ export function LocalDataSettingsModal({ onClose, onTargetsSaved }: { onClose: (
       if (!cancelled) setError(reason instanceof Error ? reason.message : 'Backups are unavailable.');
     });
     return () => { cancelled = true; };
-  }, [tab]);
+  }, [tab, isDesktopLocal]);
 
   async function perform(action: () => Promise<void>) {
     setBusy(true);
@@ -95,38 +110,99 @@ export function LocalDataSettingsModal({ onClose, onTargetsSaved }: { onClose: (
             ))}
           </div>
           {tab === 'backups' ? (
-            <div className="space-y-4">
-              <p className="text-sm text-ink-secondary">TIME makes one encrypted backup each day it is running. Restore requires the same Windows account.</p>
-              <p className="text-sm font-medium">Last successful backup: {status?.lastBackup ? new Date(status.lastBackup).toLocaleString() : 'None yet'}</p>
-              <div className="space-y-3 border-y border-[var(--border-paper)] py-4">
-                <label className="block space-y-1 text-xs">Backup location<input className={field} value={location} onChange={(event) => setLocation(event.target.value)} disabled={busy || !status} /></label>
-                <label className="block max-w-48 space-y-1 text-xs">Daily backups to retain<input className={field} type="number" min={1} max={365} value={retention || ''} onChange={(event) => setRetention(event.target.valueAsNumber || 0)} disabled={busy || !status} /></label>
-                <div className="flex flex-wrap gap-2">
-                  <button className={button} type="button" disabled={busy || !status} onClick={() => void perform(async () => {
-                    const next = await saveBackupSettings(location, retention);
-                    setStatus(next); setLocation(next.location); setSelected(''); setConfirm(false); setNotice('Backup settings saved.');
-                  })}>Save Backup Settings</button>
-                  <button className={primary} type="button" disabled={busy || !status} onClick={() => void perform(async () => {
-                    setStatus(await makeManualBackup()); setNotice('Backup created and verified.');
-                  })}>Back Up Now</button>
-                </div>
-              </div>
-              <label className="block space-y-1 text-xs">Backup to restore
-                <select className={field} disabled={busy || !status?.files.length} value={selected} onChange={(event) => { setSelected(event.target.value); setConfirm(false); }}>
-                  <option value="">Choose a backup</option>
-                  {status?.files.map((file) => <option key={file.name} value={file.name}>{new Date(file.timestamp).toLocaleString()} · {file.kind}</option>)}
-                </select>
-              </label>
-              {confirm ? (
-                <div className="space-y-2 rounded-lg border border-[var(--border-paper)] bg-paper-light p-3">
-                  <p className="text-sm">Restore this backup and replace the current TIME records? TIME will first save a safety backup.</p>
-                  <div className="flex gap-2">
-                    <button className={button} type="button" disabled={busy} onClick={() => setConfirm(false)}>Cancel</button>
-                    <button className={primary} type="button" disabled={busy} onClick={() => void perform(() => restoreLocalBackup(selected))}>Confirm Restore</button>
+            isDesktopLocal ? (
+              <div className="space-y-4">
+                <p className="text-sm text-ink-secondary">TIME makes one encrypted backup each day it is running. Restore requires the same Windows account.</p>
+                <p className="text-sm font-medium">Last successful backup: {status?.lastBackup ? new Date(status.lastBackup).toLocaleString() : 'None yet'}</p>
+                <div className="space-y-3 border-y border-[var(--border-paper)] py-4">
+                  <label className="block space-y-1 text-xs">Backup location<input className={field} value={location} onChange={(event) => setLocation(event.target.value)} disabled={busy || !status} /></label>
+                  <label className="block max-w-48 space-y-1 text-xs">Daily backups to retain<input className={field} type="number" min={1} max={365} value={retention || ''} onChange={(event) => setRetention(event.target.valueAsNumber || 0)} disabled={busy || !status} /></label>
+                  <div className="flex flex-wrap gap-2">
+                    <button className={button} type="button" disabled={busy || !status} onClick={() => void perform(async () => {
+                      const next = await saveBackupSettings(location, retention);
+                      setStatus(next); setLocation(next.location); setSelected(''); setConfirm(false); setNotice('Backup settings saved.');
+                    })}>Save Backup Settings</button>
+                    <button className={primary} type="button" disabled={busy || !status} onClick={() => void perform(async () => {
+                      setStatus(await makeManualBackup()); setNotice('Backup created and verified.');
+                    })}>Back Up Now</button>
                   </div>
                 </div>
-              ) : <button className={button} type="button" disabled={!selected || busy} onClick={() => setConfirm(true)}>Restore Backup</button>}
-            </div>
+                <label className="block space-y-1 text-xs">Backup to restore
+                  <select className={field} disabled={busy || !status?.files.length} value={selected} onChange={(event) => { setSelected(event.target.value); setConfirm(false); }}>
+                    <option value="">Choose a backup</option>
+                    {status?.files.map((file) => <option key={file.name} value={file.name}>{new Date(file.timestamp).toLocaleString()} · {file.kind}</option>)}
+                  </select>
+                </label>
+                {confirm ? (
+                  <div className="space-y-2 rounded-lg border border-[var(--border-paper)] bg-paper-light p-3">
+                    <p className="text-sm">Restore this backup and replace the current TIME records? TIME will first save a safety backup.</p>
+                    <div className="flex gap-2">
+                      <button className={button} type="button" disabled={busy} onClick={() => setConfirm(false)}>Cancel</button>
+                      <button className={primary} type="button" disabled={busy} onClick={() => void perform(() => restoreLocalBackup(selected))}>Confirm Restore</button>
+                    </div>
+                  </div>
+                ) : <button className={button} type="button" disabled={!selected || busy} onClick={() => setConfirm(true)}>Restore Backup</button>}
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="rounded-xl border border-[var(--border-paper)] bg-paper-light p-3.5 space-y-1.5">
+                  <p className="text-xs font-semibold flex items-center gap-1.5 text-ink-primary">
+                    <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                    Private On-Device Browser Storage
+                  </p>
+                  <p className="text-xs text-ink-secondary leading-relaxed">
+                    Your habits, 24h diary logs, and preferences stay strictly inside this browser profile (IndexedDB + localStorage) and are never sent to any server. Clearing browser site data can remove local records—export a JSON backup regularly.
+                  </p>
+                  {isPersistedStorage !== null && (
+                    <p className="text-[11px] font-mono text-ink-muted">
+                      Persistent storage: {isPersistedStorage ? 'Granted' : 'Standard browser quota'}
+                    </p>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    className={primary}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void perform(async () => {
+                      const res = await exportBrowserWorkspaceBackup();
+                      setNotice(`Exported ${res.filename} (${res.keyCount} preference/record groups).`);
+                    })}
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <Download className="w-3.5 h-3.5" />
+                      Export Backup (.json)
+                    </span>
+                  </button>
+                  <button
+                    className={button}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <Upload className="w-3.5 h-3.5" />
+                      Import / Restore Backup
+                    </span>
+                  </button>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="application/json,.json"
+                    className="hidden"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      event.target.value = '';
+                      if (!file) return;
+                      void perform(async () => {
+                        const text = await file.text();
+                        await importBrowserWorkspaceBackup(text);
+                      });
+                    }}
+                  />
+                </div>
+              </div>
+            )
           ) : (
             <div className="space-y-4">
               {TARGET_CATEGORIES.map(([key, label]) => (

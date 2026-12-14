@@ -141,6 +141,9 @@ export const SecuritySettingsModal: React.FC<SecuritySettingsModalProps> = ({
               <div className="w-10 h-5 bg-stone-300 peer-focus:outline-none rounded-full peer dark:bg-zinc-800 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-stone-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#D2AF26]"></div>
             </label>
           </div>
+          <p className="text-[11px] text-stone-500 dark:text-stone-400 leading-relaxed">
+            Privacy note: This passcode locks the on-screen interface against casual access and is not cryptographic browser storage encryption.
+          </p>
 
           {/* If Turning OFF and previously had a PIN -> verify current PIN */}
           {!isEnabled && config.enabled && (

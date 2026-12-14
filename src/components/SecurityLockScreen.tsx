@@ -79,7 +79,7 @@ export const SecurityLockScreen: React.FC<SecurityLockScreenProps> = ({
       <div className="relative w-full max-w-xs flex flex-col items-center text-center space-y-6">
         {/* Brand Icon & Logo matching Header */}
         <div className="flex flex-col items-center space-y-2.5">
-          <div className="relative h-14 w-14 rounded-none bg-[var(--card-paper)] flex items-center justify-center flex-shrink-0 shadow-md border border-[var(--border-paper)] overflow-hidden">
+          <div className="relative h-14 w-14 rounded-full flex items-center justify-center flex-shrink-0 shadow-md ring-1 ring-black/10 dark:ring-white/15 overflow-hidden">
             <img
               src="/time-clock.svg"
               alt="TIME Logo"

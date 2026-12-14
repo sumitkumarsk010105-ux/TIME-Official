@@ -5,23 +5,28 @@
 
 ## Completed Phases
 - **Phase 1 — Privacy, Repo Protection & Codex Baseline**
-  - Preserved all Codex work (`local-backups.ts`, `backupSchema.ts`, `dailyTargets.ts`, `HabitReorderGrid.tsx`, `LocalDataSettingsModal.tsx`, `/time-clock.svg`).
-  - Switched GitHub repository `sumitkumarsk010105-ux/TIME` to **Private**.
-  - Verified DPAPI local backup creation & byte-for-byte SHA-256 restore in isolated test (`tests/core.test.mjs` #10).
-  - Prepared and audited a cleaned Git history clone (`scratch\time-clean-history`) with `data/local_db.json` purged from all historical commits (`ZERO` `local_db` objects remaining, identical `HEAD` tree).
+  - Preserved all Codex work (`local-backups.ts`, `backupSchema.ts`, `dailyTargets.ts`, `HabitReorderGrid.tsx`, `LocalDataSettingsModal.tsx`, `/time-clock.svg`, multi-resolution `desktop_icon.ico`).
+  - Switched `sumitkumarsk010105-ux/TIME` repository to **Private**.
+  - Verified DPAPI local backup creation & byte-for-byte SHA-256 restore in isolated test (`tests/core.test.mjs` #10) and restarted local preview server so live `/api/local-backups` returns `200` for trusted same-origin calls and `403` otherwise.
+  - Audited cleaned Git history clone (`scratch\time-clean-history`) confirming `ZERO` `local_db` objects in all historical commits and exact tree parity with `HEAD`.
 - **Phase 2 — Functional Bug Fixes & NLP Audit**
   - Fixed Copy Month Dec→Jan rollover, empty-dial fallback, same-month validation, cache mutation, non-blocking `UndoSnackbar`, and multi-month DB sync.
-  - Audited `nlpClassifier.ts`: moved to 4-pass matching (multi-word phrase -> exact token -> normalized repeat/vowel -> strict Levenshtein), escaped regex characters (`C++`), and removed bare `"go"` collision (`"Go to gym"`, `"Go to sleep"`, `"Go for a morning run"`).
-  - Fixed `DayDetailModal`, `TimelineView` local date navigation + window drag cleanup, and `ActivityEditorModal` 2×2 full-label category grid (`grid-cols-2`).
-- **Phase 3 — Analytics Math & PDF Export**
-  - Extracted `src/utils/analyticsMath.ts`, upgraded `ChronoAnalytics` to monotone cubic splines (`buildSmoothCurvePaths`), fixed custom range timezone anchor, `PdfExportModal` year clamping, and `PrintableReport` empty state.
-- **Phase 4 — Swiss Minimalist UI/UX & 19 Themes**
-  - Refined floating header, fixed `1139×600` Habit Tracker header clipping, fixed mobile `TIME` wordmark contrast, added dual-dot theme preview swatches for all 19 themes, subtle dot-matrix texture, refined scrollbars, and `prefers-reduced-motion`.
-- **Phase 5 — Automated, E2E Browser, Responsive & MCP Audit**
-  - Verified **10/10** automated tests (`tests/core.test.mjs`), `tsc --noEmit`, `tsc -b && vite build`.
-  - Verified full interactive E2E workflows (`February 2029` / `March 2029` / `2029-02-14`), all **19 themes**, `ActivityEditorModal` 2×2 grid, `Export Report` & `Security` modals, and `390×844` mobile layout in live browser.
+  - Refactored `nlpClassifier.ts` to 4-pass matching (phrase → token → normalized phonetic → strict Levenshtein), escaped regex characters (`C++`), and removed bare `"go"` collision.
+  - Fixed `DayDetailModal`, `TimelineView` local date navigation + window drag cleanup + compact `<= 25m` block styling, and `ActivityEditorModal` 2×2 full-label category grid (`grid-cols-2`).
+- **Phase 3 — Analytics Math, Custom Targets & PDF Verification**
+  - Extracted `analyticsMath.ts` with monotone cubic Hermite splines (`buildSmoothCurvePaths`), custom range timezone anchoring, and verified `Efficiency %`, `Logged`, and `Unlogged` daily totals.
+  - Enforced 2-column layout for 7d / `<= 7d` custom ranges and 1-column layout for `24h`, `14 Days`, `30 Days`, and `> 7d` ranges with 24h hour labels and multi-day date labels.
+  - Verified `jsPDF` landscape matrix export bytes via `node:zlib` stream decoding (confirming custom daily targets & exact category totals) and all Monthly/Daily `PrintableReport` combinations via Chromium `page.pdf()`.
+- **Phase 4 — Authentication Hardening & Public Browser Split**
+  - Created `local-db-security.ts` (`scryptSync` + `timingSafeEqual` + legacy plaintext migration + `trustedApiRequest` same-origin enforcement) and `src/utils/runtimeEnv.ts` (`isLocalDesktopRuntime()`).
+  - Updated `AuthModal.tsx`, `LocalDataSettingsModal.tsx`, `EmailReportSettingsModal.tsx`, `SecuritySettingsModal.tsx`, `vite.config.ts`, and `vercel.json` so `VITE_PUBLIC_WEB=true` / `VERCEL=1` builds tree-shake desktop-only endpoints/UI, store data strictly on-device per browser profile, support portable `.json` backup export/import, and issue zero `/api/*` requests.
+- **Phase 5 — Service Worker Offline Fix, Swiss Minimalist UI Polish & Documentation**
+  - Fixed `public/sw.js` `{ ignoreVary: true }` + `url.pathname` matching so lazy-loaded chunks (`TimelineView`, `ChronoAnalytics`) work offline after initial precaching; fixed `vite.config.ts` `staticCompressionPlugin` to read resolved `build.outDir`.
+  - Refined 2-column Analytics card header wrapping/alignment and `SecurityLockScreen` circular clock badge.
+  - Updated `README.md`, `QA_CHECKLIST.md`, `BUG_REPORT.md`, `TEST_RESULTS.md`, `CHANGELOG.md`, and `DEVELOPMENT_PROGRESS.md`.
 
-## Pending Explicit User Approval / Codex Handoff
-1. **Force-push cleaned Git history** (`scratch\time-clean-history` -> `origin/main`) after reviewing the audit results, then decide when to restore **Public** visibility.
-2. **Restart local preview server (`127.0.0.1:5174`)** so the live process loads `backupMiddleware` (`/api/local-backups`) from `vite-plugin-local-db.ts`.
-3. **Codex final pass**: native Windows taskbar icon pinning & independent security verification.
+## Pending Explicit User Approval / External Tasks
+1. **Force-push cleaned Git history** (`scratch\time-clean-history` → `origin/main`) after reviewing final audit evidence, then reconcile original local `.git` refs cleanly without deleting `data/local_db.json`.
+2. **Restore GitHub repository visibility to Public** after confirming the pushed clean history.
+3. **Publish live Vercel deployment** (`vercel` MCP verified authenticated; pending explicit user approval to run production deployment).
+4. **Codex handoff items**: Visual inspection of native Windows 11 taskbar icon (`desktop_icon.ico` assets already multi-resolution on disk) and optional wiring of Split/Merge buttons in `ActivityEditorModal` + final independent security audit.

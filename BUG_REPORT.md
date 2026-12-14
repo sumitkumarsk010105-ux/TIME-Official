@@ -6,45 +6,51 @@
 
 ## BUG-001 · Critical (Privacy) — `data/local_db.json` in Historical Git Commits
 - **Area:** Git Repository History (`origin/main`)
-- **Status:** **Repo Switched to Private; Cleaned History Prepared & Audited (Awaiting Force-Push Approval)**
-- **Details:** `https://github.com/sumitkumarsk010105-ux/TIME` was made **Private**. An isolated clean clone (`scratch/time-clean-history`) removed `data/local_db.json` from every historical commit (`ZERO` `local_db` objects remaining; tree matches `HEAD`). Awaiting explicit approval to force-push and later switch back to Public.
+- **Status:** **Repo Private; Cleaned History Prepared & Audited (Awaiting Force-Push Approval)**
+- **Details:** Removed `data/local_db.json` from Git `HEAD`, switched `sumitkumarsk010105-ux/TIME` to **Private**, and created `scratch/time-clean-history` with `ZERO` `local_db` Git objects across all commits. Awaiting explicit user approval to force-push and later switch back to Public.
 
-## BUG-002 · High — Copy Month Dec→Jan Year Rollover, Empty Dial Fallback & Cache Mutation
-- **Status:** **Fixed & E2E Verified** (`February 2029` -> `March 2029`)
-
-## BUG-003 · Medium — `DayDetailModal` Pre-Creation Check Ignored Month & Timestamp Format
-- **Status:** **Fixed & E2E Verified** (`Day 1 Schedule`)
-
-## BUG-004 · Medium — `TimelineView` UTC Date Shifting & Sticky Drag State
+## BUG-002 · High (Security) — Plaintext Password Storage, Cross-Origin Local API & Admin Fallback
+- **Area:** `vite-plugin-local-db.ts`, `local-db-security.ts`, `src/components/AuthModal.tsx`, `src/components/SecuritySettingsModal.tsx`
 - **Status:** **Fixed & Verified**
+- **Details:** Replaced plaintext passwords with salted `scryptSync` + `timingSafeEqual` (upgrading legacy accounts transparently on login), removed wildcard CORS + enforced same-origin `trustedApiRequest` (`403` cross-origin), removed the insecure admin fallback on failed desktop login, separated Public Browser Mode (`Local Device Profile` with zero `1-Click Admin Sign-In` compiled into public bundles), and added an honest privacy notice on the casual launch passcode.
 
-## BUG-005 · Low/Medium — `ActivityEditorModal` Category Grid, Ellipsis Truncation & Blocking Alert
-- **Area:** `src/components/timelog/ActivityEditorModal.tsx`
-- **Status:** **Fixed & Browser Verified**
-- **Details:** Initial 4-column desktop row truncated labels (`Fitness & ...`, `Sleep & Re...`, `Procrastin...`) at `~110px`. Updated to 2×2 `grid-cols-2` (`227px` wide per button) — all 4 labels display cleanly with zero truncation.
+## BUG-003 · High — Offline PWA Lazy Chunks (`TimelineView`, `ChronoAnalytics`) Failed Offline (`Vary: Origin`)
+- **Area:** `public/sw.js`, `vite.config.ts`
+- **Status:** **Fixed & Verified**
+- **Details:** Chromium Playwright offline E2E testing uncovered `net::ERR_FAILED` when switching to `24h Time Diary` offline: `cache.addAll` cached precache responses without an `Origin` header while Vite returned `Vary: Origin`, causing dynamic ES module `import()` requests with `Origin` to miss `cache.match(request)`. Additionally, `staticCompressionPlugin` hardcoded `dist` instead of `config.build.outDir`. Fixed both via `cache.match(..., { ignoreVary: true })` + `url.pathname` fallback in `public/sw.js` and `configResolved` `outDir` handling in `vite.config.ts`.
 
-## BUG-006 · Medium — `ChronoAnalytics` Custom Range Timezone, Picker Color Scheme & Curves
-- **Status:** **Fixed & E2E Verified**
-
-## BUG-007 · Low — `PdfExportModal` Year Validation & `PrintableReport` Empty Daily Table
-- **Status:** **Fixed & Browser Verified**
-
-## BUG-008 · Low — Mobile Header `TIME` Wordmark Contrast in Light Mode
-- **Status:** **Fixed & Mobile Verified (`390×844`)**
-
-## BUG-009 · Info — Multi-Month Sync Hydration on Pull / Login
-- **Status:** **Fixed**
-
-## BUG-010 · Limitation — Windows Taskbar Icon & `chrome-devtools-mcp` Chrome Binary
-- **Area:** Native Windows Desktop / `chrome-devtools-mcp`
-- **Status:** **Documented**
-- **Details:** `chrome-devtools-mcp` requires `chrome.exe` on default Windows paths (Microsoft Edge is installed instead); browser E2E testing was performed with built-in browser automation. Windows taskbar icon verification remains reserved for Codex.
-
-## BUG-011 · High — `nlpClassifier` False Positives (`"coding"` -> `"boring"`, `"go"` -> `"Go to gym"`, `C++` RegExp)
+## BUG-004 · High — `nlpClassifier` False Positives (`"coding"` → `"boring"`, `"go"` → `prod`, `C++` RegExp)
 - **Area:** `src/utils/nlpClassifier.ts`
 - **Status:** **Fixed & Audited (`tests/core.test.mjs` + E2E Verified)**
-- **Details:** Refactored to 4-pass matching (multi-word phrase -> single-word token -> repeat/vowel phonetic -> strict Levenshtein), escaped RegExp metacharacters (`C++`), and removed bare `"go"` from `prod` so `"Go to gym"`, `"Go for a morning run"`, and `"Go to sleep"` classify accurately.
 
-## BUG-012 · Medium — Habit Tracker Desktop Header Clipping (`1139px`) & Pre-Restart Preview Middleware `404`
-- **Status:** **Header Fixed & Verified; Server Restart Pending for `/api/local-backups`**
-- **Details:** `Sign In` clipping fixed (`x=1030.47..1108.33` inside `1121.16` banner). Stale `127.0.0.1:5174` process still returns `404` on `/api/local-backups` until restarted; DPAPI middleware verified independently via isolated HTTP test (`tests/core.test.mjs` #10).
+## BUG-005 · High — Copy Month Dec→Jan Year Rollover, Empty Dial Fallback & Cache Mutation
+- **Area:** `src/components/CopyMonthDialog.tsx`, `src/utils/storage.ts`, `src/App.tsx`
+- **Status:** **Fixed & E2E Verified**
+
+## BUG-006 · Medium — `DayDetailModal` Pre-Creation Check, `TimelineView` UTC Date Shift & Sticky Drag State
+- **Area:** `src/components/DayDetailModal.tsx`, `src/components/timelog/TimelineView.tsx`
+- **Status:** **Fixed & E2E Verified**
+
+## BUG-007 · Medium — Visual Clipping on `15m` Timeline Blocks, 2-Column Analytics Card Wrapping & Lock Screen Clock Box
+- **Area:** `src/components/timelog/TimelineView.tsx`, `src/components/timelog/ChronoAnalytics.tsx`, `src/components/SecurityLockScreen.tsx`
+- **Status:** **Fixed & Visually Verified**
+- **Details:** Hid category pill badge on `<= 20m` compact Timeline blocks to avoid border overlap; added `whitespace-nowrap` target pills and stacked header metrics on 2-column Analytics cards to eliminate orphaned `|` separators; replaced square bordered clock wrapper on `SecurityLockScreen` with a circular emblem ring.
+
+## BUG-008 · Low/Medium — `ActivityEditorModal` Category Truncation, `PdfExportModal` Year Clamping & `PrintableReport` Empty Daily Table
+- **Area:** `src/components/timelog/ActivityEditorModal.tsx`, `src/components/PdfExportModal.tsx`, `src/components/PrintableReport.tsx`
+- **Status:** **Fixed & E2E Verified**
+
+## BUG-009 · Low — Habit Tracker Desktop Header Clipping, Mobile `TIME` Wordmark Contrast & Stale Server Port
+- **Area:** `src/components/Header.tsx`, runtime preview server
+- **Status:** **Fixed & Verified**
+- **Details:** Restarted the `127.0.0.1:5174` preview server with current middleware so `/api/local-backups` is active (`200` same-origin).
+
+## BUG-010 · Open Info / Unwired UI — Time Diary `splitActivity` / `mergeActivities` Buttons
+- **Area:** `src/components/timelog/ActivityEditorModal.tsx`
+- **Status:** **Documented (Utilities & Handlers Tested; UI Controls Not Rendered)**
+- **Details:** `splitActivity` and `mergeActivities` utilities pass unit tests and `App.tsx` passes `onSplit`/`onMerge` props, but no interactive Split/Merge buttons are rendered inside `ActivityEditorModal.tsx`.
+
+## BUG-011 · Environment Limitations — `chrome-devtools-mcp`, `Mobbin`, `StitchMCP` Remote Fetch & Native Taskbar
+- **Area:** External MCPs / Windows 11 Desktop Shell
+- **Status:** **Documented**
+- **Details:** `chrome-devtools-mcp` lacks default-path `chrome.exe`; `mobbin` requires a paid plan; `StitchMCP.generate_screen_from_text` hit `mcp-remote: fetch failed` while `create_project`/`delete_project` succeeded; native Windows 11 taskbar visual inspection remains reserved for Codex (`desktop_icon.ico` `16..256px` verified on disk).

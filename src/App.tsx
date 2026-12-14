@@ -46,6 +46,7 @@ import { AddHabitModal } from './components/AddHabitModal';
 import { SecurityLockScreen } from './components/SecurityLockScreen';
 import { SecuritySettingsModal, SecurityConfig } from './components/SecuritySettingsModal';
 import { apiSyncUserData, apiGetUserData } from './utils/localSync';
+import { isLocalDesktopRuntime } from './utils/runtimeEnv';
 import { isBackupRestoring, lastRestoreTime, RESTORE_REVISION_KEY, runDailyBackup } from './utils/localBackups';
 import { DAILY_TARGETS_KEY, loadDailyTargets } from './utils/dailyTargets';
 import { LocalDataSettingsModal } from './components/LocalDataSettingsModal';
@@ -278,15 +279,22 @@ export const App: React.FC = () => {
   const [dailyTargets, setDailyTargets] = useState(loadDailyTargets);
 
   useEffect(() => {
-    const check = () => { void runDailyBackup().catch(() => {}); };
     const refreshAfterRestore = (event: StorageEvent) => {
       if (event.key === RESTORE_REVISION_KEY) window.location.reload();
       if (event.key === DAILY_TARGETS_KEY) setDailyTargets(loadDailyTargets());
     };
+    window.addEventListener('storage', refreshAfterRestore);
+
+    if (!isLocalDesktopRuntime()) {
+      return () => {
+        window.removeEventListener('storage', refreshAfterRestore);
+      };
+    }
+
+    const check = () => { void runDailyBackup().catch(() => {}); };
     const first = window.setTimeout(check, 2000);
     const interval = window.setInterval(check, 60000);
     window.addEventListener('online', check);
-    window.addEventListener('storage', refreshAfterRestore);
     return () => {
       window.clearTimeout(first);
       window.clearInterval(interval);
@@ -906,7 +914,7 @@ export const App: React.FC = () => {
 
   // Sync to local database
   const syncToLocalDb = useCallback(async () => {
-    if (user.isGuest || !user.username || isBackupRestoring()) return;
+    if (!isLocalDesktopRuntime() || user.isGuest || !user.username || isBackupRestoring()) return;
     try {
       const allMonthKeys: string[] = [];
       for (let i = 0; i < localStorage.length; i++) {
@@ -953,7 +961,7 @@ export const App: React.FC = () => {
 
   // Pull from local database
   const pullFromLocalDb = useCallback(async () => {
-    if (user.isGuest || !user.username || isSyncingRef.current || isBackupRestoring()) return;
+    if (!isLocalDesktopRuntime() || user.isGuest || !user.username || isSyncingRef.current || isBackupRestoring()) return;
     try {
       isSyncingRef.current = true;
       const res = await apiGetUserData(user.username);
@@ -998,7 +1006,7 @@ export const App: React.FC = () => {
 
   // Periodic polling for multi-device sync
   useEffect(() => {
-    if (user.isGuest) return;
+    if (!isLocalDesktopRuntime() || user.isGuest) return;
     pullFromLocalDb();
     const interval = setInterval(pullFromLocalDb, 3500);
     return () => clearInterval(interval);
@@ -1006,7 +1014,7 @@ export const App: React.FC = () => {
 
   // Debounced auto-sync to local database on data change
   useEffect(() => {
-    if (user.isGuest) return;
+    if (!isLocalDesktopRuntime() || user.isGuest) return;
     const timer = setTimeout(() => {
       syncToLocalDb();
     }, 600);
@@ -1015,7 +1023,7 @@ export const App: React.FC = () => {
 
   // Automated End-of-Month & Smart Catch-Up Email Report Scheduler
   useEffect(() => {
-    if (!emailReportConfig.enabled || isAppLocked) return;
+    if (!isLocalDesktopRuntime() || !emailReportConfig.enabled || isAppLocked) return;
 
     const triggerCheck = async () => {
       const res = await runScheduledEmailChecks(user.username);

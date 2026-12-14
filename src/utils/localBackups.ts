@@ -1,6 +1,7 @@
 import { isBackupKey, isBrowserBackup } from './backupSchema';
 import type { BrowserBackup } from './backupSchema';
 import { readBackupStores, replaceBackupStores } from './indexedDbStorage';
+import { isLocalDesktopRuntime } from './runtimeEnv';
 import { getTodayDateString } from './timelogStorage';
 
 export interface BackupStatus {
@@ -67,7 +68,7 @@ export async function makeManualBackup() {
 }
 
 export function runDailyBackup(): Promise<void> {
-  if (isBackupRestoring()) return Promise.resolve();
+  if (!isLocalDesktopRuntime() || isBackupRestoring()) return Promise.resolve();
   daily ??= (async () => {
     const day = getTodayDateString();
     if (localStorage.getItem(DAILY_KEY) === day) return;
@@ -75,6 +76,55 @@ export function runDailyBackup(): Promise<void> {
     localStorage.setItem(DAILY_KEY, day);
   })().finally(() => { daily = undefined; });
   return daily;
+}
+
+export async function exportBrowserWorkspaceBackup(): Promise<{ filename: string; keyCount: number }> {
+  const browser = await capture();
+  const payload = {
+    app: 'TIME',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    browser,
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const filename = `TIME-workspace-backup-${getTodayDateString()}.json`;
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  document.body.removeChild(anchor);
+  URL.revokeObjectURL(url);
+  return { filename, keyCount: Object.keys(browser.local).length };
+}
+
+export async function importBrowserWorkspaceBackup(rawText: string): Promise<void> {
+  if (isBackupRestoring()) throw new Error('A restore is already running.');
+  const parsed: unknown = JSON.parse(rawText);
+  const candidate =
+    parsed && typeof parsed === 'object' && 'browser' in parsed
+      ? (parsed as { browser: unknown }).browser
+      : parsed;
+
+  if (!isBrowserBackup(candidate)) {
+    throw new Error('Invalid TIME backup file format.');
+  }
+
+  restoring = true;
+  try {
+    const before = await capture();
+    try {
+      await replace(candidate);
+    } catch (err) {
+      await replace(before).catch(() => {});
+      throw err;
+    }
+    localStorage.setItem(RESTORE_REVISION_KEY, String(Date.now()));
+    window.location.reload();
+  } finally {
+    restoring = false;
+  }
 }
 
 export async function restoreLocalBackup(name: string): Promise<void> {

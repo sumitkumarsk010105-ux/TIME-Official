@@ -38,6 +38,7 @@ const timelogStorage = await jiti.import('../src/utils/timelogStorage.ts');
 const nlpClassifier = await jiti.import('../src/utils/nlpClassifier.ts');
 const analyticsMath = await jiti.import('../src/utils/analyticsMath.ts');
 const localBackups = await jiti.import('../local-backups.ts');
+const localDbSecurity = await jiti.import('../local-db-security.ts');
 
 test('Copy Month defaults roll over December to January of next year', () => {
   assert.deepEqual(storage.getDefaultCopyTarget(2026, 11), {
@@ -415,4 +416,35 @@ test('DPAPI local backup middleware creates, verifies, prepares, and recovers da
     else process.env.LOCALAPPDATA = prevLocalAppData;
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
+});
+
+test('localDbSecurity hashes passwords with scrypt, upgrades legacy plaintext, and rejects cross-origin calls', () => {
+  const hashed = localDbSecurity.hashPassword('mySecret123');
+  assert.ok(hashed.startsWith('scrypt$'));
+  assert.notEqual(hashed, 'mySecret123');
+
+  const okCheck = localDbSecurity.verifyPassword('mySecret123', hashed);
+  assert.deepEqual(okCheck, { valid: true, needsUpgrade: false });
+
+  const badCheck = localDbSecurity.verifyPassword('wrongPass', hashed);
+  assert.deepEqual(badCheck, { valid: false, needsUpgrade: false });
+
+  const emptyBypassAttempt = localDbSecurity.verifyPassword('', hashed);
+  assert.deepEqual(emptyBypassAttempt, { valid: false, needsUpgrade: false });
+
+  const legacyOk = localDbSecurity.verifyPassword('legacy123', 'legacy123');
+  assert.deepEqual(legacyOk, { valid: true, needsUpgrade: true });
+
+  assert.equal(
+    localDbSecurity.trustedApiRequest({
+      headers: { host: '127.0.0.1:5174', origin: 'http://127.0.0.1:5174', 'sec-fetch-site': 'same-origin' },
+    }),
+    true
+  );
+  assert.equal(
+    localDbSecurity.trustedApiRequest({
+      headers: { host: '127.0.0.1:5174', origin: 'https://evil.example', 'sec-fetch-site': 'cross-site' },
+    }),
+    false
+  );
 });

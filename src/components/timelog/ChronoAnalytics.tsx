@@ -714,13 +714,21 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
 
       {/* ================= SECTION 1: TODAY AT A GLANCE ================= */}
       <div className="paper-card rounded-2xl p-4 sm:p-5 bg-paper-card dark:bg-paper-darkcard border border-stone-200/90 dark:border-zinc-800/90 shadow-sm space-y-3.5">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between flex-wrap gap-2">
           <span className="font-sans text-xs sm:text-sm font-bold uppercase tracking-wider text-stone-600 dark:text-stone-300 flex items-center gap-2">
             <Calendar className="w-4 h-4" /> Today's Distribution ({formatToDDMMYYYY(currentDate)})
           </span>
-          <span className="font-sans text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-            Efficiency: {todayBreakdown.productivityScore}%
-          </span>
+          <div className="flex items-center flex-wrap gap-1.5">
+            <span className="font-sans text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-stone-100 dark:bg-zinc-800/80 text-stone-600 dark:text-stone-300 border border-stone-200 dark:border-zinc-700/80">
+              Logged: {fmtHours(todayBreakdown.totalLogged)}
+            </span>
+            <span className="font-sans text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-stone-100 dark:bg-zinc-800/80 text-stone-500 dark:text-stone-400 border border-stone-200 dark:border-zinc-700/80">
+              Unlogged: {fmtHours(todayBreakdown.unlogged)}
+            </span>
+            <span className="font-sans text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+              Efficiency: {todayBreakdown.productivityScore}%
+            </span>
+          </div>
         </div>
 
         {/* 4 Clean Metric Cards (Productive, Fitness, Sleep, Procrastination) */}
@@ -1075,18 +1083,28 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
         >
           {/* 1. Productive Trend Card */}
           <div className="paper-card rounded-2xl p-4 sm:p-5 bg-paper-card dark:bg-paper-darkcard border border-stone-200/90 dark:border-zinc-800/90 shadow-sm space-y-2.5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <div className="w-3 h-3 rounded-full bg-emerald-600 flex-shrink-0" />
-                <span className="font-sans text-xs sm:text-sm font-bold text-stone-900 dark:text-stone-100">
-                  {selectedPreset === 'today' ? 'Productive Time by Hour (24h Timeline)' : 'Productive'}
-                </span>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-bold">
+            <div className={`flex flex-col ${useTwoColumnGrid ? 'items-stretch gap-2' : 'sm:flex-row sm:items-center justify-between gap-2'}`}>
+              <div className="flex items-center justify-between sm:justify-start gap-2 min-w-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="w-3 h-3 rounded-full bg-emerald-600 flex-shrink-0" />
+                  <span className="font-sans text-xs sm:text-sm font-bold text-stone-900 dark:text-stone-100 truncate">
+                    {selectedPreset === 'today' ? 'Productive Time by Hour (24h Timeline)' : 'Productive'}
+                  </span>
+                </div>
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-bold whitespace-nowrap flex-shrink-0">
                   Target: {targetLabel('prod', targets)}
                 </span>
               </div>
-              <div className="flex items-center gap-2.5 sm:gap-3 text-xs sm:text-sm font-mono flex-wrap">
-                <span>Total: <strong className="font-bold text-stone-900 dark:text-stone-100">{fmtHours(trendData.totalProd)}</strong></span>
+              <div className={`flex items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm font-mono flex-wrap ${useTwoColumnGrid ? 'justify-between' : ''}`}>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="whitespace-nowrap">Total: <strong className="font-bold text-stone-900 dark:text-stone-100">{fmtHours(trendData.totalProd)}</strong></span>
+                  {selectedPreset !== 'today' && (
+                    <>
+                      <span className="text-stone-300 dark:text-stone-700">|</span>
+                      <span className="whitespace-nowrap">Avg: <strong className="font-bold text-stone-900 dark:text-stone-100">{fmtHours(Math.round(trendData.totalProd / trendData.dayCount))}/d</strong></span>
+                    </>
+                  )}
+                </div>
                 {(() => {
                   const evalMins = selectedPreset === 'today' ? todayBreakdown.totals.prod : Math.round(trendData.totalProd / trendData.dayCount);
                   const isBaseline = targetStatus('prod', evalMins, targets) === 'within';
@@ -1095,14 +1113,8 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
 
                   return (
                     <>
-                      {selectedPreset !== 'today' && (
-                        <>
-                          <span className="text-stone-300 dark:text-stone-700">|</span>
-                          <span>Avg: <strong className="font-bold text-stone-900 dark:text-stone-100">{fmtHours(evalMins)}/d</strong></span>
-                        </>
-                      )}
-                      <span className="text-stone-300 dark:text-stone-700">|</span>
-                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-black tracking-wide ${
+                      {!useTwoColumnGrid && <span className="text-stone-300 dark:text-stone-700">|</span>}
+                      <span className={`inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-[11px] font-black tracking-wide ${
                         isBeast
                           ? 'bg-gradient-to-r from-purple-500/20 to-[#D2AF26]/20 text-purple-700 dark:text-purple-300 border border-purple-500/40 shadow-xs'
                           : isElite
@@ -1125,18 +1137,28 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
 
           {/* 2. Fitness & Wellness Trend Card */}
           <div className="paper-card rounded-2xl p-4 sm:p-5 bg-paper-card dark:bg-paper-darkcard border border-stone-200/90 dark:border-zinc-800/90 shadow-sm space-y-2.5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <div className="w-3 h-3 rounded-full bg-purple-500 flex-shrink-0" />
-                <span className="font-sans text-xs sm:text-sm font-bold text-stone-900 dark:text-stone-100">
-                  {selectedPreset === 'today' ? 'Fitness & Wellness by Hour (24h Timeline)' : 'Fitness & Wellness'}
-                </span>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 font-bold">
+            <div className={`flex flex-col ${useTwoColumnGrid ? 'items-stretch gap-2' : 'sm:flex-row sm:items-center justify-between gap-2'}`}>
+              <div className="flex items-center justify-between sm:justify-start gap-2 min-w-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="w-3 h-3 rounded-full bg-purple-500 flex-shrink-0" />
+                  <span className="font-sans text-xs sm:text-sm font-bold text-stone-900 dark:text-stone-100 truncate">
+                    {selectedPreset === 'today' ? 'Fitness & Wellness by Hour (24h Timeline)' : 'Fitness & Wellness'}
+                  </span>
+                </div>
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 font-bold whitespace-nowrap flex-shrink-0">
                   Target: {targetLabel('fitness', targets)}
                 </span>
               </div>
-              <div className="flex items-center gap-2.5 sm:gap-3 text-xs sm:text-sm font-mono flex-wrap">
-                <span>Total: <strong className="font-bold text-stone-900 dark:text-stone-100">{fmtHours(trendData.totalFitness)}</strong></span>
+              <div className={`flex items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm font-mono flex-wrap ${useTwoColumnGrid ? 'justify-between' : ''}`}>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="whitespace-nowrap">Total: <strong className="font-bold text-stone-900 dark:text-stone-100">{fmtHours(trendData.totalFitness)}</strong></span>
+                  {selectedPreset !== 'today' && (
+                    <>
+                      <span className="text-stone-300 dark:text-stone-700">|</span>
+                      <span className="whitespace-nowrap">Avg: <strong className="font-bold text-stone-900 dark:text-stone-100">{fmtHours(Math.round(trendData.totalFitness / trendData.dayCount))}/d</strong></span>
+                    </>
+                  )}
+                </div>
                 {(() => {
                   const evalMins = selectedPreset === 'today' ? todayBreakdown.totals.fitness : Math.round(trendData.totalFitness / trendData.dayCount);
                   const status = targetStatus('fitness', evalMins, targets);
@@ -1144,14 +1166,8 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
                   const isUnder = status === 'below';
                   return (
                     <>
-                      {selectedPreset !== 'today' && (
-                        <>
-                          <span className="text-stone-300 dark:text-stone-700">|</span>
-                          <span>Avg: <strong className="font-bold text-stone-900 dark:text-stone-100">{fmtHours(evalMins)}/d</strong></span>
-                        </>
-                      )}
-                      <span className="text-stone-300 dark:text-stone-700">|</span>
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                      {!useTwoColumnGrid && <span className="text-stone-300 dark:text-stone-700">|</span>}
+                      <span className={`inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded-full text-[11px] font-bold ${
                         isOptimal
                           ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
                           : isUnder
@@ -1172,18 +1188,28 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
 
           {/* 3. Sleep & Recovery Trend Card */}
           <div className="paper-card rounded-2xl p-4 sm:p-5 bg-paper-card dark:bg-paper-darkcard border border-stone-200/90 dark:border-zinc-800/90 shadow-sm space-y-2.5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <div className="w-3 h-3 rounded-full bg-sky-500 flex-shrink-0" />
-                <span className="font-sans text-xs sm:text-sm font-bold text-stone-900 dark:text-stone-100">
-                  {selectedPreset === 'today' ? 'Sleep & Recovery by Hour (24h Timeline)' : 'Sleep & Recovery'}
-                </span>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20 font-bold">
+            <div className={`flex flex-col ${useTwoColumnGrid ? 'items-stretch gap-2' : 'sm:flex-row sm:items-center justify-between gap-2'}`}>
+              <div className="flex items-center justify-between sm:justify-start gap-2 min-w-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="w-3 h-3 rounded-full bg-sky-500 flex-shrink-0" />
+                  <span className="font-sans text-xs sm:text-sm font-bold text-stone-900 dark:text-stone-100 truncate">
+                    {selectedPreset === 'today' ? 'Sleep & Recovery by Hour (24h Timeline)' : 'Sleep & Recovery'}
+                  </span>
+                </div>
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20 font-bold whitespace-nowrap flex-shrink-0">
                   Target: {targetLabel('sleep', targets)}
                 </span>
               </div>
-              <div className="flex items-center gap-2.5 sm:gap-3 text-xs sm:text-sm font-mono flex-wrap">
-                <span>Total: <strong className="font-bold text-stone-900 dark:text-stone-100">{fmtHours(trendData.totalSleep)}</strong></span>
+              <div className={`flex items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm font-mono flex-wrap ${useTwoColumnGrid ? 'justify-between' : ''}`}>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="whitespace-nowrap">Total: <strong className="font-bold text-stone-900 dark:text-stone-100">{fmtHours(trendData.totalSleep)}</strong></span>
+                  {selectedPreset !== 'today' && (
+                    <>
+                      <span className="text-stone-300 dark:text-stone-700">|</span>
+                      <span className="whitespace-nowrap">Avg: <strong className="font-bold text-stone-900 dark:text-stone-100">{fmtHours(Math.round(trendData.totalSleep / trendData.dayCount))}/d</strong></span>
+                    </>
+                  )}
+                </div>
                 {(() => {
                   const evalMins = selectedPreset === 'today' ? todayBreakdown.totals.sleep : Math.round(trendData.totalSleep / trendData.dayCount);
                   const status = targetStatus('sleep', evalMins, targets);
@@ -1191,14 +1217,8 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
                   const isDeficit = status === 'below';
                   return (
                     <>
-                      {selectedPreset !== 'today' && (
-                        <>
-                          <span className="text-stone-300 dark:text-stone-700">|</span>
-                          <span>Avg: <strong className="font-bold text-stone-900 dark:text-stone-100">{fmtHours(evalMins)}/d</strong></span>
-                        </>
-                      )}
-                      <span className="text-stone-300 dark:text-stone-700">|</span>
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                      {!useTwoColumnGrid && <span className="text-stone-300 dark:text-stone-700">|</span>}
+                      <span className={`inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded-full text-[11px] font-bold ${
                         isOptimal
                           ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
                           : isDeficit
@@ -1219,18 +1239,28 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
 
           {/* 4. Procrastination Trend Card */}
           <div className="paper-card rounded-2xl p-4 sm:p-5 bg-paper-card dark:bg-paper-darkcard border border-stone-200/90 dark:border-zinc-800/90 shadow-sm space-y-2.5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <div className="w-3 h-3 rounded-full bg-rose-600 flex-shrink-0" />
-                <span className="font-sans text-xs sm:text-sm font-bold text-stone-900 dark:text-stone-100">
-                  {selectedPreset === 'today' ? 'Procrastination by Hour (24h Timeline)' : 'Procrastination'}
-                </span>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 font-bold">
+            <div className={`flex flex-col ${useTwoColumnGrid ? 'items-stretch gap-2' : 'sm:flex-row sm:items-center justify-between gap-2'}`}>
+              <div className="flex items-center justify-between sm:justify-start gap-2 min-w-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="w-3 h-3 rounded-full bg-rose-600 flex-shrink-0" />
+                  <span className="font-sans text-xs sm:text-sm font-bold text-stone-900 dark:text-stone-100 truncate">
+                    {selectedPreset === 'today' ? 'Procrastination by Hour (24h Timeline)' : 'Procrastination'}
+                  </span>
+                </div>
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 font-bold whitespace-nowrap flex-shrink-0">
                   Limit: {targetLabel('waste', targets)}
                 </span>
               </div>
-              <div className="flex items-center gap-2.5 sm:gap-3 text-xs sm:text-sm font-mono flex-wrap">
-                <span>Total: <strong className="font-bold text-stone-900 dark:text-stone-100">{fmtHours(trendData.totalWaste)}</strong></span>
+              <div className={`flex items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm font-mono flex-wrap ${useTwoColumnGrid ? 'justify-between' : ''}`}>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="whitespace-nowrap">Total: <strong className="font-bold text-stone-900 dark:text-stone-100">{fmtHours(trendData.totalWaste)}</strong></span>
+                  {selectedPreset !== 'today' && (
+                    <>
+                      <span className="text-stone-300 dark:text-stone-700">|</span>
+                      <span className="whitespace-nowrap">Avg: <strong className="font-bold text-stone-900 dark:text-stone-100">{fmtHours(Math.round(trendData.totalWaste / trendData.dayCount))}/d</strong></span>
+                    </>
+                  )}
+                </div>
                 {(() => {
                   const evalMins = selectedPreset === 'today' ? todayBreakdown.totals.waste : Math.round(trendData.totalWaste / trendData.dayCount);
                   const isDisciplined = targetStatus('waste', evalMins, targets) === 'below';
@@ -1239,14 +1269,8 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
 
                   return (
                     <>
-                      {selectedPreset !== 'today' && (
-                        <>
-                          <span className="text-stone-300 dark:text-stone-700">|</span>
-                          <span>Avg: <strong className="font-bold text-stone-900 dark:text-stone-100">{fmtHours(evalMins)}/d</strong></span>
-                        </>
-                      )}
-                      <span className="text-stone-300 dark:text-stone-700">|</span>
-                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-black tracking-wide ${
+                      {!useTwoColumnGrid && <span className="text-stone-300 dark:text-stone-700">|</span>}
+                      <span className={`inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-[11px] font-black tracking-wide ${
                         isDisciplined
                           ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
                           : isDistracted

@@ -1,25 +1,35 @@
 # Changelog — TIME
 
-All notable engineering, quality, privacy, and UI/UX updates for **TIME**.
+All notable engineering, quality, security, privacy, and UI/UX updates for **TIME**.
 
-## [Unreleased — Full E2E Verification, Classifier Audit, Privacy & Backup Validation]
-### Security & Privacy
-- Switched `sumitkumarsk010105-ux/TIME` repository visibility to **Private** while preserving local data.
-- Audited and prepared a cleaned Git history clone removing `data/local_db.json` from all historical commits (awaiting explicit user approval for force-push).
-- Added automated Windows DPAPI encrypted local backup creation and SHA-256 recovery verification test (`tests/core.test.mjs` #10).
+## [Unreleased — Security Hardening, Public Browser Split, Extended E2E & UI Polish]
+### Security & Privacy Architecture
+- **Public Web vs Desktop Separation (`src/utils/runtimeEnv.ts`, `vite.config.ts`, `vercel.json`)**:
+  - Added runtime/compile-time `isLocalDesktopRuntime()` and `VITE_PUBLIC_WEB` / `VERCEL` detection so public static deployments tree-shake desktop-only auth/SMTP/backup branches at build time and emit **zero** `/api/*` requests.
+  - Added **Local Device Profile** (`AuthModal.tsx`), browser IndexedDB/localStorage portable **`.json` Backup Export & Import** (`LocalDataSettingsModal.tsx`, `localBackups.ts`), persistent storage quota status indicator, and desktop-only SMTP notice (`EmailReportSettingsModal.tsx`).
+  - Added honest privacy notice to `SecuritySettingsModal.tsx` clarifying that the launch passcode is an interface lock rather than storage encryption.
+- **Desktop Local Server Hardening (`local-db-security.ts`, `vite-plugin-local-db.ts`)**:
+  - Replaced plaintext password storage with salted `crypto.scryptSync` + `timingSafeEqual` and transparent legacy plaintext migration on login without breaking existing local accounts.
+  - Removed insecure `1-Click Admin` fallback on failed `apiLogin` and enforced strict same-origin `trustedApiRequest` checks (`403` for cross-origin or untrusted requests, no wildcard CORS).
+  - Updated `local-backups.ts` compatibility verified after live server restart (`200` same-origin, `403` untrusted/cross-origin).
 
-### Fixed & Audited
-- **NLP Classifier (`nlpClassifier.ts`)**: Added 4-pass phrase -> token -> repeat/vowel -> strict Levenshtein matching, escaped regex characters (`C++`), and removed bare `"go"` collision so `"Go to gym"`, `"Go for a morning run"`, `"Go to sleep"`, `"REST API integration"`, and `"Downstream pipeline debugging"` classify accurately.
-- **Activity Editor (`ActivityEditorModal.tsx`)**: Changed category grid from `grid-cols-2 sm:grid-cols-4` to `grid-cols-2` so all 4 category titles display cleanly without ellipsis truncation.
+### Bug Fixes & Service Worker
+- **Offline PWA Lazy-Chunk Fix (`public/sw.js`)**: Added `{ ignoreVary: true }` and `url.pathname` fallback matching to Service Worker `cache.match` calls so `import()` dynamic chunks (such as `TimelineView` and `ChronoAnalytics`) with `Vary: Origin` load reliably while completely offline.
+- **Custom `--outDir` Build Precaching (`vite.config.ts`)**: Captured `configResolved` `build.outDir` in `staticCompressionPlugin` so non-`dist` output builds (e.g., `dist-public`) receive complete `PRECACHE_URLS` SW asset injection.
 
-### Verified
-- Completed full interactive E2E browser testing (`February 2029` / `March 2029` / `2029-02-14`), all **19 themes**, `Export Report` / `Security` modals, and `390×844` mobile responsiveness.
-- **10/10** automated tests (`tests/core.test.mjs`), `npm run lint`, and `npm run build` passed.
+### Analytics & Swiss Minimalist UI Polish
+- **Adaptive Analytics Grid & Totals (`ChronoAnalytics.tsx`)**: Added explicit `Logged` and `Unlogged` summary badges beside `Efficiency %`; enforced 2-column trend cards for 7-day / `<= 7d` custom ranges and 1-column full-width cards for `24h`, `14 Days`, `30 Days`, and `> 7d` custom ranges; rendered all 24 hourly ticks on `24h` and every date on multi-day curves.
+- **2-Column Card Header Alignment (`ChronoAnalytics.tsx`)**: Prevented `Target:`/`Limit:` pill wrapping and orphaned `|` dividers on 2-column cards.
+- **Lock Screen & Timeline Refinements (`SecurityLockScreen.tsx`, `TimelineView.tsx`)**: Changed Lock Screen clock container to a clean borderless circular frame matching `/time-clock.svg`; refined `<= 25m` Timeline blocks to prevent vertical border text clipping.
 
-## [Phases 2–5 — Functional Fixes, Analytics Math, Swiss UI & QA Docs] (`4b7929b`)
-- Fixed Copy Month Dec→Jan rollover, empty-dial fallback, same-month validation, cache mutation, non-blocking `UndoSnackbar`, and multi-month DB sync.
-- Extracted `analyticsMath.ts` and upgraded `ChronoAnalytics.tsx` to smooth monotone cubic Hermite splines (`buildSmoothCurvePaths`).
-- Added floating translucent `<header>`, 19 dual-dot theme preview swatches, mobile wordmark contrast fix, dot-matrix texture, scrollbars, and `prefers-reduced-motion`.
+### Verification & Documentation
+- Expanded test coverage to **11/11** unit/integration tests (`tests/core.test.mjs`) and **10/10** Playwright E2E checks across `tests/e2e.playwright.mjs` and `tests/e2e-extended.test.mjs` (covering Habit Tracker, Copy Month matrix, 24h Time Diary, NLP, Analytics math/curves, Custom Daily Targets, `PrintableReport` Monthly/Daily PDF combinations + vector `jsPDF` stream decoding, all 19 themes, responsive layouts, two-profile isolation, JSON backup export/import, and offline PWA mode).
+- Replaced template `README.md` with public documentation covering features, privacy guarantees, storage limitations, local backup/restore, installation, and known limitations.
+
+## [Phases 2–5 & NLP Audit — Functional Fixes, Analytics Math, Swiss UI & QA Docs] (`c9a7de5`, `4b7929b`)
+- Fixed `nlpClassifier.ts` 4-pass matching & `C++` regex escaping; updated `ActivityEditorModal.tsx` category buttons to `grid-cols-2`.
+- Switched `sumitkumarsk010105-ux/TIME` repository to `PRIVATE` and prepared clean rewritten history scratch clone.
+- Fixed Copy Month Dec→Jan rollover, empty-dial fallback, `DayDetailModal` pre-creation check, `TimelineView` local dates, `analyticsMath.ts` monotone Hermite splines, floating header, and 19 dual-dot theme swatches.
 
 ## [Phase 1 — Privacy & Codex Baseline Consolidation] (`a09edd2`)
-- Preserved Codex improvements (`/time-clock.svg`, DPAPI local backups, Daily Targets, `HabitReorderGrid`, PDF export refactor) and removed `data/local_db.json` from Git `HEAD`.
+- Preserved Codex improvements (`/time-clock.svg`, `desktop_icon.ico`, DPAPI local backups, Daily Targets, `HabitReorderGrid`, PDF refactor) and removed `data/local_db.json` from Git `HEAD`.

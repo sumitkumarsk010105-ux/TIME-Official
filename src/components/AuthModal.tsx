@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { X, KeyRound, User, Sparkles, CheckSquare, Square, Loader2 } from 'lucide-react';
+import { X, KeyRound, User, Sparkles, CheckSquare, Square, Loader2, ShieldCheck } from 'lucide-react';
 import { UserProfile } from '../types';
 import { apiLogin, apiRegister } from '../utils/localSync';
+import { isLocalDesktopRuntime } from '../utils/runtimeEnv';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -14,6 +15,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onClose,
   onLoginSuccess,
 }) => {
+  const isDesktopLocal = import.meta.env.VITE_PUBLIC_WEB !== 'true' && isLocalDesktopRuntime();
   const [tab, setTab] = useState<'signin' | 'register'>('signin');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -25,20 +27,45 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   if (!isOpen) return null;
 
+  const handleSavePublicLocalProfile = (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage('');
+    const displayName = username.trim();
+    if (!displayName) {
+      setErrorMessage('Please enter a display name for your device workspace.');
+      return;
+    }
+    const localProfile: UserProfile = {
+      id: `local-${Date.now()}`,
+      username: displayName,
+      isGuest: false,
+      isAdmin: false,
+    };
+    try {
+      localStorage.setItem('radial_auth_user', JSON.stringify(localProfile));
+    } catch {
+      // ignore
+    }
+    setSuccessToast(`Workspace name updated to "${displayName}" (stored strictly on this device).`);
+    setTimeout(() => {
+      onLoginSuccess(localProfile);
+      onClose();
+    }, 450);
+  };
+
   const handleAdminSignIn = async () => {
+    if (!isDesktopLocal) return;
     setIsLoading(true);
     setErrorMessage('');
     const res = await apiLogin('admin', 'admin');
     setIsLoading(false);
 
-    const adminUser: UserProfile = res.success && res.user
-      ? res.user
-      : {
-          id: 'admin-001',
-          username: 'admin',
-          isGuest: false,
-          isAdmin: true,
-        };
+    if (!res.success || !res.user) {
+      setErrorMessage(res.error || 'Local demo login unavailable.');
+      return;
+    }
+
+    const adminUser: UserProfile = res.user;
 
     try {
       localStorage.setItem('radial_auth_user', JSON.stringify(adminUser));
@@ -152,10 +179,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </div>
             <div>
               <h2 className="font-serif text-lg font-bold text-ink-primary dark:text-ink-darkprimary">
-                {tab === 'signin' ? 'Sign In to TIME' : 'Create an Account'}
+                {!isDesktopLocal
+                  ? 'Local Device Profile'
+                  : tab === 'signin'
+                  ? 'Sign In to TIME'
+                  : 'Create an Account'}
               </h2>
               <p className="text-xs text-ink-secondary dark:text-ink-darksecondary">
-                Cloud sync across devices or continue offline
+                {!isDesktopLocal
+                  ? 'Isolated on-device storage · Zero server sync'
+                  : 'Private local database sync on this computer'}
               </p>
             </div>
           </div>
@@ -168,6 +201,52 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </button>
         </div>
 
+        {!isDesktopLocal ? (
+          <form onSubmit={handleSavePublicLocalProfile} className="p-6 space-y-4">
+            <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 space-y-1">
+              <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4" />
+                Private On-Device Workspace
+              </p>
+              <p className="text-xs text-ink-secondary leading-relaxed">
+                All habits, 24h diary logs, and PDF exports run 100% locally in your browser. Setting a profile name personalizes your header and PDF exports without sending any data externally.
+              </p>
+            </div>
+            {errorMessage && (
+              <div className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-xs font-medium">
+                {errorMessage}
+              </div>
+            )}
+            {successToast && (
+              <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs font-medium">
+                {successToast}
+              </div>
+            )}
+            <div>
+              <label className="block text-xs font-medium text-ink-secondary mb-1">
+                Display Name (Local Browser Only)
+              </label>
+              <div className="relative">
+                <User className="absolute left-3 top-2.5 w-4 h-4 text-zinc-400" />
+                <input
+                  type="text"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="e.g. Alex"
+                  className="w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-ink-primary focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
+                  required
+                />
+              </div>
+            </div>
+            <button
+              type="submit"
+              className="w-full py-2.5 px-4 text-sm font-semibold rounded-xl bg-ink-primary text-[var(--card-paper)] hover:opacity-90 transition-all shadow-md"
+            >
+              Save Local Profile Name
+            </button>
+          </form>
+        ) : (
+        <>
         {/* Tab switch */}
         <div className="flex border-b border-zinc-200 dark:border-zinc-800">
           <button
@@ -328,6 +407,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </button>
           </form>
         </div>
+        </>
+        )}
 
         {/* Sticky footer with guest info */}
         <div className="px-6 py-3 border-t border-zinc-200 dark:border-zinc-800 bg-stone-50 dark:bg-zinc-900/60 flex items-center justify-between text-sm text-zinc-500 dark:text-zinc-400 flex-shrink-0">
