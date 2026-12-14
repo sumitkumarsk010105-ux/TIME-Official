@@ -1,35 +1,40 @@
 # Test Results — TIME
 
-> **Privacy Notice:** All test evidence uses synthetic/fictional data and clean workspace commands only.
+> **Privacy Notice:** All test evidence uses synthetic/fictional data, isolated future dates (`2029`), and temporary directories only.
 
 ---
 
 ## Automated Unit & Integration Suite (`node --test tests/core.test.mjs`)
-- **Run Date:** 2026-12-14
 - **Command:** `node --test tests/core.test.mjs`
-- **Result:** **9/9 Passed** (`fail 0`, duration `505ms`)
+- **Result:** **10/10 Passed** (`fail 0`, duration `4.57s`)
   1. `Copy Month defaults roll over December to January of next year` — Passed
   2. `buildCopiedHabits clones valid habits with blank logs, unique IDs, and no input mutation` — Passed
   3. `getEffectiveCellStatus respects pre-creation dates, past auto-missed, and explicit marks` — Passed
   4. `Month calendar days handle leap years and standard months accurately` — Passed
   5. `Daily Targets validation, labels, and status thresholds work accurately` — Passed
   6. `24h Time Diary formatting, local date, split, and merge calculations are exact` — Passed
-  7. `NLP Activity Classifier categorizes productive, fitness, sleep, and procrastination entries` — Passed (includes `"coding"`, `"studdy algorithms"`, `"C++ practice"`)
+  7. `NLP Activity Classifier categorizes productive, fitness, sleep, and procrastination entries` — Passed (`"Deep coding session on React"`, `"coding"`, `"C++ systems debugging"`, `"REST API integration"`, `"Downstream pipeline debugging"`, `"studdy algorithms"`, `"Go for a morning run"`, `"Go to gym"`, `"Go to sleep"`, `"Short nap after lunch"`, `"Doomscrolling Instagram reels"`, `"Watching YouTube shorts"`)
   8. `All 19 themes (7 light + 12 dark) match across Header.tsx and index.css` — Passed
   9. `ChronoAnalytics math: computeTodayBreakdown, computeCustomRangeWindow, and smooth curves` — Passed
+  10. `DPAPI local backup middleware creates, verifies, prepares, and recovers database byte-for-byte` — Passed (verified `ProtectedData.Protect` / `Unprotect`, gzip, schema validation, SHA-256 exact match in isolated temp directory)
 
-## TypeScript & Production Bundle Verification
-- **Command:** `npm run lint` (`tsc --noEmit`)
-  - **Result:** Passed (Exit code `0`, 0 errors).
-- **Command:** `npm run build` (`tsc -b && vite build`)
-  - **Result:** Passed (Exit code `0`, `2383` modules transformed in `4.35s`, `dist/sw.js` injected with cache `time-tracker-offline-v6-42ac5f9701c93880`).
+## TypeScript & Production Build
+- `npm run lint` (`tsc --noEmit`) — Passed (0 errors).
+- `npm run build` (`tsc -b && vite build`) — Passed (`2383` modules transformed, `dist/sw.js` precaching verified).
 
-## Live Browser Verification (`http://127.0.0.1:5174/`)
-- **Pass 1 (Initial Verification, `1139x600`):**
-  - Verified light/dark theme switching (`Default Light`, `Gruvbox Material` light, `Default Dark`, `Gruvbox Material` dark) and Habit Tracker ↔ 24h Time Diary switching.
-  - Caught Habit Tracker header clipping of `Sign In` at `1139x600` (`BUG-012`) and `404` on `POST /api/local-backups` from older preview server process.
-- **Pass 2 (Post-Header Fix Verification, `1139x600`):**
-  - Verified dual-dot theme preview swatches across all 7 light themes in the dropdown.
-  - Verified `<header>` (`width=1113.16`, right edge `1121.16`) completely contains `Sign In` (`x=1030.47..1108.33`) under both `Default Light` and `Gruvbox Material` with zero clipping.
-  - Verified `Dial options -> Copy to Another Month...` defaults to **`January 2027`** from `December 2026` and keeps `Confirm Copy` disabled for 0 habits.
-  - Verified `24h Time Diary -> Analytics` renders Executive Performance Dashboard & all 4 SVG trend curves cleanly (`918.35px x 124.00px` each) with zero label overlap.
+## Live Interactive Browser E2E Verification (`http://127.0.0.1:5174/`)
+- **Habit Tracker E2E (`February 2029` / `March 2029`, cleaned up afterward):**
+  - Added `"Test QA Focus"` -> marked Day 1 `Done` -> `Monthly Analytics` updated to `1/28d` (`4% Total`).
+  - Added `"Test Milestone"` (Day 15) & `"Test Weekly"` (`1/3 Target`) -> toggled cleanly.
+  - `Copy to Another Month...` defaulted to `March 2029` -> copied -> snackbar `Copied 1 habit(s) to March 2029` -> verified `"Test QA Focus"` in `March 2029` at `0/31d` (`0%`).
+  - Deleted all isolated 2029 test entries and restored `December 2026`.
+- **24h Time Diary E2E (`2029-02-14`, cleaned up afterward):**
+  - Entered `"Deep coding session on React"` -> auto-classified **Productive** (`Exact match with keyword "coding"`).
+  - Saved `09:00–10:00 (60m)` -> Analytics `Today's Distribution (14/02/2029)` showed `Efficiency: 4%`, `Productive: 1h 0m (4% of 24h)`, 7-day trend `Total: 1h 0m | Avg: 0h 9m/d` with smooth curve.
+  - Deleted test block and restored `14/12/2026`.
+- **19 Themes, Modals & Responsive Verification:**
+  - Verified all **7 Light** (`Default Light`, `Legacy Light`, `Catppuccin`, `Everforest`, `Gruvbox Material`, `One Light`, `Solarized Light`) and all **12 Dark** (`Default Dark`, `Legacy Dark`, `Catppuccin`, `Dracula`, `Everforest`, `Gruvbox Material`, `Monokai`, `Nord`, `One Dark Pro`, `Tokyo Night`, `Solarized Dark`, `Vesper`) themes via live dropdown selection.
+  - Verified `ActivityEditorModal` 2×2 category grid (`227.16px` buttons, zero truncation).
+  - Verified `Export Report` (`Monthly` & `Daily` modes) and `App Security Lock` modals.
+  - Verified `390×844` mobile responsive layout (`TIME` wordmark visible, `380.83px <= 390px` zero horizontal overflow).
+  - Console errors: `0` reported by browser HUD; network HUD noted `POST /api/local-backups -> 404` from stale pre-restart preview server process.

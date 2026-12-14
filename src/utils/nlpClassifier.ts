@@ -263,7 +263,6 @@ const CATEGORY_RULES: CategoryRule[] = [
       'c++',
       'rust',
       'golang',
-      'go',
       'sql',
       'database',
       'dbms',
@@ -719,15 +718,27 @@ export function classifyActivityTitle(
 
   const words = cleanTitle.split(/[\s,._-]+/).filter(Boolean);
 
-  // 2a. Pass 1: Exact keyword / phrase match across all rules (highest confidence, beats fuzzy matches)
+  // 2a. Pass 1a: Multi-word exact phrase matches across all rules (beats single-word overlap e.g. "short nap" vs "shorts", "rest api" vs "rest")
   for (const rule of CATEGORY_RULES) {
     for (const kw of rule.keywords) {
-      const escapedKw = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const isShortToken = kw.length <= 3 && !kw.includes(' ');
-      const isExactMatch = isShortToken
-        ? new RegExp(`\\b${escapedKw}\\b`, 'i').test(cleanTitle)
-        : words.includes(kw) || (kw.includes(' ') && cleanTitle.includes(kw)) || (kw.length >= 5 && cleanTitle.includes(kw));
-      if (isExactMatch) {
+      if (!kw.includes(' ')) continue;
+      if (cleanTitle.includes(kw)) {
+        return {
+          category: rule.category,
+          confidence: 'high',
+          matchedKeyword: kw,
+          reason: `Exact match with phrase "${kw}"`,
+          priority: rule.priority,
+        };
+      }
+    }
+  }
+
+  // 2b. Pass 1b: Single-word exact token matches across all rules (handles "c++", avoids substring traps like "downstream"->"stream")
+  for (const rule of CATEGORY_RULES) {
+    for (const kw of rule.keywords) {
+      if (kw.includes(' ')) continue;
+      if (words.includes(kw)) {
         return {
           category: rule.category,
           confidence: 'high',

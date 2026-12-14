@@ -6,62 +6,45 @@
 
 ## BUG-001 · Critical (Privacy) — `data/local_db.json` in Historical Git Commits
 - **Area:** Git Repository History (`origin/main`)
-- **Status:** **Mitigated in `HEAD` (`a09edd2`), Historical Commits Pending User Approval**
-- **Details:** Earlier commits (`59ac8ad` and prior) on the public repository contain an earlier `data/local_db.json` snapshot. `data/local_db.json` is now removed from `HEAD` and `.gitignore`-protected. Rewriting history or changing repo visibility requires explicit user approval.
+- **Status:** **Repo Switched to Private; Cleaned History Prepared & Audited (Awaiting Force-Push Approval)**
+- **Details:** `https://github.com/sumitkumarsk010105-ux/TIME` was made **Private**. An isolated clean clone (`scratch/time-clean-history`) removed `data/local_db.json` from every historical commit (`ZERO` `local_db` objects remaining; tree matches `HEAD`). Awaiting explicit approval to force-push and later switch back to Public.
 
 ## BUG-002 · High — Copy Month Dec→Jan Year Rollover, Empty Dial Fallback & Cache Mutation
-- **Area:** `src/components/CopyMonthDialog.tsx`, `src/utils/storage.ts`, `src/App.tsx`
-- **Status:** **Fixed & Verified**
-- **Details:** Added `getDefaultCopyTarget` (`Dec -> Jan next year`), `buildCopiedHabits` (deep-cloned logs, unique IDs, blank log initialization), same-month & empty-count guards, explicit `copyTargetHabits !== null` check, non-blocking `UndoSnackbar` feedback, and `monthSyncNonce` multi-month DB sync.
+- **Status:** **Fixed & E2E Verified** (`February 2029` -> `March 2029`)
 
 ## BUG-003 · Medium — `DayDetailModal` Pre-Creation Check Ignored Month & Timestamp Format
-- **Area:** `src/components/DayDetailModal.tsx`, `src/App.tsx`
-- **Status:** **Fixed & Verified**
-- **Details:** Passed `monthKey` and switched to `getEffectiveCellStatus` + `parseCreationDate`.
+- **Status:** **Fixed & E2E Verified** (`Day 1 Schedule`)
 
 ## BUG-004 · Medium — `TimelineView` UTC Date Shifting & Sticky Drag State
-- **Area:** `src/components/timelog/TimelineView.tsx`
 - **Status:** **Fixed & Verified**
-- **Details:** Switched `handlePrevDay`, `handleNextDay`, and `handleToday` to local `getTodayDateString` + explicit local `Y/M/D` arithmetic, and added `window` `mouseup`/`blur` listeners while `dragState` is active.
 
-## BUG-005 · Low/Medium — `ActivityEditorModal` Category Grid, Time Clamp & Blocking Alert
+## BUG-005 · Low/Medium — `ActivityEditorModal` Category Grid, Ellipsis Truncation & Blocking Alert
 - **Area:** `src/components/timelog/ActivityEditorModal.tsx`
-- **Status:** **Fixed & Verified**
-- **Details:** Updated category grid to `grid-cols-2 sm:grid-cols-4`, auto-bumped `endMinute` when `startMinute >= endMinute`, and replaced blocking `window.alert()` with inline conflict highlighting.
+- **Status:** **Fixed & Browser Verified**
+- **Details:** Initial 4-column desktop row truncated labels (`Fitness & ...`, `Sleep & Re...`, `Procrastin...`) at `~110px`. Updated to 2×2 `grid-cols-2` (`227px` wide per button) — all 4 labels display cleanly with zero truncation.
 
 ## BUG-006 · Medium — `ChronoAnalytics` Custom Range Timezone, Picker Color Scheme & Curves
-- **Area:** `src/components/timelog/ChronoAnalytics.tsx`, `src/utils/analyticsMath.ts`
-- **Status:** **Fixed & Verified**
-- **Details:** Anchored custom date diffs to `T12:00:00`, replaced hardcoded dark date picker scheme with `[color-scheme:light] dark:[color-scheme:dark]`, guarded 14/30-day label collisions, and upgraded polylines to monotone cubic Hermite splines (`buildSmoothCurvePaths`).
+- **Status:** **Fixed & E2E Verified**
 
 ## BUG-007 · Low — `PdfExportModal` Year Validation & `PrintableReport` Empty Daily Table
-- **Area:** `src/components/PdfExportModal.tsx`, `src/components/PrintableReport.tsx`
-- **Status:** **Fixed & Verified**
-- **Details:** Clamped `selectedYear` (`1970..9999`) and added an empty-state row to the daily/range report table.
+- **Status:** **Fixed & Browser Verified**
 
 ## BUG-008 · Low — Mobile Header `TIME` Wordmark Contrast in Light Mode
-- **Area:** `src/components/Header.tsx`
-- **Status:** **Fixed & Verified**
-- **Details:** Replaced pale `#FAD591` text on light card background with the readable desktop gold gradient.
+- **Status:** **Fixed & Mobile Verified (`390×844`)**
 
 ## BUG-009 · Info — Multi-Month Sync Hydration on Pull / Login
-- **Area:** `src/App.tsx`
-- **Status:** **Fixed & Verified**
-- **Details:** `pullFromLocalDb` and `onLoginSuccess` now hydrate all months in `monthsData` via `saveMonthData` instead of only the active month.
+- **Status:** **Fixed**
 
-## BUG-010 · Limitation — Windows Taskbar Icon Verification
-- **Area:** Native Windows Desktop
-- **Status:** **Reserved for Codex**
-- **Details:** Native Windows taskbar shortcut/pin verification requires desktop shell interaction outside the browser sandbox.
+## BUG-010 · Limitation — Windows Taskbar Icon & `chrome-devtools-mcp` Chrome Binary
+- **Area:** Native Windows Desktop / `chrome-devtools-mcp`
+- **Status:** **Documented**
+- **Details:** `chrome-devtools-mcp` requires `chrome.exe` on default Windows paths (Microsoft Edge is installed instead); browser E2E testing was performed with built-in browser automation. Windows taskbar icon verification remains reserved for Codex.
 
-## BUG-011 · High — `nlpClassifier` False Positive (`"coding"` matched `"boring"` as Procrastination) & Unescaped RegExp
+## BUG-011 · High — `nlpClassifier` False Positives (`"coding"` -> `"boring"`, `"go"` -> `"Go to gym"`, `C++` RegExp)
 - **Area:** `src/utils/nlpClassifier.ts`
-- **Status:** **Fixed & Verified**
-- **Details:** Single-pass matching caused Levenshtein distance `2` against `"boring"` (priority `100` waste) to override exact keyword `"coding"` (priority `95` prod). Refactored to 3-pass matching (exact across all rules -> repeat/vowel phonetic -> strict Levenshtein) and escaped RegExp metacharacters in custom shortcuts (e.g., `"C++"`).
+- **Status:** **Fixed & Audited (`tests/core.test.mjs` + E2E Verified)**
+- **Details:** Refactored to 4-pass matching (multi-word phrase -> single-word token -> repeat/vowel phonetic -> strict Levenshtein), escaped RegExp metacharacters (`C++`), and removed bare `"go"` from `prod` so `"Go to gym"`, `"Go for a morning run"`, and `"Go to sleep"` classify accurately.
 
 ## BUG-012 · Medium — Habit Tracker Desktop Header Clipping (`1139px`) & Pre-Restart Preview Middleware `404`
-- **Area:** `src/components/Header.tsx`, Local Preview Server Process (`127.0.0.1:5174`)
-- **Status:** **Header Fixed & Verified in Browser; Server Restart Needed for `/api/local-backups`**
-- **Details:**
-  1. At `1139x600`, Habit Tracker header controls clipped `Sign In` off the right edge under `Default Light` and `Gruvbox Material`. Fixed with responsive `xl:` spacing and `flex-wrap lg:flex-nowrap`, verified in browser (`Sign In` `x=1030.47..1108.33` cleanly inside `1121.16` banner).
-  2. Live browser HUD observed `POST /api/local-backups -> 404` from the already-running `vite preview` server process started before `backupMiddleware` was added; restarting the background server process loads the middleware from `vite-plugin-local-db.ts`.
+- **Status:** **Header Fixed & Verified; Server Restart Pending for `/api/local-backups`**
+- **Details:** `Sign In` clipping fixed (`x=1030.47..1108.33` inside `1121.16` banner). Stale `127.0.0.1:5174` process still returns `404` on `/api/local-backups` until restarted; DPAPI middleware verified independently via isolated HTTP test (`tests/core.test.mjs` #10).

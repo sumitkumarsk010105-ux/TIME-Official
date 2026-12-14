@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import http from 'node:http';
+import { createHash } from 'node:crypto';
 import jitiModule from 'jiti';
 const createJiti = jitiModule.createJiti ?? jitiModule;
 
@@ -34,6 +37,7 @@ const dailyTargets = await jiti.import('../src/utils/dailyTargets.ts');
 const timelogStorage = await jiti.import('../src/utils/timelogStorage.ts');
 const nlpClassifier = await jiti.import('../src/utils/nlpClassifier.ts');
 const analyticsMath = await jiti.import('../src/utils/analyticsMath.ts');
+const localBackups = await jiti.import('../local-backups.ts');
 
 test('Copy Month defaults roll over December to January of next year', () => {
   assert.deepEqual(storage.getDefaultCopyTarget(2026, 11), {
@@ -194,6 +198,9 @@ test('24h Time Diary formatting, local date, split, and merge calculations are e
 test('NLP Activity Classifier categorizes productive, fitness, sleep, and procrastination entries', () => {
   assert.equal(nlpClassifier.classifyActivityTitle('Deep coding session on React', []).category, 'prod');
   assert.equal(nlpClassifier.classifyActivityTitle('coding', []).category, 'prod');
+  assert.equal(nlpClassifier.classifyActivityTitle('C++ systems debugging', []).category, 'prod');
+  assert.equal(nlpClassifier.classifyActivityTitle('REST API integration', []).category, 'prod');
+  assert.equal(nlpClassifier.classifyActivityTitle('Downstream pipeline debugging', []).category, 'prod');
   assert.equal(nlpClassifier.classifyActivityTitle('studdy algorithms', []).category, 'prod');
   assert.equal(
     nlpClassifier.classifyActivityTitle('C++ practice', [
@@ -202,8 +209,13 @@ test('NLP Activity Classifier categorizes productive, fitness, sleep, and procra
     'prod'
   );
   assert.equal(nlpClassifier.classifyActivityTitle('Morning gym workout', []).category, 'fitness');
+  assert.equal(nlpClassifier.classifyActivityTitle('Go for a morning run', []).category, 'fitness');
+  assert.equal(nlpClassifier.classifyActivityTitle('Go to gym', []).category, 'fitness');
   assert.equal(nlpClassifier.classifyActivityTitle('Night sleep recovery', []).category, 'sleep');
+  assert.equal(nlpClassifier.classifyActivityTitle('Go to sleep', []).category, 'sleep');
+  assert.equal(nlpClassifier.classifyActivityTitle('Short nap after lunch', []).category, 'sleep');
   assert.equal(nlpClassifier.classifyActivityTitle('Doomscrolling Instagram reels', []).category, 'waste');
+  assert.equal(nlpClassifier.classifyActivityTitle('Watching YouTube shorts', []).category, 'waste');
 });
 
 test('All 19 themes (7 light + 12 dark) match across Header.tsx and index.css', () => {
@@ -307,4 +319,100 @@ test('ChronoAnalytics math: computeTodayBreakdown, computeCustomRangeWindow, and
   );
   assert.ok(smooth.linePath.startsWith('M 55.0 80.0 C '));
   assert.ok(smooth.areaPath.endsWith('L 355,85 Z'));
+});
+
+test('DPAPI local backup middleware creates, verifies, prepares, and recovers database byte-for-byte', async (t) => {
+  if (process.platform !== 'win32') {
+    t.skip('DPAPI encrypted local backups require Windows');
+    return;
+  }
+
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'time-backup-test-'));
+  const prevLocalAppData = process.env.LOCALAPPDATA;
+  const projectDir = path.join(tmpRoot, 'project');
+  const backupDir = path.join(tmpRoot, 'backups');
+  const appDataDir = path.join(tmpRoot, 'appdata');
+  fs.mkdirSync(projectDir, { recursive: true });
+  fs.mkdirSync(backupDir, { recursive: true });
+  fs.mkdirSync(appDataDir, { recursive: true });
+
+  const dbPath = path.join(projectDir, 'local_db.json');
+  const originalDb = JSON.stringify({
+    users: {
+      testuser: {
+        id: 'u-test-1',
+        username: 'TestUser',
+        createdAt: 1700000000000,
+        data: { habits: [], logs: {}, weeklyTasks: [], deadlines: [], timelog_activities: {}, customSubjects: [], profile: null },
+      },
+    },
+  });
+  fs.writeFileSync(dbPath, originalDb, 'utf8');
+  const originalHash = createHash('sha256').update(originalDb).digest('hex');
+
+  process.env.LOCALAPPDATA = appDataDir;
+  let server;
+  try {
+    const middleware = localBackups.makeBackupMiddleware(projectDir, dbPath);
+    server = http.createServer((req, res) => middleware(req, res, () => {
+      res.writeHead(404);
+      res.end();
+    }));
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const port = server.address().port;
+    const origin = `http://127.0.0.1:${port}`;
+
+    const post = async (payload) => {
+      const response = await fetch(`${origin}/api/local-backups`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Origin': origin,
+          'Sec-Fetch-Site': 'same-origin',
+        },
+        body: JSON.stringify(payload),
+      });
+      return { status: response.status, json: await response.json() };
+    };
+
+    const browserSnapshot = {
+      local: { radial_theme: 'light', radial_light_theme: 'gruvbox' },
+      stores: { radial_months: [], chrono_timelogs: [], app_preferences: [] },
+    };
+
+    // 1. Point test settings to isolated temp backupDir
+    const settingsRes = await post({ action: 'settings', location: backupDir, retention: 5 });
+    assert.equal(settingsRes.status, 200);
+
+    // 2. Create manual encrypted DPAPI backup
+    const manualRes = await post({ action: 'manual', day: '2026-12-14', browser: browserSnapshot });
+    assert.equal(manualRes.status, 200);
+    assert.equal(manualRes.json.files.length, 1);
+    const createdBackupName = manualRes.json.files[0].name;
+
+    // 3. Simulate database overwrite/loss, then prepare + commit restore from encrypted backup
+    fs.writeFileSync(dbPath, '{"users":{}}', 'utf8');
+    const prepareRes = await post({
+      action: 'prepare',
+      name: createdBackupName,
+      day: '2026-12-14',
+      browser: browserSnapshot,
+    });
+    assert.equal(prepareRes.status, 200);
+    assert.ok(prepareRes.json.token);
+    assert.deepEqual(prepareRes.json.browser, browserSnapshot);
+
+    const commitRes = await post({ action: 'commit', token: prepareRes.json.token });
+    assert.equal(commitRes.status, 200);
+    assert.equal(commitRes.json.success, true);
+
+    const recoveredDb = fs.readFileSync(dbPath, 'utf8');
+    const recoveredHash = createHash('sha256').update(recoveredDb).digest('hex');
+    assert.equal(recoveredHash, originalHash);
+  } finally {
+    if (server) await new Promise((resolve) => server.close(resolve));
+    if (prevLocalAppData === undefined) delete process.env.LOCALAPPDATA;
+    else process.env.LOCALAPPDATA = prevLocalAppData;
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
 });

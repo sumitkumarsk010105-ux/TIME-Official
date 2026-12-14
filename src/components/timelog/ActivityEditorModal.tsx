@@ -231,7 +231,7 @@ export const ActivityEditorModal: React.FC<ActivityEditorModalProps> = ({
                 </span>
               )}
             </label>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               {(Object.keys(CATEGORIES) as CategoryId[]).map((catId) => {
                 const cat = CATEGORIES[catId];
                 const isSelected = category === catId;
