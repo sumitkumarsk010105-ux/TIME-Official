@@ -7,8 +7,14 @@ import { formatMonthKey, getDaysInMonth, loadMonthData } from './storage';
 import { PrintableReport } from '../components/PrintableReport';
 import type { ExportReportConfig } from '../components/PdfExportModal';
 import clockLogo from '../assets/logo.png?inline';
-import { loadDailyTargets, targetLabel, targetStatus } from './dailyTargets';
+import {
+  evaluateCategoryStatus,
+  getTargetUserScope,
+  loadDailyTargets,
+  targetLabel,
+} from './dailyTargets';
 import type { DailyTargets } from './dailyTargets';
+import { isLocalDesktopRuntime } from './runtimeEnv';
 
 export const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -64,8 +70,19 @@ function dataUriToBase64(dataUri: string): string {
  * Shared jsPDF generator for the 24-Hour Time Diary & Consistency Matrix (Landscape A4).
  * Reused by both ChronoAnalytics ("Export PDF") and the automated monthly email sender.
  */
+function resolveActiveDailyTargets(): DailyTargets {
+  try {
+    const rawUser = localStorage.getItem('radial_auth_user');
+    const savedUser = rawUser ? JSON.parse(rawUser) : null;
+    const scope = getTargetUserScope(savedUser, isLocalDesktopRuntime());
+    return loadDailyTargets(scope);
+  } catch {
+    return loadDailyTargets();
+  }
+}
+
 export async function buildTimeDiaryPdfDocument(input: TimeDiaryPdfInput) {
-  const targets = input.targets ?? loadDailyTargets();
+  const targets = input.targets ?? resolveActiveDailyTargets();
   const { default: jsPDF } = await import('jspdf');
   const doc = new jsPDF({
     orientation: 'landscape',
@@ -155,11 +172,19 @@ export async function buildTimeDiaryPdfDocument(input: TimeDiaryPdfInput) {
     const category = (['prod', 'fitness', 'sleep', 'waste'] as const)[idx];
     const total = [input.totalProd, input.totalFitness, input.totalSleep, input.totalWaste][idx];
     const minutesPerDay = Math.round(total / Math.max(1, input.dayCount));
-    const status = targetStatus(category, minutesPerDay, targets);
-    const result = category === 'waste' ? (status === 'above' ? 'Over limit' : 'Within limit')
-      : status === 'within' ? 'In range' : status === 'above' ? 'Above target' : 'Below target';
+    const configuredLabel = targetLabel(category, targets);
+    const evaluated = evaluateCategoryStatus(category, minutesPerDay, targets);
     doc.setFontSize(7);
-    doc.text(`${targetLabel(category, targets)} / day · ${result}`, cx + 4, cardY + 20.5);
+    if (configuredLabel && evaluated) {
+      doc.text(`${configuredLabel} / day · ${evaluated.pdfLabel}`, cx + 4, cardY + 20.5);
+    } else {
+      const pctOfDay = Math.round((minutesPerDay / 1440) * 100);
+      doc.text(
+        input.dayCount === 1 ? `${pctOfDay}% of 24h` : `${fmtHours(minutesPerDay)} / day avg · ${pctOfDay}% of 24h`,
+        cx + 4,
+        cardY + 20.5
+      );
+    }
   });
 
   // 3. Multi-Day Ledger Matrix Table
@@ -334,6 +359,7 @@ export async function generateTimeDiaryMonthlyPdfBase64(params: {
   year: number;
   monthIndex: number;
   userName: string;
+  targets?: DailyTargets;
 }): Promise<GeneratedPdfAttachment> {
   const { year, monthIndex, userName } = params;
   const daysInMonth = getDaysInMonth(year, monthIndex);
@@ -397,6 +423,7 @@ export async function generateTimeDiaryMonthlyPdfBase64(params: {
     totalWaste,
     activities: allMonthActivities,
     dayCount: daysInMonth,
+    targets: params.targets ?? resolveActiveDailyTargets(),
   });
 
   const dataUri = doc.output('datauristring');

@@ -2,7 +2,20 @@
 
 All notable engineering, quality, security, privacy, and UI/UX updates for **TIME**.
 
-## [Unreleased — Security Hardening, Public Browser Split, Extended E2E & UI Polish]
+## [Unreleased — Personalised Daily Targets, Analytics Graph Precision & Security Hardening]
+### Personalised Daily Targets & Threshold Engine
+- **Optional Per-User Targets (`dailyTargets.ts`, `DailyTargetsEditor.tsx`, `TargetSetupModal.tsx`, `App.tsx`)**:
+  - Replaced hardcoded defaults for new users with `EMPTY_DAILY_TARGETS` (`null` per category) while preserving existing explicitly saved targets via one-time migration (`time_daily_targets_migrated_v1`).
+  - Added onboarding prompt (`TargetSetupModal`) with `Save Preferences` & `Skip for Now`, plus **Data Settings → Daily Targets** editing (`Hours` + `Minutes` inputs, per-category opt-in checkboxes, `min <= max` / `<= 24h` validation, `Reset Targets`).
+  - Scoped target persistence by account/profile (`getTargetUserScope`) and synced `dailyTargets` + `targetsPrompted` across `backupSchema.ts`, `localSync.ts`, `pdfGenerators.ts`, and `emailReportService.ts`.
+  - Preserved original category and status badge names/icons/colors, including the `0m` Procrastination limit rule (`0m => Disciplined`, `>= 1m => Distracted`).
+
+### Analytics Graph Labels & Swiss Minimalist Precision
+- **Axis Formatting & Responsive Geometry (`analyticsMath.ts`, `ChronoAnalytics.tsx`)**:
+  - Upgraded `24h` graphs to display all 24 full ticks (`00:00..23:00` default, `12 AM..11 PM` in `12h` mode) and multi-day graphs to render every date in `DD MMM` (or `DD MMM YYYY` when crossing years).
+  - Increased SVG axis font sizing, contrast via CSS theme variables (`--border-paper`, `--ink-secondary`, `--card-paper`), plot height (`148px` viewBox), and horizontal scroll support to prevent label overlap across all 19 themes.
+  - Clamped monotone Hermite spline control points (`buildSmoothCurvePaths`) within plot bounds, fixed hover + click/tap tooltip pinning, and omitted target reference lines/bands when a category is unconfigured or in hourly `24h` mode.
+
 ### Security & Privacy Architecture
 - **Public Web vs Desktop Separation (`src/utils/runtimeEnv.ts`, `vite.config.ts`, `vercel.json`)**:
   - Added runtime/compile-time `isLocalDesktopRuntime()` and `VITE_PUBLIC_WEB` / `VERCEL` detection so public static deployments tree-shake desktop-only auth/SMTP/backup branches at build time and emit **zero** `/api/*` requests.
@@ -23,7 +36,7 @@ All notable engineering, quality, security, privacy, and UI/UX updates for **TIM
 - **Lock Screen & Timeline Refinements (`SecurityLockScreen.tsx`, `TimelineView.tsx`)**: Changed Lock Screen clock container to a clean borderless circular frame matching `/time-clock.svg`; refined `<= 25m` Timeline blocks to prevent vertical border text clipping.
 
 ### Verification & Documentation
-- Expanded test coverage to **11/11** unit/integration tests (`tests/core.test.mjs`) and **10/10** Playwright E2E checks across `tests/e2e.playwright.mjs` and `tests/e2e-extended.test.mjs` (covering Habit Tracker, Copy Month matrix, 24h Time Diary, NLP, Analytics math/curves, Custom Daily Targets, `PrintableReport` Monthly/Daily PDF combinations + vector `jsPDF` stream decoding, all 19 themes, responsive layouts, two-profile isolation, JSON backup export/import, and offline PWA mode).
+- Expanded test coverage to **11/11** unit/integration tests (`tests/core.test.mjs`) and **9/9** Playwright E2E subtests (**22/22** TAP test results overall) across `tests/e2e.playwright.mjs` and `tests/e2e-extended.test.mjs` (covering Habit Tracker, Copy Month matrix, 24h Time Diary, NLP, Analytics math/curves, Personalised Daily Targets onboarding/isolation/validation/0m limit, `PrintableReport` Monthly/Daily PDF combinations + vector `jsPDF` stream decoding, all 19 themes, responsive layouts, desktop account switching, two-profile isolation, JSON backup export/import, and offline PWA mode).
 - Replaced template `README.md` with public documentation covering features, privacy guarantees, storage limitations, local backup/restore, installation, and known limitations.
 
 ## [Phases 2–5 & NLP Audit — Functional Fixes, Analytics Math, Swiss UI & QA Docs] (`c9a7de5`, `4b7929b`)

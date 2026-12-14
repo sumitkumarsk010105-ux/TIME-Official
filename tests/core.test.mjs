@@ -142,24 +142,92 @@ test('Month calendar days handle leap years and standard months accurately', () 
   assert.equal(storage.formatMonthKey(2027, 0), '2027-01');
 });
 
-test('Daily Targets validation, labels, and status thresholds work accurately', () => {
+test('Daily Targets: unconfigured start, per-user scoping, legacy migration, validation & exact status thresholds', () => {
+  localStorage.clear();
+
+  // Brand-new users start unconfigured (never silently assigned hardcoded defaults)
+  assert.deepEqual(dailyTargets.loadDailyTargets('user:fresh'), dailyTargets.EMPTY_DAILY_TARGETS);
+  assert.equal(dailyTargets.targetLabel('prod', dailyTargets.EMPTY_DAILY_TARGETS), null);
+  assert.equal(dailyTargets.targetStatus('prod', 300, dailyTargets.EMPTY_DAILY_TARGETS), 'unconfigured');
+  assert.equal(dailyTargets.evaluateCategoryStatus('prod', 300, dailyTargets.EMPTY_DAILY_TARGETS), null);
+  assert.equal(dailyTargets.hasCompletedTargetSetup('user:fresh'), false);
+
+  // Skip marks setup completed without inventing target values
+  dailyTargets.markTargetSetupCompleted('user:fresh');
+  assert.equal(dailyTargets.hasCompletedTargetSetup('user:fresh'), true);
+  assert.deepEqual(dailyTargets.loadDailyTargets('user:fresh'), dailyTargets.EMPTY_DAILY_TARGETS);
+
+  // Per-user isolation: Alice configures Prod only, Bob stays completely empty
+  dailyTargets.saveDailyTargets({ prod: { min: 300, max: 420 }, fitness: null, sleep: null, waste: null }, 'user:alice');
+  assert.deepEqual(dailyTargets.loadDailyTargets('user:alice').prod, { min: 300, max: 420 });
+  assert.equal(dailyTargets.loadDailyTargets('user:alice').fitness, null);
+  assert.deepEqual(dailyTargets.loadDailyTargets('user:bob'), dailyTargets.EMPTY_DAILY_TARGETS);
+
+  // Legacy migration preserves explicit pre-existing saved targets for the active user only
+  localStorage.clear();
+  localStorage.setItem(dailyTargets.DAILY_TARGETS_KEY, JSON.stringify(dailyTargets.DEFAULT_DAILY_TARGETS));
+  assert.deepEqual(dailyTargets.loadDailyTargets('guest').prod, { min: 420, max: 600 });
+  assert.equal(localStorage.getItem(dailyTargets.DAILY_TARGETS_KEY), null);
+  assert.deepEqual(dailyTargets.loadDailyTargets('user:newcomer'), dailyTargets.EMPTY_DAILY_TARGETS);
+
+  // Validation: ranges and hours+minutes parts
   assert.equal(dailyTargets.validTargetRange({ min: 420, max: 600 }), true);
   assert.equal(dailyTargets.validTargetRange({ min: 601, max: 600 }), false);
   assert.equal(dailyTargets.validTargetRange({ min: -1, max: 100 }), false);
   assert.equal(dailyTargets.validTargetRange({ min: 0, max: 1441 }), false);
+  assert.equal(dailyTargets.durationPartsToMinutes('24', '0').minutes, 1440);
+  assert.equal(dailyTargets.durationPartsToMinutes('24', '1').valid, false);
+  assert.equal(dailyTargets.durationPartsToMinutes('-1', '0').valid, false);
+  assert.equal(dailyTargets.durationPartsToMinutes('1', '60').valid, false);
+  assert.equal(dailyTargets.durationPartsToMinutes('1.5', '0').valid, false);
 
-  const targets = dailyTargets.DEFAULT_DAILY_TARGETS;
-  assert.equal(dailyTargets.targetLabel('prod', targets), '7h – 10h');
-  assert.equal(dailyTargets.targetLabel('waste', targets), '< 30m');
-  assert.equal(dailyTargets.targetStatus('prod', 450, targets), 'within');
-  assert.equal(dailyTargets.targetStatus('prod', 300, targets), 'below');
-  assert.equal(dailyTargets.targetStatus('prod', 650, targets), 'above');
-  assert.equal(dailyTargets.targetStatus('waste', 29, targets), 'below');
-  assert.equal(dailyTargets.targetStatus('waste', 30, targets), 'above');
-  assert.equal(
-    dailyTargets.targetStatus('waste', 0, { ...targets, waste: { min: 0, max: 0 } }),
-    'below'
-  );
+  const customTargets = {
+    prod: { min: 360, max: 480 },
+    fitness: { min: 45, max: 90 },
+    sleep: { min: 420, max: 540 },
+    waste: { min: 0, max: 30 },
+  };
+  assert.equal(dailyTargets.targetLabel('prod', customTargets), '6h – 8h');
+  assert.equal(dailyTargets.targetLabel('fitness', customTargets), '45m – 1h 30m');
+  assert.equal(dailyTargets.targetLabel('waste', customTargets), '< 30m');
+
+  // Exact Productive transitions (Under < min, Baseline min..max, Elite max+1..max+180, Beast > max+180)
+  assert.equal(dailyTargets.evaluateCategoryStatus('prod', 359, customTargets)?.cardBadge, '⚠ Under');
+  assert.equal(dailyTargets.evaluateCategoryStatus('prod', 360, customTargets)?.cardBadge, '✓ Baseline');
+  assert.equal(dailyTargets.evaluateCategoryStatus('prod', 480, customTargets)?.cardBadge, '✓ Baseline');
+  assert.equal(dailyTargets.evaluateCategoryStatus('prod', 481, customTargets)?.cardBadge, '★ Elite');
+  assert.equal(dailyTargets.evaluateCategoryStatus('prod', 660, customTargets)?.cardBadge, '★ Elite');
+  assert.equal(dailyTargets.evaluateCategoryStatus('prod', 661, customTargets)?.trendBadge, '⚡ Beast Mode');
+
+  // Exact Fitness transitions
+  assert.equal(dailyTargets.evaluateCategoryStatus('fitness', 44, customTargets)?.cardBadge, '• Light');
+  assert.equal(dailyTargets.evaluateCategoryStatus('fitness', 45, customTargets)?.cardBadge, '✓ Optimal');
+  assert.equal(dailyTargets.evaluateCategoryStatus('fitness', 90, customTargets)?.trendBadge, '✓ In Range');
+  assert.equal(dailyTargets.evaluateCategoryStatus('fitness', 91, customTargets)?.cardBadge, '⚡ High');
+
+  // Exact Sleep transitions
+  assert.equal(dailyTargets.evaluateCategoryStatus('sleep', 419, customTargets)?.cardBadge, '⚠ Debt');
+  assert.equal(dailyTargets.evaluateCategoryStatus('sleep', 420, customTargets)?.cardBadge, '✓ Optimal');
+  assert.equal(dailyTargets.evaluateCategoryStatus('sleep', 540, customTargets)?.trendBadge, '✓ In Range');
+  assert.equal(dailyTargets.evaluateCategoryStatus('sleep', 541, customTargets)?.cardBadge, '💤 Excess');
+
+  // Exact Procrastination transitions (limit = 30m)
+  assert.equal(dailyTargets.evaluateCategoryStatus('waste', 29, customTargets)?.cardBadge, '✓ Disciplined');
+  assert.equal(dailyTargets.evaluateCategoryStatus('waste', 30, customTargets)?.cardBadge, '⚠ Distracted');
+  assert.equal(dailyTargets.evaluateCategoryStatus('waste', 60, customTargets)?.cardBadge, '⚠ Distracted');
+  assert.equal(dailyTargets.evaluateCategoryStatus('waste', 61, customTargets)?.cardBadge, '☣ Brain Rot');
+  assert.equal(dailyTargets.evaluateCategoryStatus('waste', 120, customTargets)?.cardBadge, '☣ Brain Rot');
+  assert.equal(dailyTargets.evaluateCategoryStatus('waste', 121, customTargets)?.cardBadge, '☠ Zombie');
+
+  // Zero-minute Procrastination limit boundary exception
+  const zeroWaste = { ...customTargets, waste: { min: 0, max: 0 } };
+  assert.equal(dailyTargets.targetLabel('waste', zeroWaste), '0m');
+  assert.equal(dailyTargets.evaluateCategoryStatus('waste', 0, zeroWaste)?.cardBadge, '✓ Disciplined');
+  assert.equal(dailyTargets.evaluateCategoryStatus('waste', 1, zeroWaste)?.cardBadge, '⚠ Distracted');
+  assert.equal(dailyTargets.evaluateCategoryStatus('waste', 30, zeroWaste)?.cardBadge, '⚠ Distracted');
+  assert.equal(dailyTargets.evaluateCategoryStatus('waste', 31, zeroWaste)?.cardBadge, '☣ Brain Rot');
+  assert.equal(dailyTargets.evaluateCategoryStatus('waste', 90, zeroWaste)?.cardBadge, '☣ Brain Rot');
+  assert.equal(dailyTargets.evaluateCategoryStatus('waste', 91, zeroWaste)?.cardBadge, '☠ Zombie');
 });
 
 test('24h Time Diary formatting, local date, split, and merge calculations are exact', () => {
@@ -309,17 +377,32 @@ test('ChronoAnalytics math: computeTodayBreakdown, computeCustomRangeWindow, and
 
   const smooth = analyticsMath.buildSmoothCurvePaths(
     [
-      { x: 55, y: 80 },
-      { x: 155, y: 20 },
-      { x: 255, y: 80 },
+      { x: 55, y: 106 },
+      { x: 155, y: 22 },
+      { x: 255, y: 106 },
       { x: 355, y: 40 },
     ],
     55,
     355,
-    85
+    106,
+    22
   );
-  assert.ok(smooth.linePath.startsWith('M 55.0 80.0 C '));
-  assert.ok(smooth.areaPath.endsWith('L 355,85 Z'));
+  assert.ok(smooth.linePath.startsWith('M 55.0 106.0 C '));
+  assert.ok(smooth.areaPath.endsWith('L 355,106 Z'));
+  // Every Bezier Y coordinate must remain strictly inside [22, 106] (zero vertical overshoot)
+  const yNums = [...smooth.linePath.matchAll(/(-?\d+\.\d+)\s+(-?\d+\.\d+)/g)].map((m) => Number(m[2]));
+  for (const yVal of yNums) {
+    assert.ok(yVal >= 22 && yVal <= 106, `Curve point Y ${yVal} overshot bounds [22, 106]`);
+  }
+
+  // Hourly & Multi-day axis formatters
+  assert.equal(analyticsMath.formatHourlyAxisLabel(0, '24h'), '00:00');
+  assert.equal(analyticsMath.formatHourlyAxisLabel(14, '24h'), '14:00');
+  assert.equal(analyticsMath.formatHourlyAxisLabel(23, '24h'), '23:00');
+  assert.equal(analyticsMath.formatHourlyAxisLabel(0, '12h'), '12 AM');
+  assert.equal(analyticsMath.formatHourlyAxisLabel(13, '12h'), '1 PM');
+  assert.equal(analyticsMath.formatMultiDayAxisLabel('2026-11-15', false), '15 Nov');
+  assert.equal(analyticsMath.formatMultiDayAxisLabel('2026-12-31', true), '31 Dec 2026');
 });
 
 test('DPAPI local backup middleware creates, verifies, prepares, and recovers database byte-for-byte', async (t) => {

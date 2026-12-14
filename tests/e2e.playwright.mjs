@@ -2,12 +2,35 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { chromium } from 'playwright';
 
 const BASE_URL = 'http://127.0.0.1:5174/';
 const SCREENSHOT_DIR =
   'C:/Users/HP/.gemini/antigravity/brain/bc8abe74-3928-45da-b0cd-ed4793b31a27/scratch/screenshots';
 fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
+
+async function dismissInitialTargetSetupIfPresent(page) {
+  const skipBtn = page.getByRole('button', { name: 'Skip for Now' });
+  if (await skipBtn.isVisible().catch(() => false)) {
+    await skipBtn.click();
+    await skipBtn.waitFor({ state: 'hidden' });
+  }
+}
+
+function decodePdfStrings(pdfBuf) {
+  const raw = pdfBuf.toString('latin1');
+  let decoded = raw;
+  for (const m of raw.matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)) {
+    const buf = Buffer.from(m[1], 'latin1');
+    try {
+      decoded += '\n' + zlib.inflateSync(buf).toString('latin1');
+    } catch {}
+  }
+  return [...decoded.matchAll(/\(([^()]*)\)\s*Tj|\[([^\]]+)\]\s*TJ/g)].map((m) =>
+    (m[1] || m[2]).replace(/\)\s*-?\d+(?:\.\d+)?\s*\(/g, '')
+  );
+}
 
 async function createIsolatedContext(browser, viewport = { width: 1440, height: 900 }) {
   const context = await browser.newContext({ viewport, acceptDownloads: true });
@@ -42,6 +65,7 @@ test('TIME Comprehensive Playwright E2E Suite', { timeout: 180000 }, async (t) =
 
       try {
         await page.goto(BASE_URL, { waitUntil: 'networkidle' });
+        await dismissInitialTargetSetupIfPresent(page);
         await page.waitForSelector('header');
 
         // Ensure Habit Tracker mode is active
@@ -184,6 +208,9 @@ test('TIME Comprehensive Playwright E2E Suite', { timeout: 180000 }, async (t) =
 
       try {
         await page.goto(BASE_URL, { waitUntil: 'networkidle' });
+        await page.getByText('Personalise Daily Targets').waitFor({ state: 'visible' });
+        await page.getByRole('button', { name: 'Skip for Now' }).click();
+        await page.getByText('Personalise Daily Targets').waitFor({ state: 'hidden' });
         await page.getByRole('button', { name: '24h Time Diary' }).first().click();
 
         // Test NLP classification cases live in ActivityEditorModal
@@ -239,21 +266,34 @@ test('TIME Comprehensive Playwright E2E Suite', { timeout: 180000 }, async (t) =
         await page.getByText(/Overlap detected/i).waitFor({ state: 'hidden' });
         await page.getByRole('button', { name: 'Cancel' }).click();
 
-        // Reload and verify persistence
+        // Reload and verify persistence (setup modal stays dismissed after Skip)
         await page.reload({ waitUntil: 'networkidle' });
+        assert.equal(await page.getByText('Personalise Daily Targets').count(), 0);
         await page.getByText('Deep coding session on React').first().waitFor({ state: 'visible' });
         await page.screenshot({ path: path.join(SCREENSHOT_DIR, '02-time-diary-timeline.png') });
 
         // Verify Sleep Cap rule automatically capped >7h sleep (00:00-08:00 -> 420m sleep + 60m Over-sleep waste)
-        // and verify Analytics math:
-        // prod = 360 + 15 = 375m (6h 15m), fitness = 60m (1h 0m), sleep = 420m (7h 0m), waste = 60 + 15 = 75m (1h 15m)
-        // totalLogged = 930m (15h 30m), unlogged = 1440 - 930 = 510m (8h 30m)
-        // awake = 1440 - 420 = 1020m, Efficiency = Math.round((375 + 60) / 1020 * 100) = 43%
+        // and verify Analytics math with NO configured targets:
+        // prod = 375m (6h 15m), fitness = 60m (1h 0m), sleep = 420m (7h 0m), waste = 75m (1h 15m)
+        // Efficiency: 43%, Logged: 15h 30m, Unlogged: 8h 30m, ZERO target badges/reference lines!
         await page.getByText(/\(Over-sleep\)/i).first().waitFor({ state: 'visible' });
         await page.getByRole('button', { name: 'Analytics' }).first().click();
         await page.getByText('Efficiency: 43%').waitFor({ state: 'visible' });
         await page.getByText('Logged: 15h 30m').waitFor({ state: 'visible' });
         await page.getByText('Unlogged: 8h 30m').waitFor({ state: 'visible' });
+        assert.equal(await page.getByText(/Baseline|Under Target|Disciplined|Optimal|Target:|Limit:/i).count(), 0);
+        assert.equal(await page.locator('svg[viewBox$=" 148"] rect[fill-opacity="0.09"]').count(), 0);
+
+        // Export unconfigured Time Diary PDF and confirm zero target judgment strings
+        const [unconfDl] = await Promise.all([
+          page.waitForEvent('download'),
+          page.getByRole('button', { name: /Export PDF/i }).click(),
+        ]);
+        const unconfPath = path.join(SCREENSHOT_DIR, `unconf-${unconfDl.suggestedFilename()}`);
+        await unconfDl.saveAs(unconfPath);
+        const unconfTokens = decodePdfStrings(fs.readFileSync(unconfPath)).join(' ');
+        assert.match(unconfTokens, /6h 15m/);
+        assert.equal(/Under Target|Baseline|Elite|Beast Mode|Disciplined|Below target|Within limit/i.test(unconfTokens), false);
 
         // Verify 7 Days uses 2-column grid (lg:grid-cols-2), 14 Days / 30 Days / Current Day use 1-column
         const isTwoCol7 = await page.evaluate(() =>
@@ -262,7 +302,6 @@ test('TIME Comprehensive Playwright E2E Suite', { timeout: 180000 }, async (t) =
           )
         );
         assert.equal(isTwoCol7, true);
-        await page.screenshot({ path: path.join(SCREENSHOT_DIR, '03-analytics-7d-twocol.png') });
 
         const isSingleCol = async () =>
           !(await page.evaluate(() =>
@@ -271,69 +310,161 @@ test('TIME Comprehensive Playwright E2E Suite', { timeout: 180000 }, async (t) =
             )
           ));
 
-        // Switch to Current Day (24h) -> verify 1-col & all 24 hour labels rendered + smooth curve path
+        // Current Day (24h): verify 1-col, all 24 full 00:00..23:00 hour labels, zero target lines, smooth curve & touch tooltip
         await page.getByRole('button', { name: 'Current Day (24h)' }).click();
         assert.equal(await isSingleCol(), true);
-        const hourLabelCount = await page.evaluate(() => {
-          const firstSvg = document.querySelector('svg[viewBox$=" 112"]');
+        const hour24Count = await page.evaluate(() => {
+          const firstSvg = document.querySelector('svg[viewBox$=" 148"]');
           if (!firstSvg) return 0;
-          return Array.from(firstSvg.querySelectorAll('text')).filter((t) => /^(12|[1-9]|1[0-1])[ap]$/.test(t.textContent?.trim() || '')).length;
+          return Array.from(firstSvg.querySelectorAll('text')).filter((t) => /^(?:[01]\d|2[0-3]):00$/.test(t.textContent?.trim() || '')).length;
         });
-        assert.equal(hourLabelCount, 24);
+        assert.equal(hour24Count, 24);
+        assert.equal(await page.locator('svg[viewBox$=" 148"] rect[fill-opacity="0.09"]').count(), 0);
         const hasSmoothCurve = await page.evaluate(() =>
-          Array.from(document.querySelectorAll('svg[viewBox$=" 112"] path')).some((p) => (p.getAttribute('d') || '').includes(' C '))
+          Array.from(document.querySelectorAll('svg[viewBox$=" 148"] path')).some((p) => (p.getAttribute('d') || '').includes(' C '))
         );
         assert.equal(hasSmoothCurve, true);
 
-        // Switch to 14 Days -> verify single column & 14 date labels (today includes "•")
+        // Tap 09:00 hit target (index 9) to verify click/touch tooltip shows exact hour + duration (1h 0m for 09:00-10:00 slice)
+        await page.locator('svg[viewBox$=" 148"]').first().locator('circle.cursor-pointer').nth(9).click();
+        await page.locator('svg[viewBox$=" 148"]').first().getByText('09:00 · 1h 0m').waitFor({ state: 'visible' });
+
+        // Switch Timeline to 12h mode and verify Analytics Current Day renders 24 AM/PM labels
+        await page.getByRole('button', { name: 'Timeline' }).first().click();
+        await page.getByRole('button', { name: '12h', exact: true }).click();
+        await page.getByRole('button', { name: 'Analytics' }).first().click();
+        await page.getByRole('button', { name: 'Current Day (24h)' }).click();
+        const hour12Count = await page.evaluate(() => {
+          const firstSvg = document.querySelector('svg[viewBox$=" 148"]');
+          if (!firstSvg) return 0;
+          return Array.from(firstSvg.querySelectorAll('text')).filter((t) => /^(?:1[0-2]|[1-9])\s+(?:AM|PM)$/.test(t.textContent?.trim() || '')).length;
+        });
+        assert.equal(hour12Count, 24);
+
+        // Switch Timeline back to 24h default
+        await page.getByRole('button', { name: 'Timeline' }).first().click();
+        await page.getByRole('button', { name: '24h', exact: true }).click();
+        await page.getByRole('button', { name: 'Analytics' }).first().click();
+
+        // Switch to 14 Days -> verify single column & 14 full DD MMM date labels
         await page.getByRole('button', { name: '14 Days' }).click();
         assert.equal(await isSingleCol(), true);
         const day14Count = await page.evaluate(() => {
-          const firstSvg = document.querySelector('svg[viewBox$=" 112"]');
+          const firstSvg = document.querySelector('svg[viewBox$=" 148"]');
           return firstSvg
             ? Array.from(firstSvg.querySelectorAll('text')).filter((t) =>
-                /^(?:[A-Z][a-z]{2}\s+\d+|\d+\s+[A-Z][a-z]{2})(?:\s*•)?$/.test(t.textContent?.trim() || '')
+                /^\d{2}\s+[A-Z][a-z]{2}$/.test(t.textContent?.trim() || '')
               ).length
             : 0;
         });
         assert.equal(day14Count, 14);
 
-        // Switch to 30 Days -> verify single column & 30 date ticks
+        // Switch to 30 Days -> verify single column & 30 full DD MMM labels
         await page.getByRole('button', { name: '30 Days' }).click();
         assert.equal(await isSingleCol(), true);
         const day30Count = await page.evaluate(() => {
-          const firstSvg = document.querySelector('svg[viewBox$=" 112"]');
-          return firstSvg ? Array.from(firstSvg.querySelectorAll('line[y1="82"][y2="86"]')).length : 0;
+          const firstSvg = document.querySelector('svg[viewBox$=" 148"]');
+          return firstSvg
+            ? Array.from(firstSvg.querySelectorAll('text')).filter((t) =>
+                /^\d{2}\s+[A-Z][a-z]{2}$/.test(t.textContent?.trim() || '')
+              ).length
+            : 0;
         });
         assert.equal(day30Count, 30);
 
-        // Custom Range: 5 days (<= 7) uses 2-col; 10 days (> 7) uses 1-col
+        // Custom Range: 7 days across Dec->Jan year boundary (2-col & YYYY included), and 10 days (1-col)
         await page.getByRole('button', { name: /Custom Range/i }).click();
         const dateInputs = page.locator('input[type="date"]');
-        await dateInputs.nth(0).fill('2026-12-10');
-        await dateInputs.nth(1).fill('2026-12-14');
-        await page.getByText(/\(5 Days\)/i).waitFor({ state: 'visible' });
+        await dateInputs.nth(0).fill('2026-12-28');
+        await dateInputs.nth(1).fill('2027-01-03');
+        await page.getByText(/\(7 Days\)/i).waitFor({ state: 'visible' });
         assert.equal(await isSingleCol(), false);
-        await dateInputs.nth(0).fill('2026-12-05');
+        const crossYearCount = await page.evaluate(() => {
+          const firstSvg = document.querySelector('svg[viewBox$=" 148"]');
+          return firstSvg
+            ? Array.from(firstSvg.querySelectorAll('text')).filter((t) =>
+                /^\d{2}\s+[A-Z][a-z]{2}\s+202[67]$/.test(t.textContent?.trim() || '')
+              ).length
+            : 0;
+        });
+        assert.equal(crossYearCount, 7);
+
+        await dateInputs.nth(0).fill('2026-12-25');
         await page.locator('div.fixed.inset-0.z-50 button').last().click();
         await page.getByText(/\(10 Days\)/i).waitFor({ state: 'visible' });
         assert.equal(await isSingleCol(), true);
 
-        // Switch back to 7 Days before target check
+        // Switch back to 7 Days
         await page.getByRole('button', { name: '7 Days' }).click();
 
-        // Custom Daily Targets test: open Security & Passcode -> Data settings -> Daily Targets
+        // Data settings -> Daily Targets: test validation, partial config + 0m waste limit, and full modification
         await page.locator('button[title*="Passcode Lock"]').click();
         await page.getByRole('button', { name: /Backup & Restore and Daily Targets/i }).click();
         await page.getByRole('button', { name: 'Daily Targets' }).click();
-        const prodMinHours = page.getByLabel('Productive time minimum hours');
-        await prodMinHours.fill('5');
+
+        // Enable Productive & test invalid range (>24h / min>max) rejection
+        await page.getByLabel('Configure Productive time').check();
+        await page.getByLabel('Productive time minimum hours').fill('10');
+        await page.getByLabel('Productive time maximum hours').fill('8');
+        await page.getByRole('button', { name: 'Save Targets' }).click();
+        await page.getByRole('alert').waitFor({ state: 'visible' });
+
+        await page.getByLabel('Productive time minimum hours').fill('24');
+        await page.getByLabel('Productive time minimum minutes').fill('5');
+        await page.getByRole('button', { name: 'Save Targets' }).click();
+        await page.getByRole('alert').waitFor({ state: 'visible' });
+
+        // Partial configuration: Productive 5h-6h (375m -> Elite!) + 0m Procrastination limit (75m -> Brain Rot!), leave Fitness & Sleep skipped
+        await page.getByLabel('Productive time minimum hours').fill('5');
+        await page.getByLabel('Productive time minimum minutes').fill('0');
+        await page.getByLabel('Productive time maximum hours').fill('6');
+        await page.getByLabel('Productive time maximum minutes').fill('0');
+        await page.getByLabel('Configure Procrastination limit').check();
+        await page.getByLabel('Procrastination limit maximum hours').fill('0');
+        await page.getByLabel('Procrastination limit maximum minutes').fill('0');
         await page.getByRole('button', { name: 'Save Targets' }).click();
         await page.getByText('Daily targets saved.').waitFor({ state: 'visible' });
         await page.getByRole('button', { name: 'Close data settings' }).click();
-        await page.getByText('Target: 5h – 10h').waitFor({ state: 'visible' });
 
-        // Export Time Diary Analytics PDF and inspect actual generated PDF bytes
+        // Partial config assertions: Prod Elite + Waste Brain Rot, while Fitness & Sleep remain unconfigured (0 badges, only Prod+Waste SVG bands)
+        await page.getByText('Target: 5h – 6h').first().waitFor({ state: 'visible' });
+        await page.getByText('★ Elite').first().waitFor({ state: 'visible' });
+        await page.getByText('Limit: 0m').first().waitFor({ state: 'visible' });
+        await page.getByText('☣ Brain Rot').first().waitFor({ state: 'visible' });
+        assert.equal(await page.locator('main').getByText(/✓ Optimal|In Range|• Light|Below Target|⚠ Debt|💤 Excess/).count(), 0);
+        // Only Prod has non-zero band height (>0), Sleep & Fitness have 0 target bands
+        assert.equal(await page.locator('svg[viewBox$=" 148"] rect[fill-opacity="0.09"]').count(), 1);
+
+        // Modify targets to Productive 7h-10h, Fitness 1h-2h, Sleep 7h-8h, Waste 2h (375m->Under, 60m->Optimal, 420m->Optimal, 75m->Disciplined)
+        await page.locator('button[title*="Passcode Lock"]').click();
+        await page.getByRole('button', { name: /Backup & Restore and Daily Targets/i }).click();
+        await page.getByRole('button', { name: 'Daily Targets' }).click();
+        await page.getByLabel('Productive time minimum hours').fill('7');
+        await page.getByLabel('Productive time maximum hours').fill('10');
+        await page.getByLabel('Configure Fitness & Wellness').check();
+        await page.getByLabel('Fitness & Wellness minimum hours').fill('1');
+        await page.getByLabel('Fitness & Wellness maximum hours').fill('2');
+        await page.getByLabel('Configure Sleep & Recovery').check();
+        await page.getByLabel('Sleep & Recovery minimum hours').fill('7');
+        await page.getByLabel('Sleep & Recovery maximum hours').fill('8');
+        await page.getByLabel('Procrastination limit maximum hours').fill('2');
+        await page.getByLabel('Procrastination limit maximum minutes').fill('0');
+        await page.getByRole('button', { name: 'Save Targets' }).click();
+        await page.getByText('Daily targets saved.').waitFor({ state: 'visible' });
+        await page.getByRole('button', { name: 'Close data settings' }).click();
+
+        await page.getByText('Target: 7h – 10h').first().waitFor({ state: 'visible' });
+        await page.getByText('⚠ Under').first().waitFor({ state: 'visible' });
+        await page.getByText('✓ Optimal').first().waitFor({ state: 'visible' });
+        await page.getByText('✓ Disciplined').first().waitFor({ state: 'visible' });
+        await page.screenshot({ path: path.join(SCREENSHOT_DIR, '03-analytics-7d-twocol.png') });
+
+        // Persist across reload
+        await page.reload({ waitUntil: 'networkidle' });
+        await page.getByRole('button', { name: 'Analytics' }).first().click();
+        await page.getByText('Target: 7h – 10h').first().waitFor({ state: 'visible' });
+
+        // Export Time Diary Analytics PDF and inspect decompressed stream tokens
         const [download] = await Promise.all([
           page.waitForEvent('download'),
           page.getByRole('button', { name: /Export PDF/i }).click(),
@@ -344,6 +475,19 @@ test('TIME Comprehensive Playwright E2E Suite', { timeout: 180000 }, async (t) =
         assert.ok(pdfBuf.subarray(0, 5).toString('ascii') === '%PDF-');
         assert.ok(pdfBuf.length > 2000);
         assert.ok(download.suggestedFilename().startsWith('TIME_24h_Diary_Matrix_'));
+        const tokens = decodePdfStrings(pdfBuf).join(' ');
+        assert.match(tokens, /7h/);
+        assert.match(tokens, /Under Target/);
+        assert.match(tokens, /Disciplined/);
+
+        // Reset Targets -> verify return to unconfigured state cleanly
+        await page.locator('button[title*="Passcode Lock"]').click();
+        await page.getByRole('button', { name: /Backup & Restore and Daily Targets/i }).click();
+        await page.getByRole('button', { name: 'Daily Targets' }).click();
+        await page.getByRole('button', { name: 'Reset Targets' }).click();
+        await page.getByText('All daily targets cleared').waitFor({ state: 'visible' });
+        await page.getByRole('button', { name: 'Close data settings' }).click();
+        assert.equal(await page.getByText(/Target:|Limit:|⚠ Under|✓ Disciplined/i).count(), 0);
 
         assert.deepEqual(pageErrors, []);
       } finally {
@@ -362,6 +506,12 @@ test('TIME Comprehensive Playwright E2E Suite', { timeout: 180000 }, async (t) =
 
       try {
         await pageA.goto(BASE_URL, { waitUntil: 'networkidle' });
+        // Profile A sets personalised Productive target (4h-6h) during initial setup; Profile B skips setup
+        await pageA.getByLabel('Configure Productive time').check();
+        await pageA.getByLabel('Productive time minimum hours').fill('4');
+        await pageA.getByLabel('Productive time maximum hours').fill('6');
+        await pageA.getByRole('button', { name: 'Save Preferences' }).click();
+        await pageA.getByText('Personalise Daily Targets').waitFor({ state: 'hidden' });
 
         // Test all 7 Light themes
         const lightThemes = ['Default Light', 'Legacy Light', 'Catppuccin', 'Everforest', 'Gruvbox Material', 'One Light', 'Solarized Light'];
@@ -411,6 +561,13 @@ test('TIME Comprehensive Playwright E2E Suite', { timeout: 180000 }, async (t) =
         const vesperBg = await pageA.evaluate(() => getComputedStyle(document.body).backgroundColor);
         assert.equal(vesperBg, 'rgb(16, 16, 16)');
 
+        // Verify 24h Time Diary Analytics readability & theme variables in Dark Mode (Vesper)
+        await pageA.getByRole('button', { name: '24h Time Diary' }).first().click();
+        await pageA.getByRole('button', { name: 'Analytics' }).first().click();
+        await pageA.getByText('Target: 4h – 6h').first().waitFor({ state: 'visible' });
+        await pageA.screenshot({ path: path.join(SCREENSHOT_DIR, '05-analytics-dark-vesper.png') });
+        await pageA.getByRole('button', { name: 'Habit Tracker' }).first().click();
+
         // Responsive checks: Mobile 390x844 & Tablet 768x1024
         for (const vp of [{ width: 390, height: 844 }, { width: 768, height: 1024 }]) {
           await pageA.setViewportSize(vp);
@@ -434,8 +591,12 @@ test('TIME Comprehensive Playwright E2E Suite', { timeout: 180000 }, async (t) =
           }
         });
         await pageB.goto(BASE_URL, { waitUntil: 'networkidle' });
+        await dismissInitialTargetSetupIfPresent(pageB);
         assert.equal(await pageB.getByText('Profile A Private Habit').count(), 0);
         assert.equal(await pageB.getByText('0% Total').count(), 1);
+        await pageB.getByRole('button', { name: '24h Time Diary' }).first().click();
+        await pageB.getByRole('button', { name: 'Analytics' }).first().click();
+        assert.equal(await pageB.getByText('Target: 4h – 6h').count(), 0);
         assert.deepEqual(externalUrls, []);
       } finally {
         await contextA.close();
@@ -452,6 +613,7 @@ test('TIME Comprehensive Playwright E2E Suite', { timeout: 180000 }, async (t) =
 
       try {
         await page.goto(BASE_URL, { waitUntil: 'networkidle' });
+        await dismissInitialTargetSetupIfPresent(page);
         // Ensure Service Worker finishes installing & controlling page
         await page.evaluate(async () => {
           if ('serviceWorker' in navigator) {

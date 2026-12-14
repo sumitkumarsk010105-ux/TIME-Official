@@ -6,15 +6,15 @@
 
 ## 1. Combined Automated & End-to-End Verification Run
 - **Command:** `node --test tests/core.test.mjs tests/e2e.playwright.mjs tests/e2e-extended.test.mjs`
-- **Total Tests Executed:** **21** (`11` unit/integration + `2` Playwright E2E parent suites / `8` E2E subtests)
-- **Result:** **21 / 21 Passed** (`fail 0`, `cancelled 0`, `skipped 0`, duration `38.77s`)
+- **Total Tests Executed:** **22** TAP tests (`11` unit/integration + `2` Playwright E2E parent suites / `9` E2E subtests)
+- **Result:** **22 / 22 Passed** (`fail 0`, `cancelled 0`, `skipped 0`, duration `59.43s`)
 
 ### Unit & Security Integration Suite (`tests/core.test.mjs` — 11/11 Passed)
 1. `Copy Month defaults roll over December to January of next year` — Passed
 2. `buildCopiedHabits clones valid habits with blank logs, unique IDs, and no input mutation` — Passed
 3. `getEffectiveCellStatus respects pre-creation dates, past auto-missed, and explicit marks` — Passed
 4. `Month calendar days handle leap years and standard months accurately` — Passed
-5. `Daily Targets validation, labels, and status thresholds work accurately` — Passed
+5. `Daily Targets: unconfigured start, per-user scoping, legacy migration, validation & exact status thresholds` — Passed
 6. `24h Time Diary formatting, local date, split, and merge calculations are exact` — Passed
 7. `NLP Activity Classifier categorizes productive, fitness, sleep, and procrastination entries` — Passed (`"Deep coding session on React"`, `"coding"`, `"C++ systems debugging"`, `"REST API integration"`, `"Downstream pipeline debugging"`, `"studdy algorithms"`, `"Go for a morning run"`, `"Go to gym"`, `"Go to sleep"`, `"Short nap after lunch"`, `"Doomscrolling Instagram reels"`, `"Watching YouTube shorts"`)
 8. `All 19 themes (7 light + 12 dark) match across Header.tsx and index.css` — Passed
@@ -22,38 +22,38 @@
 10. `DPAPI local backup middleware creates, verifies, prepares, and recovers database byte-for-byte` — Passed
 11. `localDbSecurity hashes passwords with scrypt, upgrades legacy plaintext, and rejects cross-origin calls` — Passed
 
-### Core Playwright Chromium E2E Suite (`tests/e2e.playwright.mjs` — 4/4 Subtests Passed, `32.09s`)
-1. **Habit Tracker & Copy Month Matrix** (`8.86s`):
-   - Created `6` habits causing automatic overflow (`DIAL 01 / 02` + `DIAL 02 / 02`, `2 Active Dials`).
+### Core Playwright Chromium E2E Suite (`tests/e2e.playwright.mjs` — 4/4 Subtests Passed, `48.43s`)
+1. **Habit Tracker & Copy Month Matrix** (`13.95s`):
+   - Dismissed initial `TargetSetupModal` (`Skip for Now`); created `6` habits causing automatic overflow (`DIAL 01 / 02` + `DIAL 02 / 02`, `2 Active Dials`).
    - Marked Day 1 `All Done` → verified `1/31d`, `5 / 155 COMPLETED`, `1 / 31 COMPLETED`.
    - Deleted habit 6 and restored via `UndoSnackbar`; tested search filter + `Clear search`.
    - Created & toggled `Tasks & Deadlines` and `Weekly Recurring Tasks` (`0/3` → `1/3 Target`).
    - Verified Copy Month: `Dec 2026 → Jan 2027` rollover + `same-month disabled`, `Feb 2024` (29d leap year, `0% Total`), `Feb 2026` (28d), `Apr 2026` (30d), and populated `May 2026` preservation (`Existing Dest Habit` `1/31d` preserved + `2 Active Dials` after reload).
-2. **24h Time Diary, NLP Classifier, Analytics Math, Custom Targets & PDF** (`8.77s`):
-   - Verified live NLP suggestions & 2×2 category grid across 4 prompts.
-   - Logged deterministic 24h dataset (`00:00–08:00` sleep triggering automatic >7h Over-sleep split `420m` sleep + `60m` waste, `09:00–15:00` productive `360m`, `16:00–17:00` fitness `60m`, `23:30–23:45` waste `15m`, `23:45–24:00` productive `15m`).
-   - Verified `12h`/`24h` formatting toggle, inline overlap detection + `Jump to Next Free Time`, and persistence after reload.
-   - Verified Analytics math: `Logged: 15h 30m`, `Unlogged: 8h 30m`, `Efficiency: 43%`; 2-col (`7 Days`, `Custom Range 5d`); 1-col (`24h` with 24 hour ticks `12a..11p` + `C ` smooth curves, `14 Days` with 14 date labels, `30 Days` with 30 ticks, `Custom Range 10d`); Custom Daily Targets (`5h – 10h` saved & shown).
-   - Exported `TIME_24h_Diary_Matrix_2026-12-14.pdf` (`%PDF-`, `283,969` bytes); decoded PDF stream tokens via `node:zlib` confirming exact `6h 15m` Productive (`5h – 10h / day`), `1h 0m` Fitness, `7h 0m` Sleep, `1h 15m` Procrastination, and timeline ledger entries.
-3. **19 Themes, Lock Screen, Responsive Layouts & Two-Profile Isolation** (`10.18s`):
-   - Switched through all `7` Light + `12` Dark themes (`Vesper` `rgb(16, 16, 16)`), verified synchronized Gruvbox Light circular Lock Screen + PIN unlock, checked zero horizontal overflow at `390×844` & `768×1024`, and proved Profile B started at `0% Total` with zero visibility of Profile A records and `0` external URLs.
-4. **Offline PWA Mode** (`3.99s`):
+2. **24h Time Diary, NLP Classifier, Analytics Math, Personalised Targets & PDF** (`14.98s`):
+   - Verified new user starts unconfigured after skipping `TargetSetupModal`: Today's Distribution & trend cards display exact durations (`6h 15m` Productive, `1h 0m` Fitness, `7h 0m` Sleep, `1h 15m` Procrastination; `Logged: 15h 30m`, `Unlogged: 8h 30m`, `Efficiency: 43%`) with zero target badges/lines; exported unconfigured PDF verified without target judgments.
+   - Verified `Current Day (24h)` renders 1-col with all `24` full `00:00..23:00` hour labels, clamped smooth `C ` curves, zero daily target bands, and pinned touch/click tooltip (`09:00 · 1h 0m`); verified `12h` mode switches to `24` full `12 AM..11 PM` labels.
+   - Verified `14 Days` (`14` `DD MMM` labels, 1-col), `30 Days` (`30` `DD MMM` labels, 1-col), `Custom Range` `2026-12-28..2027-01-03` (`7` `DD MMM YYYY` cross-year labels, 2-col), `10`-day custom range (1-col), and `7 Days` (2-col).
+   - Tested validation (`min > max`, `> 24h`), partial configuration (`5h–6h` Productive → `★ Elite` + `0m` Procrastination limit → `☣ Brain Rot` with unconfigured Fitness/Sleep omitting badges/bands), full modification (`7h–10h`, `1h–2h`, `7h–8h`, `2h` → `⚠ Under`, `✓ Optimal`, `✓ Disciplined`), reload persistence, `Reset Targets`, and downloaded PDF verification (`%PDF-`, > 2KB, `7h`, `Under Target`, `Disciplined`).
+3. **19 Themes, Lock Screen, Responsive Layouts & Two-Profile Isolation** (`14.60s`):
+   - Verified initial `TargetSetupModal` (`4h–6h` Productive) saves independently for Profile A while Profile B skips setup cleanly (`0% Total`, zero visibility of Profile A habits/targets, `0` external URLs); verified all `7` Light + `12` Dark themes, Gruvbox Light circular Lock Screen + PIN unlock, and zero horizontal overflow at `390×844` & `768×1024`.
+4. **Offline PWA Mode** (`4.42s`):
    - Awaited SW activation, went offline (`setOffline(true)`), reloaded, created offline Habit & offline Time Diary activity (lazy-loaded `TimelineView`), reloaded offline again, and verified persistence of both records.
 
-### Extended E2E & Public Browser Mode Suite (`tests/e2e-extended.test.mjs` — 4/4 Subtests Passed, `38.02s`)
-1. **Habit Reorder, Dial Delete/Undo, QuoteBanner, Sound & Email UI** (`5.96s`): Dragged ring across Dial 1 slots with reload persistence; deleted Dial 2 (`confirm`) and restored via Undo; cycled quotes; toggled audio mute; inspected `Monthly Email Reports` modal (no real email sent).
-2. **`PdfExportModal` + `PrintableReport` PDF Matrix** (`9.07s`): Verified removed options absent; tested Monthly (`Single Month` + `Circular Chart`/`Table`/`Both`, `Compare Months`, `Month Range`) and Daily (`Single Date`, cross-month `Date Range` `2026-11-30..2026-12-01`) with real Chromium `page.pdf()` (`%PDF-`, > 5KB) and exact DOM content assertions.
-3. **24h Time Diary Gap Quick-Log, Date Nav & Clear Day** (`2.58s`): Clicked `Log (00:00 – 12:00)`, tested `Prev` / `Today` date shifts, and executed `Clear Day` resetting Analytics to `Logged: 0h 0m`, `Unlogged: 24h 0m`, `Efficiency: 0%`.
-4. **Public Browser Mode (`VITE_PUBLIC_WEB=true`)** (`20.12s`):
+### Extended E2E, Public Browser Mode & Desktop Switching Suite (`tests/e2e-extended.test.mjs` — 5/5 Subtests Passed, `58.06s`)
+1. **Habit Reorder, Dial Delete/Undo, QuoteBanner, Sound & Email UI** (`8.64s`): Dragged ring across Dial 1 slots with reload persistence; deleted Dial 2 (`confirm`) and restored via Undo; cycled quotes; toggled audio mute; inspected `Monthly Email Reports` modal (no real email sent).
+2. **`PdfExportModal` + `PrintableReport` PDF Matrix** (`10.52s`): Verified removed options absent; tested Monthly (`Single Month` + `Circular Chart`/`Table`/`Both`, `Compare Months`, `Month Range`) and Daily (`Single Date`, cross-month `Date Range` `2026-11-30..2026-12-01`) with real Chromium `page.pdf()` (`%PDF-`, > 5KB) and exact DOM content assertions.
+3. **24h Time Diary Gap Quick-Log, Date Nav & Clear Day** (`3.46s`): Clicked `Log (00:00 – 12:00)`, tested `Prev` / `Today` date shifts, and executed `Clear Day` resetting Analytics to `Logged: 0h 0m`, `Unlogged: 24h 0m`, `Efficiency: 0%`.
+4. **Public Browser Mode (`VITE_PUBLIC_WEB=true`)** (`29.31s`):
    - Built isolated static `dist-public` bundle; scanned all built `.js` assets verifying zero `1-Click Admin Sign-In` or `local_db.json` strings.
    - Served `dist-public` on `127.0.0.1:5179`; verified `0` `/api/*` requests and `0` external requests across two isolated browser profiles.
-   - Verified `Local Device Profile`, public Email desktop-only notice, Profile A `.json` export (`TIME-workspace-backup-2026-12-14.json`), clean empty Profile B isolation, Profile B `.json` import & full restore across reload, and offline PWA startup + `ChronoAnalytics` rendering.
+   - Verified `Local Device Profile`, public Email desktop-only notice, Profile A `.json` export (`TIME-workspace-backup-*.json`) preserving personalised `4h–6h` target across empty Profile B `.json` import + reload, and offline PWA startup + `ChronoAnalytics` rendering.
+5. **Desktop Account Switching Target Isolation** (`5.67s`): Verified via isolated `/api/auth/login` and `/api/user/*` mocks (no modifications to `data/local_db.json`) that signing in as `alice` loads `3h–5h`, switching to unconfigured `bob` opens `TargetSetupModal` and isolates targets after `Skip for Now`, signing out to `Guest` stays unconfigured, and signing back in as `alice` restores `3h–5h`.
 
 ---
 
 ## 2. TypeScript, Build, Security & Live Endpoint Checks
 - `npm run lint` (`tsc --noEmit`): **Passed** (0 errors).
-- `npm run build` (`tsc -b && vite build`): **Passed** (`2384` modules, `dist/sw.js` precaching verified).
+- `npm run build` (`tsc -b && vite build`): **Passed** (`2387` modules, `3.71s`, `dist/sw.js` precaching verified).
 - **Live Server Security & Backup Endpoints (`http://127.0.0.1:5174/`)**:
   - Chromium same-origin `POST /api/local-backups` (`status`) → **HTTP `200`** (`location: C:\Users\HP\AppData\Local\TIME\Daily Backups`, `retention: 30`).
   - Cross-origin `POST /api/local-backups` (`Origin: https://evil.example`) → **HTTP `403`**.

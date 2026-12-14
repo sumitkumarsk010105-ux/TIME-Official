@@ -12,6 +12,14 @@ const SCREENSHOT_DIR =
   'C:/Users/HP/.gemini/antigravity/brain/bc8abe74-3928-45da-b0cd-ed4793b31a27/scratch/screenshots';
 fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
 
+async function dismissInitialTargetSetupIfPresent(page) {
+  const skipBtn = page.getByRole('button', { name: 'Skip for Now' });
+  if (await skipBtn.isVisible().catch(() => false)) {
+    await skipBtn.click();
+    await skipBtn.waitFor({ state: 'hidden' });
+  }
+}
+
 async function createIsolatedContext(browser, viewport = { width: 1440, height: 900 }) {
   const context = await browser.newContext({ viewport, acceptDownloads: true });
   await context.route('**/api/local-backups', async (route) => {
@@ -59,6 +67,7 @@ test('TIME Extended E2E: Reordering, Dial Delete/Undo, PrintableReport PDFs, Dia
 
       try {
         await page.goto(BASE_URL, { waitUntil: 'networkidle' });
+        await dismissInitialTargetSetupIfPresent(page);
         await page.waitForSelector('header');
 
         // Switch to December 2026
@@ -141,6 +150,7 @@ test('TIME Extended E2E: Reordering, Dial Delete/Undo, PrintableReport PDFs, Dia
 
       try {
         await page.goto(BASE_URL, { waitUntil: 'networkidle' });
+        await dismissInitialTargetSetupIfPresent(page);
         await page.locator('header select').nth(0).selectOption('11'); // Dec 2026
         await page.locator('header select').nth(1).selectOption('2026');
 
@@ -271,6 +281,7 @@ test('TIME Extended E2E: Reordering, Dial Delete/Undo, PrintableReport PDFs, Dia
 
       try {
         await page.goto(BASE_URL, { waitUntil: 'networkidle' });
+        await dismissInitialTargetSetupIfPresent(page);
         await page.getByRole('button', { name: '24h Time Diary' }).first().click();
 
         // Click unlogged morning gap "Log (00:00 – 12:00)" -> creates a 1h block
@@ -284,13 +295,13 @@ test('TIME Extended E2E: Reordering, Dial Delete/Undo, PrintableReport PDFs, Dia
         // Date navigation: previous day should have empty timeline, Today returns to active block
         const navContainer = page.locator('button:has-text("Today")').locator('..');
         await navContainer.locator('button').nth(0).click(); // Previous day
-        assert.equal(await page.getByText('Morning coding sprint').count(), 0);
+        await page.getByText('Morning coding sprint').first().waitFor({ state: 'hidden' });
         await page.getByRole('button', { name: 'Today', exact: true }).click();
         await page.getByText('Morning coding sprint').first().waitFor({ state: 'visible' });
 
         // Clear Day -> confirms reset, clears blocks, Analytics resets to 0h 0m / 24h 0m / 0%
         await page.getByRole('button', { name: /Clear Day/i }).click();
-        assert.equal(await page.getByText('Morning coding sprint').count(), 0);
+        await page.getByText('Morning coding sprint').waitFor({ state: 'hidden' });
         await page.getByRole('button', { name: 'Analytics' }).first().click();
         await page.getByText('Efficiency: 0%').waitFor({ state: 'visible' });
         await page.getByText('Logged: 0h 0m').waitFor({ state: 'visible' });
@@ -352,6 +363,10 @@ test('TIME Extended E2E: Reordering, Dial Delete/Undo, PrintableReport PDFs, Dia
 
         try {
           await pageA.goto(PUBLIC_URL, { waitUntil: 'networkidle' });
+          await pageA.getByLabel('Configure Productive time').check();
+          await pageA.getByLabel('Productive time minimum hours').fill('4');
+          await pageA.getByLabel('Productive time maximum hours').fill('6');
+          await pageA.getByRole('button', { name: 'Save Preferences' }).click();
           await pageA.waitForSelector('header');
 
           // AuthModal in public mode -> "Local Device Profile", NO 1-Click Admin Sign-In
@@ -397,8 +412,9 @@ test('TIME Extended E2E: Reordering, Dial Delete/Undo, PrintableReport PDFs, Dia
           assert.equal(/AppData\\\\Local\\\\TIME/i.test(jsonText), false);
           await pageA.getByRole('button', { name: 'Close data settings' }).click();
 
-          // Profile B must start completely isolated (0 habits, 0% Total), then import Profile A's JSON backup
+          // Profile B must start completely isolated (0 habits, 0% Total, own TargetSetup), then import Profile A's JSON backup
           await pageB.goto(PUBLIC_URL, { waitUntil: 'networkidle' });
+          await dismissInitialTargetSetupIfPresent(pageB);
           assert.equal(await pageB.getByText('Public Browser Habit').count(), 0);
           assert.equal(await pageB.getByText('0% Total').count(), 1);
 
@@ -412,7 +428,7 @@ test('TIME Extended E2E: Reordering, Dial Delete/Undo, PrintableReport PDFs, Dia
           await pageB.getByRole('button', { name: '24h Time Diary' }).first().click();
           await pageB.getByText('Public study session').first().waitFor({ state: 'visible' });
 
-          // Public Browser Mode Offline verification
+          // Public Browser Mode Offline verification (including personalised target preservation across JSON import + offline)
           await pageB.evaluate(async () => {
             if ('serviceWorker' in navigator) await navigator.serviceWorker.ready;
           });
@@ -422,6 +438,7 @@ test('TIME Extended E2E: Reordering, Dial Delete/Undo, PrintableReport PDFs, Dia
           await pageB.getByText('Public study session').first().waitFor({ state: 'visible' });
           await pageB.getByRole('button', { name: 'Analytics' }).first().click();
           await pageB.getByText('Logged: 1h 0m').waitFor({ state: 'visible' });
+          await pageB.getByText('Target: 4h – 6h').first().waitFor({ state: 'visible' });
           await pageB.getByRole('button', { name: 'Habit Tracker' }).first().click();
           await pageB.getByText('Public Browser Habit').first().waitFor({ state: 'visible' });
 
@@ -433,6 +450,109 @@ test('TIME Extended E2E: Reordering, Dial Delete/Undo, PrintableReport PDFs, Dia
       } finally {
         if (previewProc && !previewProc.killed) previewProc.kill();
         fs.rmSync(publicDir, { recursive: true, force: true });
+      }
+    });
+
+    // =========================================================================
+    // 5. DESKTOP ACCOUNT SWITCHING: TARGET ISOLATION ACROSS ALICE, BOB & GUEST
+    // =========================================================================
+    await t.test('Desktop account switching isolates Personalised Daily Targets across Alice, Bob, and Guest', async () => {
+      const context = await createIsolatedContext(browser);
+      const page = await context.newPage();
+
+      const mockUsers = {
+        alice: {
+          dailyTargets: { prod: { min: 180, max: 300 }, fitness: null, sleep: null, waste: null },
+          targetsPrompted: true,
+          lastUpdated: 1000,
+        },
+        bob: {
+          targetsPrompted: false,
+          lastUpdated: 1000,
+        },
+      };
+
+      await page.route('**/api/auth/login', async (route) => {
+        const body = route.request().postDataJSON() || {};
+        const uname = String(body.username || '').toLowerCase();
+        if (!mockUsers[uname]) {
+          await route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'Unknown user' }) });
+          return;
+        }
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            success: true,
+            user: { id: `mock-${uname}`, username: uname },
+            data: mockUsers[uname],
+          }),
+        });
+      });
+
+      await page.route('**/api/user/data*', async (route) => {
+        const url = new URL(route.request().url());
+        const uname = String(url.searchParams.get('username') || '').toLowerCase();
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ success: true, data: mockUsers[uname] || null }),
+        });
+      });
+
+      await page.route('**/api/user/sync', async (route) => {
+        const body = route.request().postDataJSON() || {};
+        const uname = String(body.username || '').toLowerCase();
+        if (uname && mockUsers[uname]) {
+          mockUsers[uname] = { ...mockUsers[uname], ...(body.data || {}), lastUpdated: Date.now() };
+        }
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ success: true, lastUpdated: Date.now() }),
+        });
+      });
+
+      try {
+        await page.goto(BASE_URL, { waitUntil: 'networkidle' });
+        await dismissInitialTargetSetupIfPresent(page);
+        await page.getByRole('button', { name: '24h Time Diary' }).first().click();
+        await page.getByRole('button', { name: 'Analytics' }).first().click();
+        assert.equal(await page.getByText(/Target:\s*3h\s*[–-]\s*5h/).count(), 0);
+
+        // Sign in as Alice (3h - 5h configured)
+        await page.getByRole('button', { name: 'Sign In' }).first().click();
+        await page.getByPlaceholder('e.g. leonardo_da_vinci').fill('alice');
+        await page.getByPlaceholder('••••••••').first().fill('secret123');
+        await page.getByRole('button', { name: 'Sign In to Account' }).click();
+        await page.getByText(/Target:\s*3h\s*[–-]\s*5h/).first().waitFor({ state: 'visible' });
+
+        // Switch Account to Bob (unconfigured -> prompts Bob's initial setup, then zero 3h-5h target)
+        await page.locator('header button:has-text("alice")').first().click();
+        await page.getByRole('button', { name: 'Switch Account' }).click();
+        await page.getByPlaceholder('e.g. leonardo_da_vinci').fill('bob');
+        await page.getByPlaceholder('••••••••').first().fill('secret123');
+        await page.getByRole('button', { name: 'Sign In to Account' }).click();
+        await page.getByText('Personalise Daily Targets').waitFor({ state: 'visible' });
+        await page.getByRole('button', { name: 'Skip for Now' }).click();
+        await page.getByText('Personalise Daily Targets').waitFor({ state: 'hidden' });
+        assert.equal(await page.getByText(/Target:\s*3h\s*[–-]\s*5h/).count(), 0);
+
+        // Sign out to Guest -> Guest remains unconfigured
+        await page.locator('header button:has-text("bob")').first().click();
+        await page.getByRole('button', { name: 'Logout...' }).click();
+        await page.getByPlaceholder('Type "LOGOUT"').fill('LOGOUT');
+        await page.getByRole('button', { name: 'Confirm Logout' }).click();
+        assert.equal(await page.getByText(/Target:\s*3h\s*[–-]\s*5h/).count(), 0);
+
+        // Sign back in as Alice -> Alice's 3h-5h target restores intact
+        await page.getByRole('button', { name: 'Sign In' }).first().click();
+        await page.getByPlaceholder('e.g. leonardo_da_vinci').fill('alice');
+        await page.getByPlaceholder('••••••••').first().fill('secret123');
+        await page.getByRole('button', { name: 'Sign In to Account' }).click();
+        await page.getByText(/Target:\s*3h\s*[–-]\s*5h/).first().waitFor({ state: 'visible' });
+      } finally {
+        await context.close();
       }
     });
   } finally {

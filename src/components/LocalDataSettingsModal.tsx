@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { X, Download, Upload, ShieldCheck } from 'lucide-react';
-import { DAILY_TARGETS_KEY, DEFAULT_DAILY_TARGETS, loadDailyTargets, TARGET_CATEGORIES, validTargetRange } from '../utils/dailyTargets';
+import {
+  hasAnyConfiguredTarget,
+  loadDailyTargets,
+  saveDailyTargets,
+} from '../utils/dailyTargets';
 import type { DailyTargets } from '../utils/dailyTargets';
 import {
   exportBrowserWorkspaceBackup,
@@ -12,29 +16,22 @@ import {
 } from '../utils/localBackups';
 import type { BackupStatus } from '../utils/localBackups';
 import { isLocalDesktopRuntime } from '../utils/runtimeEnv';
+import { DailyTargetsEditor } from './DailyTargetsEditor';
+import { useModalKeyboard } from '../utils/useModalKeyboard';
 
 const field = 'w-full min-w-0 rounded-lg border border-[var(--border-paper)] bg-paper-card px-2.5 py-2 text-sm text-ink-primary';
 const button = 'rounded-lg border border-[var(--border-paper)] px-3 py-2 text-xs font-semibold text-ink-primary hover:bg-paper-light disabled:opacity-50';
 const primary = 'rounded-lg bg-[var(--ink-primary)] px-3 py-2 text-xs font-semibold text-[var(--card-paper)] hover:opacity-80 disabled:opacity-50';
 
-function DurationInput({ name, value, onChange }: { name: string; value: number; onChange: (minutes: number) => void }) {
-  return (
-    <div role="group" aria-label={name} className="grid grid-cols-2 gap-2">
-      <label className="space-y-1 text-xs text-ink-secondary">
-        <span>Hours</span>
-        <input aria-label={`${name} hours`} className={field} type="number" min={0} max={24} value={Math.floor(value / 60)}
-          onChange={(event) => { if (event.target.validity.valid) onChange((event.target.valueAsNumber || 0) * 60 + value % 60); }} />
-      </label>
-      <label className="space-y-1 text-xs text-ink-secondary">
-        <span>Minutes</span>
-        <input aria-label={`${name} minutes`} className={field} type="number" min={0} max={59} value={value % 60}
-          onChange={(event) => { if (event.target.validity.valid) onChange(Math.floor(value / 60) * 60 + (event.target.valueAsNumber || 0)); }} />
-      </label>
-    </div>
-  );
-}
-
-export function LocalDataSettingsModal({ onClose, onTargetsSaved }: { onClose: () => void; onTargetsSaved: (targets: DailyTargets) => void }) {
+export function LocalDataSettingsModal({
+  onClose,
+  onTargetsSaved,
+  targetScope,
+}: {
+  onClose: () => void;
+  onTargetsSaved: (targets: DailyTargets) => void;
+  targetScope: string;
+}) {
   const isDesktopLocal = import.meta.env.VITE_PUBLIC_WEB !== 'true' && isLocalDesktopRuntime();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<'backups' | 'targets'>('backups');
@@ -47,7 +44,15 @@ export function LocalDataSettingsModal({ onClose, onTargetsSaved }: { onClose: (
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [isPersistedStorage, setIsPersistedStorage] = useState<boolean | null>(null);
-  const [targets, setTargets] = useState(loadDailyTargets);
+  const [targets, setTargets] = useState(() => loadDailyTargets(targetScope));
+
+  useEffect(() => {
+    setTargets(loadDailyTargets(targetScope));
+  }, [targetScope]);
+
+  useModalKeyboard(true, () => {
+    if (!busy) onClose();
+  });
 
   useEffect(() => {
     if (tab !== 'backups') return;
@@ -76,25 +81,25 @@ export function LocalDataSettingsModal({ onClose, onTargetsSaved }: { onClose: (
     finally { setBusy(false); }
   }
 
-  function applyTargets(next: DailyTargets) {
+  function handleSaveTargets(next: DailyTargets) {
     setError('');
     setNotice('');
-    if (!Object.values(next).every(validTargetRange)) {
-      setError('Each minimum must be at or below its maximum. Durations cannot exceed 24 hours.');
-      return;
-    }
     try {
-      localStorage.setItem(DAILY_TARGETS_KEY, JSON.stringify(next));
-      setTargets(next);
-      onTargetsSaved(next);
-      setNotice('Daily targets saved.');
+      const saved = saveDailyTargets(next, targetScope);
+      setTargets(saved);
+      onTargetsSaved(saved);
+      setNotice(
+        hasAnyConfiguredTarget(saved)
+          ? 'Daily targets saved.'
+          : 'All daily targets cleared (displaying recorded durations only).'
+      );
     } catch {
       setError('TIME could not save the targets.');
     }
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[color-mix(in_srgb,var(--bg-paper)_68%,transparent)] p-3" onClick={() => !busy && onClose()}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[color-mix(in_srgb,var(--bg-paper)_68%,transparent)] p-3 backdrop-blur-xs animate-in fade-in duration-150" onClick={() => !busy && onClose()}>
       <div role="dialog" aria-modal="true" aria-labelledby="local-data-settings-title"
         className="flex max-h-[92vh] w-full max-w-xl flex-col rounded-2xl border border-[var(--border-paper)] bg-paper-card text-ink-primary shadow-xl"
         onClick={(event) => event.stopPropagation()}>
@@ -204,25 +209,13 @@ export function LocalDataSettingsModal({ onClose, onTargetsSaved }: { onClose: (
               </div>
             )
           ) : (
-            <div className="space-y-4">
-              {TARGET_CATEGORIES.map(([key, label]) => (
-                <fieldset key={key} className="space-y-2 border-b border-[var(--border-paper)] pb-3">
-                  <legend className="text-sm font-semibold">{label}</legend>
-                  <div className={key === 'waste' ? 'max-w-48' : 'grid grid-cols-2 gap-4'}>
-                    {(key === 'waste' ? ['max'] as const : ['min', 'max'] as const).map((bound) => (
-                      <div key={bound}>
-                        <p className="mb-1 text-xs font-medium">{bound === 'min' ? 'Minimum' : key === 'waste' ? 'Limit' : 'Maximum'}</p>
-                        <DurationInput name={`${label} ${bound === 'min' ? 'minimum' : 'maximum'}`} value={targets[key][bound]} onChange={(minutes) => setTargets((current) => ({ ...current, [key]: { ...current[key], [bound]: minutes } }))} />
-                      </div>
-                    ))}
-                  </div>
-                </fieldset>
-              ))}
-              <div className="flex flex-wrap gap-2">
-                <button className={button} type="button" onClick={() => applyTargets(DEFAULT_DAILY_TARGETS)}>Reset to Default</button>
-                <button className={primary} type="button" onClick={() => applyTargets(targets)}>Save Targets</button>
-              </div>
-            </div>
+            <DailyTargetsEditor
+              initialTargets={targets}
+              onSave={handleSaveTargets}
+              resetLabel="Reset Targets"
+              saveLabel="Save Targets"
+              onDraftChange={() => { setError(''); setNotice(''); }}
+            />
           )}
           {busy && <p role="status" className="text-sm text-ink-secondary">Working…</p>}
           {error && <p role="alert" className="text-sm text-[var(--horo-oxblood)]">{error}</p>}

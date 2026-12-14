@@ -25,6 +25,12 @@
   - Refined 2-column Analytics card header wrapping/alignment and `SecurityLockScreen` circular clock badge.
   - Updated `README.md`, `QA_CHECKLIST.md`, `BUG_REPORT.md`, `TEST_RESULTS.md`, `CHANGELOG.md`, and `DEVELOPMENT_PROGRESS.md`.
 
+- **Phase 6 — Personalised Daily Targets, Per-Account Isolation & Analytics Graph Precision**
+  - Replaced hardcoded daily targets for new accounts with `EMPTY_DAILY_TARGETS` (`null` per category), adding per-user target scoping (`getTargetUserScope`), explicit legacy migration for existing saved users, `TargetSetupModal.tsx` (Save or Skip during onboarding), and shared `DailyTargetsEditor.tsx` with hours+minutes validation and `Reset Targets`.
+  - Synchronised dynamic threshold evaluation (`evaluateCategoryStatus`) across Today's Distribution cards, Consistency & Trend curves, PDF exports (`pdfGenerators.ts`), email reports (`emailReportService.ts`), backup schemas (`backupSchema.ts`), and local desktop sync (`localSync.ts`).
+  - Upgraded `ChronoAnalytics.tsx` and `analyticsMath.ts` with 24 full `00:00..23:00` (`12 AM..11 PM` in `12h` mode) hourly labels, `DD MMM` / cross-year `DD MMM YYYY` multi-day labels, larger high-contrast axis typography, taller plot height, clamped non-overshooting splines, pinned touch+hover tooltips, responsive horizontal scrolling, suppression of daily target bands on unconfigured categories and `24h` hourly graphs, and full 19-theme CSS variable compatibility.
+  - Updated `QA_CHECKLIST.md`, `BUG_REPORT.md`, `TEST_RESULTS.md`, and `CHANGELOG.md`, and expanded automated unit + Playwright E2E coverage across desktop, account switching, and Public Browser Mode.
+
 ## Pending Explicit User Approval / External Tasks
 1. **Force-push cleaned Git history** (`scratch\time-clean-history` → `origin/main`) after reviewing final audit evidence, then reconcile original local `.git` refs cleanly without deleting `data/local_db.json`.
 2. **Restore GitHub repository visibility to Public** after confirming the pushed clean history.

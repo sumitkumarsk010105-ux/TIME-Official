@@ -1,4 +1,6 @@
 import { formatMonthKey, getDaysInMonth } from './storage';
+import { getTargetUserScope, loadDailyTargets } from './dailyTargets';
+import { isLocalDesktopRuntime } from './runtimeEnv';
 import {
   generateHabitReportPdfBase64,
   generateTimeDiaryMonthlyPdfBase64,
@@ -139,10 +141,19 @@ export async function sendMonthlyEmailReport(params: {
   }
 
   if (config.includeDiaryPdf) {
+    let activeTargets = loadDailyTargets();
+    try {
+      const rawUser = localStorage.getItem('radial_auth_user');
+      const savedUser = rawUser ? JSON.parse(rawUser) : null;
+      activeTargets = loadDailyTargets(getTargetUserScope(savedUser, isLocalDesktopRuntime()));
+    } catch {
+      // ignore
+    }
     const diaryPdf = await generateTimeDiaryMonthlyPdfBase64({
       year,
       monthIndex,
       userName: username,
+      targets: activeTargets,
     });
     attachments.push(diaryPdf);
   }

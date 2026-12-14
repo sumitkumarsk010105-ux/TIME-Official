@@ -1,12 +1,53 @@
 import type { CategoryId } from '../types';
 import type { Activity } from '../types/timelog';
 
+const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+
 export interface TodayBreakdown {
   totals: Record<CategoryId, number>;
   totalLogged: number;
   unlogged: number;
   awakeMinutes: number;
   productivityScore: number;
+}
+
+/**
+ * Format 0..23 hour index for X-axis labels cleanly in 24-hour ("00:00".."23:00") or 12-hour ("12 AM".."11 PM") mode.
+ */
+export function formatHourlyAxisLabel(hour: number, timeFormat: '24h' | '12h' = '24h'): string {
+  const safeHour = ((Math.floor(hour) % 24) + 24) % 24;
+  if (timeFormat === '24h') {
+    return `${String(safeHour).padStart(2, '0')}:00`;
+  }
+  if (safeHour === 0) return '12 AM';
+  if (safeHour < 12) return `${safeHour} AM`;
+  if (safeHour === 12) return '12 PM';
+  return `${safeHour - 12} PM`;
+}
+
+/**
+ * Format 0..23 hour index for interactive tooltips.
+ */
+export function formatHourlyTooltipLabel(hour: number, timeFormat: '24h' | '12h' = '24h'): string {
+  const safeHour = ((Math.floor(hour) % 24) + 24) % 24;
+  if (timeFormat === '24h') {
+    return `${String(safeHour).padStart(2, '0')}:00`;
+  }
+  const h12 = safeHour % 12 === 0 ? 12 : safeHour % 12;
+  const period = safeHour < 12 ? 'AM' : 'PM';
+  return `${h12}:00 ${period}`;
+}
+
+/**
+ * Deterministic DD MMM (or DD MMM YYYY across multi-year windows) date formatting for analytics graphs.
+ */
+export function formatMultiDayAxisLabel(dateStr: string, includeYear = false): string {
+  const parts = dateStr.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return dateStr;
+  const [year, month, day] = parts;
+  const shortMonth = MONTH_SHORT[Math.max(0, Math.min(11, month - 1))];
+  const dd = String(day).padStart(2, '0');
+  return includeYear ? `${dd} ${shortMonth} ${year}` : `${dd} ${shortMonth}`;
 }
 
 /**
@@ -70,7 +111,8 @@ export function buildSmoothCurvePaths(
   pts: ReadonlyArray<{ x: number; y: number }>,
   xStart: number,
   xEnd: number,
-  baselineY = 85
+  baselineY = 106,
+  topY = 22
 ): { linePath: string; areaPath: string } {
   if (pts.length === 0) return { linePath: '', areaPath: '' };
   if (pts.length === 1) {
@@ -117,15 +159,20 @@ export function buildSmoothCurvePaths(
     }
   }
 
+  const clampY = (y: number, low: number, high: number) =>
+    Math.min(baselineY, Math.max(topY, Math.min(high, Math.max(low, y))));
+
   const segments: string[] = [`M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`];
   for (let i = 0; i < n - 1; i++) {
     const p0 = pts[i];
     const p1 = pts[i + 1];
     const dx3 = (p1.x - p0.x) / 3;
+    const low = Math.min(p0.y, p1.y);
+    const high = Math.max(p0.y, p1.y);
     const cx1 = p0.x + dx3;
-    const cy1 = p0.y + m[i] * dx3;
+    const cy1 = clampY(p0.y + m[i] * dx3, low, high);
     const cx2 = p1.x - dx3;
-    const cy2 = p1.y - m[i + 1] * dx3;
+    const cy2 = clampY(p1.y - m[i + 1] * dx3, low, high);
     segments.push(
       `C ${cx1.toFixed(1)} ${cy1.toFixed(1)}, ${cx2.toFixed(1)} ${cy2.toFixed(1)}, ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`
     );

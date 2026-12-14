@@ -48,8 +48,18 @@ import { SecuritySettingsModal, SecurityConfig } from './components/SecuritySett
 import { apiSyncUserData, apiGetUserData } from './utils/localSync';
 import { isLocalDesktopRuntime } from './utils/runtimeEnv';
 import { isBackupRestoring, lastRestoreTime, RESTORE_REVISION_KEY, runDailyBackup } from './utils/localBackups';
-import { DAILY_TARGETS_KEY, loadDailyTargets } from './utils/dailyTargets';
+import {
+  DAILY_TARGETS_KEY,
+  getTargetUserScope,
+  hasAnyConfiguredTarget,
+  hasCompletedTargetSetup,
+  loadDailyTargets,
+  markTargetSetupCompleted,
+  saveDailyTargets,
+  type DailyTargets,
+} from './utils/dailyTargets';
 import { LocalDataSettingsModal } from './components/LocalDataSettingsModal';
+import { TargetSetupModal } from './components/TargetSetupModal';
 import {
   loadEmailReportConfig,
   runScheduledEmailChecks,
@@ -276,12 +286,30 @@ export const App: React.FC = () => {
 
   const [isSecurityModalOpen, setIsSecurityModalOpen] = useState(false);
   const [isDataSettingsOpen, setIsDataSettingsOpen] = useState(false);
-  const [dailyTargets, setDailyTargets] = useState(loadDailyTargets);
+  const targetScope = useMemo(
+    () => getTargetUserScope(user, isLocalDesktopRuntime()),
+    [user]
+  );
+  const [dailyTargets, setDailyTargets] = useState<DailyTargets>(() =>
+    loadDailyTargets(getTargetUserScope(user, isLocalDesktopRuntime()))
+  );
+  const [isTargetSetupOpen, setIsTargetSetupOpen] = useState(false);
+
+  useEffect(() => {
+    setDailyTargets(loadDailyTargets(targetScope));
+    if (!isAppLocked && !hasCompletedTargetSetup(targetScope)) {
+      setIsTargetSetupOpen(true);
+    } else {
+      setIsTargetSetupOpen(false);
+    }
+  }, [targetScope, isAppLocked]);
 
   useEffect(() => {
     const refreshAfterRestore = (event: StorageEvent) => {
       if (event.key === RESTORE_REVISION_KEY) window.location.reload();
-      if (event.key === DAILY_TARGETS_KEY) setDailyTargets(loadDailyTargets());
+      if (event.key === DAILY_TARGETS_KEY || event.key?.startsWith(`${DAILY_TARGETS_KEY}__`)) {
+        setDailyTargets(loadDailyTargets(targetScope));
+      }
     };
     window.addEventListener('storage', refreshAfterRestore);
 
@@ -301,7 +329,7 @@ export const App: React.FC = () => {
       window.removeEventListener('online', check);
       window.removeEventListener('storage', refreshAfterRestore);
     };
-  }, []);
+  }, [targetScope]);
   const [emailReportConfig, setEmailReportConfig] = useState<EmailReportConfig>(() =>
     loadEmailReportConfig()
   );
@@ -948,6 +976,8 @@ export const App: React.FC = () => {
         timelog_activities: timelogData,
         customSubjects,
         profile: chronoProfile,
+        dailyTargets,
+        targetsPrompted: hasCompletedTargetSetup(targetScope),
       };
 
       const res = await apiSyncUserData(user.username, payload as any);
@@ -957,7 +987,7 @@ export const App: React.FC = () => {
     } catch {
       // offline / quiet
     }
-  }, [user, monthKey, habits, logs, deadlines, weeklyTasks, chronoDate, chronoActivities, customSubjects, chronoProfile]);
+  }, [user, targetScope, dailyTargets, monthKey, habits, logs, deadlines, weeklyTasks, chronoDate, chronoActivities, customSubjects, chronoProfile]);
 
   // Pull from local database
   const pullFromLocalDb = useCallback(async () => {
@@ -995,6 +1025,14 @@ export const App: React.FC = () => {
             setCustomSubjects(sData.customSubjects);
             saveCustomSubjects(sData.customSubjects);
           }
+          if (sData.dailyTargets) {
+            const syncedTargets = saveDailyTargets(sData.dailyTargets, targetScope);
+            setDailyTargets(syncedTargets);
+            setIsTargetSetupOpen(false);
+          } else if (sData.targetsPrompted) {
+            markTargetSetupCompleted(targetScope);
+            setIsTargetSetupOpen(false);
+          }
         }
       }
     } catch {
@@ -1002,7 +1040,7 @@ export const App: React.FC = () => {
     } finally {
       isSyncingRef.current = false;
     }
-  }, [user, monthKey, chronoDate]);
+  }, [user, targetScope, monthKey, chronoDate]);
 
   // Periodic polling for multi-device sync
   useEffect(() => {
@@ -1387,6 +1425,7 @@ export const App: React.FC = () => {
             isOpen={isAuthModalOpen}
             onClose={() => setIsAuthModalOpen(false)}
             onLoginSuccess={(newAuthUser, initialData) => {
+              const nextScope = getTargetUserScope(newAuthUser, isLocalDesktopRuntime());
               setUser(newAuthUser);
               if (initialData) {
                 if (initialData.monthsData) {
@@ -1413,6 +1452,15 @@ export const App: React.FC = () => {
                 if (initialData.customSubjects) {
                   setCustomSubjects(initialData.customSubjects);
                   saveCustomSubjects(initialData.customSubjects);
+                }
+                if (initialData.dailyTargets) {
+                  const loaded = saveDailyTargets(initialData.dailyTargets, nextScope);
+                  setDailyTargets(loaded);
+                  if (hasAnyConfiguredTarget(loaded) || initialData.targetsPrompted) {
+                    markTargetSetupCompleted(nextScope);
+                  }
+                } else if (initialData.targetsPrompted) {
+                  markTargetSetupCompleted(nextScope);
                 }
               }
             }}
@@ -1461,7 +1509,25 @@ export const App: React.FC = () => {
         onLockNow={handleLockNow}
         onOpenDataSettings={() => { setIsSecurityModalOpen(false); setIsDataSettingsOpen(true); }}
       />
-      {isDataSettingsOpen && <LocalDataSettingsModal onClose={() => setIsDataSettingsOpen(false)} onTargetsSaved={setDailyTargets} />}
+      {isDataSettingsOpen && (
+        <LocalDataSettingsModal
+          onClose={() => setIsDataSettingsOpen(false)}
+          onTargetsSaved={setDailyTargets}
+          targetScope={targetScope}
+        />
+      )}
+      <TargetSetupModal
+        isOpen={isTargetSetupOpen && !isDataSettingsOpen}
+        onSave={(savedTargets) => {
+          const clean = saveDailyTargets(savedTargets, targetScope);
+          setDailyTargets(clean);
+          setIsTargetSetupOpen(false);
+        }}
+        onSkip={() => {
+          markTargetSetupCompleted(targetScope);
+          setIsTargetSetupOpen(false);
+        }}
+      />
 
       {/* Monthly Auto Email Report Settings Modal */}
       <React.Suspense fallback={null}>

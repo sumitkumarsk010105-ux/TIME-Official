@@ -54,3 +54,8 @@
 - **Area:** External MCPs / Windows 11 Desktop Shell
 - **Status:** **Documented**
 - **Details:** `chrome-devtools-mcp` lacks default-path `chrome.exe`; `mobbin` requires a paid plan; `StitchMCP.generate_screen_from_text` hit `mcp-remote: fetch failed` while `create_project`/`delete_project` succeeded; native Windows 11 taskbar visual inspection remains reserved for Codex (`desktop_icon.ico` `16..256px` verified on disk).
+
+## BUG-012 · Medium — Shared Fixed Daily Target Defaults, Truncated X-Axis Labels & Graph Tooltip Unpin
+- **Area:** `src/utils/dailyTargets.ts`, `src/utils/analyticsMath.ts`, `src/components/timelog/ChronoAnalytics.tsx`, `src/utils/pdfGenerators.ts`
+- **Status:** **Fixed & E2E Verified**
+- **Details:** Previously, all users inherited fixed daily target defaults, `24h` graphs used abbreviated `12a/1p` labels with misleading daily target lines, multi-day graphs omitted month/year context on denser views, SVG `C` spline control points were not clamped inside plot bounds, and clicking an already mouse-hovered SVG hit circle toggled its tooltip off. Replaced defaults with per-user optional targets + `TargetSetupModal`, updated hourly (`00:00..23:00` / `12 AM..11 PM`) and multi-day (`DD MMM` / cross-year `DD MMM YYYY`) axis labels, suppressed target overlays on unconfigured categories and `24h` hourly views, clamped spline control points, and added `pinned` state to SVG point tooltips.

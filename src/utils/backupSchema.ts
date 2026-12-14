@@ -4,6 +4,7 @@ const PREFERENCES = new Set([
   'active_app_mode', 'radial_auth_user', 'time_app_security', 'time_email_report_config',
   'radial_theme', 'radial_dark_theme', 'radial_light_theme', 'radial_sound_muted',
   'chronolog_subjects', 'chronolog_profile', 'quote_voice_pref', 'time_daily_targets',
+  'time_daily_targets_prompted', 'time_daily_targets_migrated_v1',
 ]);
 
 export interface BrowserBackup {
@@ -12,7 +13,13 @@ export interface BrowserBackup {
 }
 
 export function isBackupKey(key: string): boolean {
-  return PREFERENCES.has(key) || /^radial_journal_\d{4}-\d{2}$/.test(key) || /^chronolog_act_\d{4}-\d{2}-\d{2}$/.test(key);
+  return (
+    PREFERENCES.has(key) ||
+    key.startsWith('time_daily_targets__') ||
+    key.startsWith('time_daily_targets_prompted__') ||
+    /^radial_journal_\d{4}-\d{2}$/.test(key) ||
+    /^chronolog_act_\d{4}-\d{2}-\d{2}$/.test(key)
+  );
 }
 
 export function isRecord(value: unknown): value is Record<string, unknown> {

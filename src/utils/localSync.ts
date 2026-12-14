@@ -1,5 +1,6 @@
 import type { Habit, HabitLog, WeeklyTask, TaskDeadline } from '../types';
 import type { Activity, CustomSubject, TimeDiaryProfile } from '../types/timelog';
+import type { DailyTargets } from './dailyTargets';
 
 export interface UserSyncPayload {
   habits: Habit[];
@@ -9,6 +10,8 @@ export interface UserSyncPayload {
   timelog_activities: Record<string, Activity[]>;
   customSubjects: CustomSubject[];
   profile: TimeDiaryProfile | null;
+  dailyTargets?: DailyTargets;
+  targetsPrompted?: boolean;
 }
 
 export async function apiRegister(
