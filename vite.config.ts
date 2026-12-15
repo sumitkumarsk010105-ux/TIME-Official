@@ -1,0 +1,112 @@
+import react from '@vitejs/plugin-react'
+import { defineConfig, type Plugin } from 'vite'
+import { localDbPlugin } from './vite-plugin-local-db.ts'
+import fs from 'node:fs'
+import path from 'node:path'
+import zlib from 'node:zlib'
+import { createHash } from 'node:crypto'
+
+function staticCompressionPlugin(): Plugin {
+  let outDir = 'dist'
+  return {
+    name: 'static-compression',
+    apply: 'build',
+    enforce: 'post',
+    configResolved(config) {
+      outDir = config.build.outDir || 'dist'
+    },
+    closeBundle() {
+      const distDir = path.resolve(import.meta.dirname, outDir)
+      if (!fs.existsSync(distDir)) return
+
+      function walkAndCompress(dir: string) {
+        const files = fs.readdirSync(dir)
+        for (const file of files) {
+          const fullPath = path.join(dir, file)
+          const stat = fs.statSync(fullPath)
+          if (stat.isDirectory()) {
+            walkAndCompress(fullPath)
+          } else if (/\.(js|css|html|svg|json)$/i.test(file) && !/\.(gz|br)$/i.test(file)) {
+            const content = fs.readFileSync(fullPath)
+            if (content.length > 512) {
+              const gz = zlib.gzipSync(content, { level: 9 })
+              fs.writeFileSync(`${fullPath}.gz`, gz)
+              const br = zlib.brotliCompressSync(content, {
+                params: {
+                  [zlib.constants.BROTLI_PARAM_QUALITY]: 11,
+                },
+              })
+              fs.writeFileSync(`${fullPath}.br`, br)
+            }
+          }
+        }
+      }
+
+      // Inject all built assets into dist/sw.js for 100% complete offline precaching
+      const swPath = path.join(distDir, 'sw.js')
+      if (fs.existsSync(swPath)) {
+        const assetUrls: string[] = []
+        const fingerprint = createHash('sha256')
+        fingerprint.update(fs.readFileSync(path.join(distDir, 'index.html')))
+        function collectAssets(dir: string) {
+          for (const entry of fs.readdirSync(dir).sort()) {
+            const full = path.join(dir, entry)
+            if (fs.statSync(full).isDirectory()) {
+              collectAssets(full)
+            } else if (
+              /\.(js|css|woff2?|ttf|svg|png|ico|json)$/i.test(entry) &&
+              !/\.(gz|br)$/i.test(entry) &&
+              full !== swPath
+            ) {
+              const rel = '/' + path.relative(distDir, full).split(path.sep).join('/')
+              assetUrls.push(rel)
+              fingerprint.update(rel).update(fs.readFileSync(full))
+            }
+          }
+        }
+        collectAssets(distDir)
+        const swContent = fs.readFileSync(swPath, 'utf8')
+        const injected = swContent.replace(
+          '/* __BUILD_ASSETS__ */',
+          assetUrls.map((u) => JSON.stringify(u)).join(',\n  ')
+        ).replace('__BUILD_VERSION__', fingerprint.update(swContent).digest('hex').slice(0, 16))
+        fs.writeFileSync(swPath, injected)
+      }
+
+      walkAndCompress(distDir)
+    },
+  }
+}
+
+// https://vite.dev/config/
+const isPublicWebBuild = process.env.VITE_PUBLIC_WEB === 'true' || process.env.VERCEL === '1';
+
+export default defineConfig({
+  define: isPublicWebBuild ? { 'import.meta.env.VITE_PUBLIC_WEB': JSON.stringify('true') } : undefined,
+  plugins: [react(), ...(isPublicWebBuild ? [] : [localDbPlugin()]), staticCompressionPlugin()],
+  server: {
+    host: '127.0.0.1', // Strictly local to this machine only (not exposed on Wi-Fi/LAN)
+    port: 5174,
+  },
+  build: {
+    target: 'es2020',
+    cssCodeSplit: true,
+    cssMinify: 'lightningcss',
+    sourcemap: false,
+    minify: true,
+    rollupOptions: {
+      output: {
+        manualChunks(id: string) {
+          if (id.includes('node_modules/react') || id.includes('node_modules/react-dom')) {
+            return 'vendor-react';
+          }
+          if (id.includes('node_modules/clsx') || id.includes('node_modules/tailwind-merge') || id.includes('node_modules/canvas-confetti')) {
+            return 'vendor-utils';
+          }
+        },
+      },
+    },
+    chunkSizeWarningLimit: 1000,
+  },
+})
+

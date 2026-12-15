@@ -1,0 +1,696 @@
+import React, { useState, useMemo } from 'react';
+import {
+  MoreVertical,
+  Plus,
+  Trash2,
+  Copy,
+  CheckCircle2,
+  XCircle,
+} from 'lucide-react';
+import type { Habit, CellState } from '../types';
+import { getEffectiveCellStatus, parseMonthKey } from '../utils/storage';
+import { playCompleteSound, playMissedSound, playResetSound } from '../utils/sound';
+import { triggerConfetti } from '../utils/confetti';
+import { useHabitDropTarget } from './HabitReorderGrid';
+
+interface CircularRadialChartProps {
+  chartIndex: number;
+  totalCharts: number;
+  habits: Habit[];
+  logs: Record<string, Record<number, CellState>>;
+  daysInMonth: number;
+  monthKey: string;
+  onToggleCell: (habitId: string, day: number, nextState: CellState) => void;
+  onOpenDayModal: (day: number) => void;
+  onAddTaskToChart: (chartIndex: number) => void;
+  onDeleteHabit: (habitId: string) => void;
+  onDeleteChart?: (chartIndex: number) => void;
+  onCopyFromPrevMonth?: () => void;
+  onCopyToOtherMonth?: (chartHabits?: Habit[]) => void;
+  onDeleteAllMonthTasks?: () => void;
+}
+
+// Geometry for Open-Arc Journal
+// Start at 12 o'clock (-90° = -Math.PI / 2), sweeps 280° clockwise around, leaving ~80° opening on top-left.
+const START_ANGLE_DEG = -90;
+const TOTAL_ARC_DEG = 280;
+const START_ANGLE_RAD = (START_ANGLE_DEG * Math.PI) / 180;
+const TOTAL_ARC_RAD = (TOTAL_ARC_DEG * Math.PI) / 180;
+
+// Contiguous Concentric Ring Dimensions: uniform 27px thickness, zero gaps between rings (outer-to-inner)
+const RING_CONFIG = [
+  { inner: 198, outer: 225 },  // Ring 1 (Habit 1) - 27px (outermost)
+  { inner: 171, outer: 198 },  // Ring 2 (Habit 2) - 27px
+  { inner: 144, outer: 171 },  // Ring 3 (Habit 3) - 27px
+  { inner: 117, outer: 144 },  // Ring 4 (Habit 4) - 27px
+  { inner: 90, outer: 117 },   // Ring 5 (Habit 5) - 27px (innermost)
+];
+
+export const HABITS_PER_DIAL = RING_CONFIG.length;
+
+function arcPoint(cx: number, cy: number, r: number, angleRad: number) {
+  return {
+    x: cx + r * Math.cos(angleRad),
+    y: cy + r * Math.sin(angleRad),
+  };
+}
+
+function describeWedge(
+  cx: number,
+  cy: number,
+  rInner: number,
+  rOuter: number,
+  startRad: number,
+  endRad: number
+): string {
+  const p1 = arcPoint(cx, cy, rOuter, startRad);
+  const p2 = arcPoint(cx, cy, rOuter, endRad);
+  const p3 = arcPoint(cx, cy, rInner, endRad);
+  const p4 = arcPoint(cx, cy, rInner, startRad);
+
+  const angleDiff = endRad - startRad;
+  const largeArcFlag = Math.abs(angleDiff) > Math.PI ? 1 : 0;
+
+  return [
+    `M ${p1.x.toFixed(2)} ${p1.y.toFixed(2)}`,
+    `A ${rOuter} ${rOuter} 0 ${largeArcFlag} 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`,
+    `L ${p3.x.toFixed(2)} ${p3.y.toFixed(2)}`,
+    `A ${rInner} ${rInner} 0 ${largeArcFlag} 0 ${p4.x.toFixed(2)} ${p4.y.toFixed(2)}`,
+    'Z',
+  ].join(' ');
+}
+
+export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
+  chartIndex,
+  totalCharts,
+  habits,
+  logs,
+  daysInMonth,
+  monthKey,
+  onToggleCell,
+  onOpenDayModal,
+  onAddTaskToChart,
+  onDeleteHabit,
+  onDeleteChart,
+  onCopyFromPrevMonth,
+  onCopyToOtherMonth,
+  onDeleteAllMonthTasks,
+}) => {
+  const dropTarget = useHabitDropTarget();
+  const firstRingIndex = chartIndex * HABITS_PER_DIAL;
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [hoveredCell, setHoveredCell] = useState<{
+    habit: Habit;
+    day: number;
+    status: CellState;
+    isBefore: boolean;
+    x: number;
+    y: number;
+  } | null>(null);
+
+  // Month & Day calculations
+  const { year, monthIndex } = parseMonthKey(monthKey);
+  const { isCurrentMonth, currentDay, monthName } = useMemo(() => {
+    const now = new Date();
+    const isCurrent = now.getFullYear() === year && now.getMonth() === monthIndex;
+    const day = isCurrent ? now.getDate() : -1;
+    const name = new Date(year, monthIndex, 1).toLocaleDateString('en-US', { month: 'long' });
+    return { isCurrentMonth: isCurrent, currentDay: day, monthName: name };
+  }, [year, monthIndex]);
+
+  const angleStep = TOTAL_ARC_RAD / daysInMonth;
+
+  // Precompute all 150 wedge SVG paths & perimeter positions once per daysInMonth
+  const { ringWedges, dayDividers, perimeterPositions } = useMemo(() => {
+    const rw = RING_CONFIG.map((ring) =>
+      Array.from({ length: daysInMonth }, (_, dayIdx) => {
+        const startRad = START_ANGLE_RAD + dayIdx * angleStep;
+        const endRad = startRad + angleStep;
+        const midRad = (startRad + endRad) / 2;
+        const midR = (ring.inner + ring.outer) / 2;
+        return {
+          wedgePath: describeWedge(50, 0, ring.inner, ring.outer, startRad, endRad),
+          centerPoint: arcPoint(50, 0, midR, midRad),
+        };
+      })
+    );
+    const dd = Array.from({ length: daysInMonth + 1 }, (_, idx) => {
+      const rad = START_ANGLE_RAD + idx * angleStep;
+      return {
+        pInner: arcPoint(50, 0, RING_CONFIG[RING_CONFIG.length - 1].inner, rad),
+        pOuter: arcPoint(50, 0, RING_CONFIG[0].outer, rad),
+      };
+    });
+    const pp = Array.from({ length: daysInMonth }, (_, dayIdx) => {
+      const midRad = START_ANGLE_RAD + (dayIdx + 0.5) * angleStep;
+      return {
+        pos: arcPoint(50, 0, 250, midRad),
+        deg: (midRad * 180) / Math.PI + 90,
+      };
+    });
+    return { ringWedges: rw, dayDividers: dd, perimeterPositions: pp };
+  }, [daysInMonth, angleStep]);
+
+  // Efficiency / Progress calculations
+  let totalTrackableCells = 0;
+  let totalCompletedCells = 0;
+
+  habits.forEach((habit) => {
+    for (let d = 1; d <= daysInMonth; d++) {
+      const { status, isBeforeCreation } = getEffectiveCellStatus(
+        habit,
+        d,
+        monthKey,
+        logs[habit.id]?.[d]
+      );
+      if (!isBeforeCreation) {
+        totalTrackableCells++;
+        if (status === 'completed') totalCompletedCells++;
+      }
+    }
+  });
+
+  const chartPercentage =
+    totalTrackableCells > 0
+      ? Math.round((totalCompletedCells / totalTrackableCells) * 100)
+      : 0;
+
+  const handleCellClick = (habit: Habit, day: number) => {
+    const { status, isAutoFilledMissed } = getEffectiveCellStatus(
+      habit,
+      day,
+      monthKey,
+      logs[habit.id]?.[day]
+    );
+
+    const currentRaw = logs[habit.id]?.[day];
+    let nextState: CellState;
+
+    if (status === 'completed') {
+      // If currently completed, clicking marks it as missed
+      nextState = 'missed';
+      playMissedSound();
+    } else if (status === 'missed' && currentRaw === 'missed') {
+      // If user explicitly marked it as missed, next click resets it to blank
+      nextState = 'blank';
+      playResetSound();
+    } else {
+      // For any non-completed state:
+      // - auto-filled missed (previous days that already passed)
+      // - blank cell (today or future)
+      // - pre-creation period cell
+      // Clicking marks it COMPLETED!
+      nextState = 'completed';
+      playCompleteSound();
+      triggerConfetti({
+        particleCount: 22,
+        spread: 50,
+        origin: { y: 0.65 },
+        colors: ['#0284C7', '#00CFE8', '#38BDF8'],
+      });
+    }
+
+    onToggleCell(habit.id, day, nextState);
+  };
+
+  const handleTodayBadgeClick = (habit: Habit) => {
+    const today = currentDay > 0 ? currentDay : 1;
+    handleCellClick(habit, today);
+  };
+
+  // Center coordinate of the arc in SVG viewBox (balanced shift to give equal breathing room)
+  const cx = 50;
+  const cy = 0;
+
+  return (
+    <div className="paper-card relative rounded-2xl p-5 sm:p-6 border border-stone-200/80 dark:border-zinc-800/80 shadow-luxury-card dark:shadow-luxury-dark flex flex-col justify-between overflow-visible group/card bg-paper-card dark:bg-paper-darkcard">
+      {/* Subtle Luxury Corner Watermark */}
+      <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-sky-500/[0.03] to-transparent pointer-events-none rounded-tr-2xl overflow-hidden" />
+
+      {/* Chart Top Header */}
+      <div
+        className={`flex items-center justify-between gap-2 pb-2.5 border-b border-stone-100 dark:border-zinc-800/80 mb-2 relative ${
+          isMenuOpen ? 'z-50' : 'z-20'
+        }`}
+      >
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="px-2.5 py-1 rounded-md bg-stone-100 dark:bg-stone-800/90 border border-stone-200/80 dark:border-stone-700/80 text-stone-700 dark:text-stone-300 font-sans text-xs font-bold tracking-[0.14em] uppercase flex-shrink-0 shadow-2xs">
+            DIAL {String(chartIndex + 1).padStart(2, '0')} / {String(Math.max(1, totalCharts)).padStart(2, '0')}
+          </div>
+          <span className="font-serif italic text-stone-600 dark:text-stone-300 text-sm hidden sm:inline font-medium">
+            {monthName} {year} · Open-Arc Register
+          </span>
+        </div>
+
+        {/* Action Controls & Header Menu */}
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => onAddTaskToChart(chartIndex)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-600/40 text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950/40 font-sans text-xs font-semibold transition-all shadow-xs"
+            title={habits.length < 5 ? "Add Habit Ring to this Dial" : "Add Habit to Next Dial"}
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add Habit</span>
+          </button>
+
+          <div className="relative">
+            <button
+              onClick={() => setIsMenuOpen(!isMenuOpen)}
+              className="p-1.5 rounded-lg border border-stone-200 dark:border-zinc-800 text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors"
+              title="Dial options"
+            >
+              <MoreVertical className="w-4 h-4" />
+            </button>
+
+            {isMenuOpen && (
+              <div className="absolute right-0 top-full mt-1.5 w-60 rounded-xl bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 shadow-xl py-1.5 z-50 animate-in fade-in zoom-in-95">
+                {onCopyFromPrevMonth && (
+                  <button
+                    onClick={() => {
+                      setIsMenuOpen(false);
+                      onCopyFromPrevMonth();
+                    }}
+                    className="w-full text-left px-3.5 py-2 text-xs font-medium text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-zinc-800 flex items-center gap-2"
+                  >
+                    <Copy className="w-3.5 h-3.5 text-stone-500" />
+                    Copy from Previous Month
+                  </button>
+                )}
+                {onCopyToOtherMonth && (
+                  <button
+                    onClick={() => {
+                      setIsMenuOpen(false);
+                      onCopyToOtherMonth(habits);
+                    }}
+                    className="w-full text-left px-3.5 py-2 text-xs font-medium text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-zinc-800 flex items-center gap-2"
+                  >
+                    <Copy className="w-3.5 h-3.5 text-stone-500" />
+                    Copy to Another Month...
+                  </button>
+                )}
+
+                {/* Individual Habit Delete list */}
+                {habits.length > 0 && (
+                  <div className="border-t border-stone-200 dark:border-zinc-800 pt-1 my-1">
+                    <div className="px-3.5 py-1 text-[10px] font-mono uppercase tracking-wider text-stone-400">
+                      Delete Habit
+                    </div>
+                    {habits.map((h, i) => (
+                      <button
+                        key={`del-opt-${h.id}`}
+                        onClick={() => {
+                          setIsMenuOpen(false);
+                          onDeleteHabit(h.id);
+                        }}
+                        className="w-full text-left px-3.5 py-1.5 text-xs text-stone-700 dark:text-stone-200 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 flex items-center justify-between group/del"
+                      >
+                        <span className="truncate max-w-[170px]">{i + 1}. {h.name}</span>
+                        <Trash2 className="w-3.5 h-3.5 text-stone-400 group-hover/del:text-red-500 flex-shrink-0" />
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {/* Delete / Clear Dial */}
+                {onDeleteChart && (
+                  <button
+                    onClick={() => {
+                      setIsMenuOpen(false);
+                      if (confirm(`Delete Dial ${chartIndex + 1} and its habits?`)) {
+                        onDeleteChart(chartIndex);
+                      }
+                    }}
+                    className="w-full text-left px-3.5 py-2 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center gap-2 border-t border-stone-200 dark:border-zinc-800"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    {totalCharts > 1 ? `Delete Dial ${chartIndex + 1}` : 'Delete / Clear Dial'}
+                  </button>
+                )}
+
+                {/* Delete All Month Tasks */}
+                {onDeleteAllMonthTasks && habits.length > 0 && (
+                  <button
+                    onClick={() => {
+                      setIsMenuOpen(false);
+                      if (confirm('Delete all habits for this month? (You can Undo)')) {
+                        onDeleteAllMonthTasks();
+                      }
+                    }}
+                    className="w-full text-left px-3.5 py-2 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center gap-2"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Delete All Month Habits
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Main Dial Viewport: Seamless Left Ruled Habit Lines Connected to Concentric Open-Arc */}
+      <div className="relative w-full aspect-[4/2.95] max-w-[680px] mx-auto flex items-center justify-center p-0.5">
+        <svg
+          viewBox="-300 -265 620 530"
+          className="w-full h-full select-none"
+          role="img"
+          aria-label={`Open Arc Habit Dial ${chartIndex + 1}`}
+        >
+          {/* Integrated Ruled Notebook Lines Extending from Arc to Left */}
+          {RING_CONFIG.map((ring, idx) => {
+            const habit = habits[idx];
+            const lineY = cy - (ring.inner + ring.outer) / 2;
+            const lineXStart = -285;
+            const lineXEnd = cx; // Connects flush to 12 o'clock wedge boundary
+
+            return (
+              <g key={`habit-ext-${idx}`} className="group/line" data-habit-drop-index={firstRingIndex + idx}>
+                {dropTarget && (
+                  <rect
+                    x={lineXStart}
+                    y={cy - ring.outer}
+                    width={lineXEnd - lineXStart}
+                    height={ring.outer - ring.inner}
+                    fill="transparent"
+                  />
+                )}
+                {/* Baseline ruled guideline extending from dial (underneath text, after sequence coin) */}
+                <line
+                  x1={lineXStart + 30}
+                  y1={lineY + 9}
+                  x2={lineXEnd}
+                  y2={lineY + 9}
+                  stroke="currentColor"
+                  className="text-stone-300 dark:text-zinc-700/80"
+                  strokeWidth="1"
+                />
+
+                {/* Sequence Coin [1..5] */}
+                <circle
+                  cx={lineXStart + 14}
+                  cy={lineY}
+                  r="12"
+                  className="fill-sky-500/10 dark:fill-sky-500/20 stroke-sky-500/60 dark:stroke-sky-400/70 cursor-pointer"
+                  strokeWidth="1.2"
+                  onClick={() => habit && handleTodayBadgeClick(habit)}
+                />
+                <text
+                  x={lineXStart + 14}
+                  y={lineY}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  className="font-mono text-xs font-black fill-sky-700 dark:fill-sky-300 pointer-events-none"
+                >
+                  {firstRingIndex + idx + 1}
+                </text>
+
+                {/* Habit Name / Add Slot */}
+                {habit ? (
+                  <g className="group/habit">
+                    <g
+                      key={habit.id}
+                      data-habit-drag-id={habit.id}
+                      className="cursor-grab"
+                      onClick={() => handleTodayBadgeClick(habit)}
+                    >
+                      <text
+                        x={lineXStart + 36}
+                        y={lineY}
+                        dominantBaseline="central"
+                        className="font-serif font-bold text-xs sm:text-sm fill-stone-900 dark:fill-stone-100 hover:fill-[#0284C7] dark:hover:fill-sky-400 transition-colors"
+                      >
+                        {habit.name}
+                      </text>
+                    </g>
+                    {/* Delete Habit Trash Icon */}
+                    <g
+                      className="cursor-pointer opacity-80 hover:opacity-100 transition-opacity"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDeleteHabit(habit.id);
+                      }}
+                    >
+                      <title>Delete Habit: {habit.name}</title>
+                      <circle
+                        cx={lineXEnd - 14}
+                        cy={lineY}
+                        r="11"
+                        fill="transparent"
+                        className="hover:fill-red-500/15"
+                      />
+                      <path
+                        d={`M ${lineXEnd - 19.5} ${lineY - 5} h 11 M ${lineXEnd - 16.5} ${lineY - 5} v -2 h 5 v 2 M ${lineXEnd - 18} ${lineY - 5} l 0.9 9.5 h 6.2 l 0.9 -9.5`}
+                        fill="none"
+                        stroke="#dc2626"
+                        strokeWidth="1.7"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </g>
+                  </g>
+                ) : (
+                  <text
+                    x={lineXStart + 36}
+                    y={lineY}
+                    dominantBaseline="central"
+                    className="font-sans italic text-xs font-medium fill-stone-400 dark:fill-stone-500 cursor-pointer hover:fill-sky-600 transition-colors"
+                    onClick={() => onAddTaskToChart(chartIndex)}
+                  >
+                    Habit {firstRingIndex + idx + 1}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+
+          {/* Concentric Progress Tracks (Open Arc) */}
+          {RING_CONFIG.map((ring, ringIdx) => {
+            const habit = habits[ringIdx];
+
+            return (
+              <g key={`arc-ring-${ringIdx}`} data-habit-drop-index={firstRingIndex + ringIdx}>
+                {/* Arc baseline background guide */}
+                <path
+                  d={describeWedge(cx, cy, ring.inner, ring.outer, START_ANGLE_RAD, START_ANGLE_RAD + TOTAL_ARC_RAD)}
+                  fill="none"
+                  stroke="currentColor"
+                  className="text-stone-300 dark:text-zinc-700/60"
+                  strokeWidth="1"
+                />
+
+                {/* Day wedges around the arc */}
+                {Array.from({ length: daysInMonth }, (_, dayIdx) => {
+                  const day = dayIdx + 1;
+                  const { wedgePath, centerPoint } = ringWedges[ringIdx][dayIdx];
+
+                  const { status, isBeforeCreation } = habit
+                    ? getEffectiveCellStatus(habit, day, monthKey, logs[habit.id]?.[day])
+                    : { status: 'blank' as CellState, isBeforeCreation: false };
+
+                  let cellFillClass = 'fill-white dark:fill-zinc-950/80';
+                  let cellStrokeClass = 'stroke-stone-300 dark:stroke-zinc-800';
+
+                  if (status === 'completed') {
+                    cellFillClass = 'fill-[#0284C7] dark:fill-sky-500';
+                    cellStrokeClass = 'stroke-[#0369A1] dark:stroke-sky-400';
+                  } else if (status === 'missed') {
+                    cellFillClass = 'fill-[#BE123C] dark:fill-rose-600';
+                    cellStrokeClass = 'stroke-[#9F1239] dark:stroke-rose-500';
+                  } else if (isBeforeCreation) {
+                    cellFillClass = 'fill-[#F5F5F4] dark:fill-zinc-900/90';
+                    cellStrokeClass = 'stroke-stone-200 dark:stroke-zinc-800/80';
+                  }
+
+                  return (
+                    <g
+                      key={`wedge-${ringIdx}-${day}`}
+                      className="cursor-pointer hover:opacity-90"
+                      onClick={() => habit && handleCellClick(habit, day)}
+                      onMouseEnter={(e) => {
+                        if (!habit) return;
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        setHoveredCell({
+                          habit,
+                          day,
+                          status,
+                          isBefore: isBeforeCreation,
+                          x: rect.left + rect.width / 2,
+                          y: rect.top,
+                        });
+                      }}
+                      onMouseLeave={() => setHoveredCell(null)}
+                    >
+                      <path
+                        d={wedgePath}
+                        strokeWidth="1"
+                        className={`${cellFillClass} ${cellStrokeClass} transition-colors duration-150`}
+                      />
+                      {isBeforeCreation && (
+                        <text
+                          x={centerPoint.x}
+                          y={centerPoint.y}
+                          textAnchor="middle"
+                          dominantBaseline="central"
+                          className="font-sans text-xs font-medium fill-stone-600 dark:fill-zinc-500 select-none pointer-events-none"
+                        >
+                          –
+                        </text>
+                      )}
+                    </g>
+                  );
+                })}
+              </g>
+            );
+          })}
+
+          {RING_CONFIG.map((ring, idx) => {
+            const highlighted = dropTarget?.index === firstRingIndex + idx;
+            return (
+              <path
+                key={`drop-ring-${idx}`}
+                d={describeWedge(cx, cy, ring.inner, ring.outer, START_ANGLE_RAD, START_ANGLE_RAD + TOTAL_ARC_RAD)}
+                data-habit-drop-highlight={highlighted ? firstRingIndex + idx : undefined}
+                fill="var(--horo-lapis)"
+                fillOpacity="0.18"
+                stroke="var(--horo-lapis)"
+                strokeWidth="2.5"
+                opacity={highlighted ? 1 : 0}
+                className="pointer-events-none transition-opacity duration-150 motion-reduce:transition-none"
+                aria-hidden="true"
+              />
+            );
+          })}
+
+          {/* Radial Day Separator Lines across all concentric tracks */}
+          {dayDividers.map(({ pInner, pOuter }, idx) => (
+              <line
+                key={`day-div-${idx}`}
+                x1={pInner.x}
+                y1={pInner.y}
+                x2={pOuter.x}
+                y2={pOuter.y}
+                stroke="#a8a29e"
+                strokeWidth={idx === 0 || idx === daysInMonth ? 2 : 0.8}
+                className="dark:stroke-zinc-600 pointer-events-none"
+              />
+          ))}
+
+          {/* Outer Perimeter Bezel Track for Day Numbers with Subtle Accent */}
+          <path
+            d={describeWedge(cx, cy, 236, 264, START_ANGLE_RAD, START_ANGLE_RAD + TOTAL_ARC_RAD)}
+            fill="none"
+            stroke="currentColor"
+            className="text-stone-300 dark:text-sky-500/20"
+            strokeWidth="1.2"
+          />
+
+          {/* Precision Perimeter Day Numbers (01, 02, ... 31) Completely Outside the Arc */}
+          {perimeterPositions.map(({ pos, deg }, dayIdx) => {
+            const day = dayIdx + 1;
+            const isToday = day === currentDay;
+
+            return (
+              <g
+                key={`day-num-${day}`}
+                className="cursor-pointer group"
+                onClick={() => onOpenDayModal(day)}
+              >
+                {/* Current Day Circular Jewel Indicator */}
+                {isToday && (
+                  <circle
+                    cx={pos.x}
+                    cy={pos.y}
+                    r="15"
+                    fill="#0284C7"
+                    className="opacity-95"
+                  />
+                )}
+                <text
+                  x={pos.x}
+                  y={pos.y}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  transform={`rotate(${deg}, ${pos.x}, ${pos.y})`}
+                  fontSize={isToday ? '13' : '11.5'}
+                  fontWeight="900"
+                  className={`font-mono tabular-nums transition-all ${
+                    isToday
+                      ? 'fill-white'
+                      : 'fill-stone-800 dark:fill-stone-200 group-hover:fill-sky-500'
+                  }`}
+                >
+                  {String(day).padStart(2, '0')}
+                </text>
+              </g>
+            );
+          })}
+
+          {/* Central Complication Plate: Horological Archival Readout with Subtle Luxury Glow */}
+          <circle
+            cx={cx}
+            cy={cy}
+            r="80"
+            className="fill-stone-100 dark:fill-zinc-900/95 stroke-stone-200 dark:stroke-sky-500/25"
+            strokeWidth="2"
+          />
+          <text
+            x={cx}
+            y={cy - 24}
+            textAnchor="middle"
+            className="font-sans text-[10px] uppercase font-bold tracking-[0.22em] fill-sky-600 dark:fill-sky-400"
+          >
+            COMPLETION %
+          </text>
+          <text
+            x={cx}
+            y={cy + 8}
+            textAnchor="middle"
+            className="font-serif font-black text-3xl sm:text-4xl fill-stone-900 dark:fill-stone-100 tabular-nums tracking-tight"
+          >
+            {chartPercentage}%
+          </text>
+          <text
+            x={cx}
+            y={cy + 28}
+            textAnchor="middle"
+            fontSize="10"
+            className="font-mono fill-emerald-600 dark:fill-emerald-400 font-bold uppercase tracking-wider"
+          >
+            {totalCompletedCells} / {totalTrackableCells} COMPLETED
+          </text>
+        </svg>
+
+        {/* Hover Tooltip Box */}
+        {hoveredCell && !dropTarget && (
+          <div className="absolute top-2 left-1/2 -translate-x-1/2 pointer-events-none z-30 bg-stone-900/95 dark:bg-black/95 backdrop-blur-md text-white rounded-xl px-3.5 py-2 shadow-xl border border-stone-700/60 dark:border-zinc-800 max-w-[260px] text-center animate-in fade-in duration-150">
+            <div className="flex items-center justify-center gap-1.5 mb-0.5">
+              <span className="font-mono text-xs font-bold text-sky-400">
+                DAY {hoveredCell.day}
+              </span>
+            </div>
+            <p className="font-serif font-bold text-xs sm:text-sm text-white truncate max-w-[230px]">
+              {hoveredCell.habit.name}
+            </p>
+            <div className="mt-1 flex items-center justify-center gap-1.5 text-xs font-mono">
+              {hoveredCell.isBefore ? (
+                <span className="text-stone-400 dark:text-zinc-400 font-medium">– Pre-Creation Period</span>
+              ) : hoveredCell.status === 'completed' ? (
+                <span className="text-cyan-400 font-semibold flex items-center gap-1">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-cyan-400" /> Completed
+                </span>
+              ) : hoveredCell.status === 'missed' ? (
+                <span className="text-rose-400 font-semibold flex items-center gap-1">
+                  <XCircle className="w-3.5 h-3.5 text-rose-400" /> Missed
+                </span>
+              ) : (
+                <span className="text-stone-400 font-medium">Blank</span>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+});
+
+CircularRadialChart.displayName = 'CircularRadialChart';

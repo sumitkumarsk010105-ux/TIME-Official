@@ -1,0 +1,1552 @@
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { triggerConfetti } from './utils/confetti';
+import { Plus, Search, X } from 'lucide-react';
+import { CURATED_QUOTES, getDailyQuoteIndex } from './data/quotes';
+import { QuoteBanner } from './components/QuoteBanner';
+import type {
+  Habit,
+  HabitLog,
+  TaskDeadline,
+  WeeklyTask,
+  CellState,
+  UserProfile,
+  UndoItem,
+  CategoryId,
+} from './types';
+import type { Activity, CustomSubject, TimeDiaryProfile } from './types/timelog';
+import {
+  getDaysInMonth,
+  formatMonthKey,
+  loadMonthData,
+  saveMonthData,
+  buildCopiedHabits,
+} from './utils/storage';
+import {
+  getTodayDateString,
+  loadDayActivities,
+  saveDayActivities,
+  loadCustomSubjects,
+  saveCustomSubjects,
+  loadTimeDiaryProfile,
+  saveTimeDiaryProfile,
+  splitActivity,
+  mergeActivities,
+} from './utils/timelogStorage';
+import { SvgPatterns } from './components/SvgPatterns';
+import { TimeLogo } from './components/TimeLogo';
+import { Header, ActiveAppMode, ChronoTab } from './components/Header';
+import { CircularRadialChart, HABITS_PER_DIAL } from './components/CircularRadialChart';
+import { HabitReorderGrid } from './components/HabitReorderGrid';
+import { MonthlyAnalytics } from './components/MonthlyAnalytics';
+import { TaskDeadlineSection } from './components/TaskDeadlineSection';
+import { WeeklyRecurringTasks } from './components/WeeklyRecurringTasks';
+import { DayDetailModal } from './components/DayDetailModal';
+import type { ExportReportConfig } from './components/PdfExportModal';
+import { UndoSnackbar } from './components/UndoSnackbar';
+import { AddHabitModal } from './components/AddHabitModal';
+import { SecurityLockScreen } from './components/SecurityLockScreen';
+import { SecuritySettingsModal, SecurityConfig } from './components/SecuritySettingsModal';
+import { apiSyncUserData, apiGetUserData } from './utils/localSync';
+import { isLocalDesktopRuntime } from './utils/runtimeEnv';
+import { isBackupRestoring, lastRestoreTime, RESTORE_REVISION_KEY, runDailyBackup } from './utils/localBackups';
+import {
+  DAILY_TARGETS_KEY,
+  getTargetUserScope,
+  hasAnyConfiguredTarget,
+  hasCompletedTargetSetup,
+  loadDailyTargets,
+  markTargetSetupCompleted,
+  saveDailyTargets,
+  type DailyTargets,
+} from './utils/dailyTargets';
+import { LocalDataSettingsModal } from './components/LocalDataSettingsModal';
+import { TargetSetupModal } from './components/TargetSetupModal';
+import {
+  loadEmailReportConfig,
+  runScheduledEmailChecks,
+  type EmailReportConfig,
+} from './utils/emailReportService';
+
+// Heavy views & modals dynamically lazy-loaded on demand
+const PdfExportModal = React.lazy(() =>
+  import('./components/PdfExportModal').then((m) => ({ default: m.PdfExportModal }))
+);
+const AuthModal = React.lazy(() =>
+  import('./components/AuthModal').then((m) => ({ default: m.AuthModal }))
+);
+const CopyMonthDialog = React.lazy(() =>
+  import('./components/CopyMonthDialog').then((m) => ({ default: m.CopyMonthDialog }))
+);
+const PrintableReport = React.lazy(() =>
+  import('./components/PrintableReport').then((m) => ({ default: m.PrintableReport }))
+);
+
+// ChronoInk Time Diary Components (lazy loaded so Habit Tracker loads instantly)
+const TimelineView = React.lazy(() =>
+  import('./components/timelog/TimelineView').then((m) => ({ default: m.TimelineView }))
+);
+const ChronoAnalytics = React.lazy(() =>
+  import('./components/timelog/ChronoAnalytics').then((m) => ({ default: m.ChronoAnalytics }))
+);
+const ActivityEditorModal = React.lazy(() =>
+  import('./components/timelog/ActivityEditorModal').then((m) => ({ default: m.ActivityEditorModal }))
+);
+const EmailReportSettingsModal = React.lazy(() =>
+  import('./components/EmailReportSettingsModal').then((m) => ({ default: m.EmailReportSettingsModal }))
+);
+
+const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+export const App: React.FC = () => {
+  // App Mode Switcher: 'radial' (Circular Habit Tracker) vs 'chrono' (24-Hour Time Diary)
+  const [appMode, setAppMode] = useState<ActiveAppMode>(() => {
+    try {
+      const saved = localStorage.getItem('active_app_mode');
+      if (saved === 'radial' || saved === 'chrono') return saved;
+    } catch {
+      // ignore
+    }
+    return 'radial';
+  });
+
+  const handleSwitchAppMode = (mode: ActiveAppMode) => {
+    setQuoteIndex((prev) => (prev + 1) % CURATED_QUOTES.length);
+    setAppMode(mode);
+    try {
+      localStorage.setItem('active_app_mode', mode);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleSwitchChronoTab = (tab: ChronoTab) => {
+    setQuoteIndex((prev) => (prev + 1) % CURATED_QUOTES.length);
+    setChronoTab(tab);
+  };
+
+  // User session state
+  const [user, setUser] = useState<UserProfile>(() => {
+    try {
+      const saved = localStorage.getItem('radial_auth_user');
+      if (saved) return JSON.parse(saved);
+    } catch {
+      // ignore
+    }
+    return {
+      id: 'guest-user',
+      username: 'Guest Traveler',
+      isGuest: true,
+    };
+  });
+
+  // ==========================================
+  // 1. RADIAL TRACKER STATE
+  // ==========================================
+  const [currentYear, setCurrentYear] = useState<number>(() => new Date().getFullYear());
+  const [currentMonthIndex, setCurrentMonthIndex] = useState<number>(() => new Date().getMonth());
+
+  const monthKey = useMemo(
+    () => formatMonthKey(currentYear, currentMonthIndex),
+    [currentYear, currentMonthIndex]
+  );
+  const daysInMonth = useMemo(
+    () => getDaysInMonth(currentYear, currentMonthIndex),
+    [currentYear, currentMonthIndex]
+  );
+  const currentMonthName = MONTH_NAMES[currentMonthIndex];
+  // Live Clock & Midnight Rollover State
+  const [currentRealTime, setCurrentRealTime] = useState<Date>(() => new Date());
+  const [chronoDate, setChronoDate] = useState<string>(() => getTodayDateString());
+
+  const isCurrentActiveMonth =
+    currentRealTime.getFullYear() === currentYear && currentRealTime.getMonth() === currentMonthIndex;
+  const currentDay = isCurrentActiveMonth ? currentRealTime.getDate() : -1;
+
+  // Precision 12:00:00 AM Midnight Rollover Engine
+  useEffect(() => {
+    let midnightTimer: any = null;
+
+    const setupMidnightAlarm = () => {
+      const now = new Date();
+      const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0);
+      const msUntilMidnight = tomorrow.getTime() - now.getTime();
+
+      midnightTimer = setTimeout(() => {
+        const nextDate = new Date();
+        setCurrentRealTime(nextDate);
+        setCurrentYear(nextDate.getFullYear());
+        setCurrentMonthIndex(nextDate.getMonth());
+        setChronoDate(getTodayDateString(nextDate));
+        setupMidnightAlarm();
+      }, Math.max(100, msUntilMidnight));
+    };
+
+    setupMidnightAlarm();
+
+    // 1-Second Precision Heartbeat
+    const heartbeatInterval = setInterval(() => {
+      const liveNow = new Date();
+      if (
+        liveNow.getDate() !== currentRealTime.getDate() ||
+        liveNow.getMonth() !== currentRealTime.getMonth() ||
+        liveNow.getFullYear() !== currentRealTime.getFullYear()
+      ) {
+        setCurrentRealTime(liveNow);
+        setCurrentYear(liveNow.getFullYear());
+        setCurrentMonthIndex(liveNow.getMonth());
+        setChronoDate(getTodayDateString(liveNow));
+      }
+    }, 1000);
+
+    // Device Wake / Tab Focus Listener
+    const handleWake = () => {
+      const wakeNow = new Date();
+      if (
+        wakeNow.getDate() !== currentRealTime.getDate() ||
+        wakeNow.getMonth() !== currentRealTime.getMonth() ||
+        wakeNow.getFullYear() !== currentRealTime.getFullYear()
+      ) {
+        setCurrentRealTime(wakeNow);
+        setCurrentYear(wakeNow.getFullYear());
+        setCurrentMonthIndex(wakeNow.getMonth());
+        setChronoDate(getTodayDateString(wakeNow));
+      }
+    };
+
+    window.addEventListener('visibilitychange', handleWake);
+    window.addEventListener('focus', handleWake);
+
+    return () => {
+      if (midnightTimer) clearTimeout(midnightTimer);
+      clearInterval(heartbeatInterval);
+      window.removeEventListener('visibilitychange', handleWake);
+      window.removeEventListener('focus', handleWake);
+    };
+  }, [currentRealTime]);
+
+  const [habits, setHabits] = useState<Habit[]>([]);
+  const [logs, setLogs] = useState<HabitLog>({});
+  const [deadlines, setDeadlines] = useState<TaskDeadline[]>([]);
+  const [weeklyTasks, setWeeklyTasks] = useState<WeeklyTask[]>([]);
+
+  // Modals & Snackbars
+  const [activeDayModal, setActiveDayModal] = useState<number | null>(null);
+  const [isPdfModalOpen, setIsPdfModalOpen] = useState(false);
+  const [exportConfig, setExportConfig] = useState<ExportReportConfig | null>(null);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [isCopyModalOpen, setIsCopyModalOpen] = useState(false);
+  const [copyTargetHabits, setCopyTargetHabits] = useState<Habit[] | null>(null);
+  const [undoItem, setUndoItem] = useState<UndoItem | null>(null);
+
+  // Add Habit Direct Modal State
+  const [isAddHabitModalOpen, setIsAddHabitModalOpen] = useState(false);
+  const [addHabitTargetChartIndex, setAddHabitTargetChartIndex] = useState(0);
+
+  // Compact Habit Search Query
+  const [habitSearchQuery, setHabitSearchQuery] = useState('');
+
+  // Daily Curated Quote Index (rotates daily offline, clickable to cycle)
+  const [quoteIndex, setQuoteIndex] = useState<number>(() => getDailyQuoteIndex());
+  const activeQuote = CURATED_QUOTES[quoteIndex % CURATED_QUOTES.length];
+  const handleNextQuote = () => {
+    setQuoteIndex((prev) => (prev + 1) % CURATED_QUOTES.length);
+  };
+
+  // App Security Passcode Lock
+  const [securityConfig, setSecurityConfig] = useState<SecurityConfig>(() => {
+    try {
+      const raw = localStorage.getItem('time_app_security');
+      if (raw) return JSON.parse(raw);
+    } catch {}
+    return { enabled: false, pin: '' };
+  });
+
+  const [isAppLocked, setIsAppLocked] = useState<boolean>(() => {
+    try {
+      const raw = localStorage.getItem('time_app_security');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return Boolean(parsed.enabled && parsed.pin);
+      }
+    } catch {}
+    return false;
+  });
+
+  const [isSecurityModalOpen, setIsSecurityModalOpen] = useState(false);
+  const [isDataSettingsOpen, setIsDataSettingsOpen] = useState(false);
+  const targetScope = useMemo(
+    () => getTargetUserScope(user, isLocalDesktopRuntime()),
+    [user]
+  );
+  const [dailyTargets, setDailyTargets] = useState<DailyTargets>(() =>
+    loadDailyTargets(getTargetUserScope(user, isLocalDesktopRuntime()))
+  );
+  const [isTargetSetupOpen, setIsTargetSetupOpen] = useState(false);
+
+  useEffect(() => {
+    setDailyTargets(loadDailyTargets(targetScope));
+    if (!isAppLocked && !hasCompletedTargetSetup(targetScope)) {
+      setIsTargetSetupOpen(true);
+    } else {
+      setIsTargetSetupOpen(false);
+    }
+  }, [targetScope, isAppLocked]);
+
+  useEffect(() => {
+    const refreshAfterRestore = (event: StorageEvent) => {
+      if (event.key === RESTORE_REVISION_KEY) window.location.reload();
+      if (event.key === DAILY_TARGETS_KEY || event.key?.startsWith(`${DAILY_TARGETS_KEY}__`)) {
+        setDailyTargets(loadDailyTargets(targetScope));
+      }
+    };
+    window.addEventListener('storage', refreshAfterRestore);
+
+    if (!isLocalDesktopRuntime()) {
+      return () => {
+        window.removeEventListener('storage', refreshAfterRestore);
+      };
+    }
+
+    const check = () => { void runDailyBackup().catch(() => {}); };
+    const first = window.setTimeout(check, 2000);
+    const interval = window.setInterval(check, 60000);
+    window.addEventListener('online', check);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(interval);
+      window.removeEventListener('online', check);
+      window.removeEventListener('storage', refreshAfterRestore);
+    };
+  }, [targetScope]);
+  const [emailReportConfig, setEmailReportConfig] = useState<EmailReportConfig>(() =>
+    loadEmailReportConfig()
+  );
+  const [isEmailReportModalOpen, setIsEmailReportModalOpen] = useState(false);
+  const [swRegistration, setSwRegistration] = useState<ServiceWorkerRegistration | null>(null);
+  const [isUpdateAvailable, setIsUpdateAvailable] = useState(false);
+
+  // Listen for Service Worker updates
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+
+    navigator.serviceWorker.getRegistration().then((reg) => {
+      if (!reg) return;
+      setSwRegistration(reg);
+
+      // Check if there is already a waiting service worker
+      if (reg.waiting) {
+        setIsUpdateAvailable(true);
+      }
+
+      // Detect when a new service worker is installed & waiting
+      reg.addEventListener('updatefound', () => {
+        const newWorker = reg.installing;
+        if (!newWorker) return;
+
+        newWorker.addEventListener('statechange', () => {
+          if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+            setIsUpdateAvailable(true);
+          }
+        });
+      });
+    });
+
+    // Check for updates periodically every 60 seconds
+    const interval = setInterval(() => {
+      navigator.serviceWorker.getRegistration().then((reg) => {
+        reg?.update().catch(() => {});
+      });
+    }, 60000);
+
+    return () => clearInterval(interval);
+  }, []);
+
+  const handleApplyUpdate = () => {
+    if (swRegistration?.waiting) {
+      swRegistration.waiting.postMessage({ type: 'SKIP_WAITING' });
+    } else {
+      window.location.reload();
+    }
+  };
+
+  const handleSaveSecurityConfig = (newConfig: SecurityConfig) => {
+    setSecurityConfig(newConfig);
+    try {
+      localStorage.setItem('time_app_security', JSON.stringify(newConfig));
+    } catch {}
+  };
+
+  const handleLockNow = () => {
+    setIsAppLocked(true);
+  };
+
+  useEffect(() => {
+    const data = loadMonthData(monthKey);
+    setHabits(data.habits || []);
+    setLogs(data.logs || {});
+    setDeadlines(data.deadlines || []);
+    setWeeklyTasks(data.weeklyTasks || []);
+  }, [monthKey]);
+
+  const persistCurrentMonth = useCallback(
+    (
+      newHabits: Habit[],
+      newLogs: HabitLog,
+      newDeadlines: TaskDeadline[],
+      newWeekly: WeeklyTask[]
+    ) => {
+      saveMonthData(monthKey, {
+        habits: newHabits,
+        logs: newLogs,
+        deadlines: newDeadlines,
+        weeklyTasks: newWeekly,
+      });
+    },
+    [monthKey]
+  );
+
+  const handleToggleCell = (habitId: string, day: number, nextState: CellState) => {
+    setLogs((prev) => {
+      const updated = {
+        ...prev,
+        [habitId]: {
+          ...(prev[habitId] || {}),
+          [day]: nextState,
+        },
+      };
+      persistCurrentMonth(habits, updated, deadlines, weeklyTasks);
+      return updated;
+    });
+
+    if (nextState === 'completed') {
+      triggerConfetti({
+        particleCount: 15,
+        spread: 40,
+        origin: { y: 0.8 },
+        colors: ['#00CFE8', '#10b981', '#f59e0b'],
+      });
+    }
+  };
+
+  const handleBatchDayAction = (
+    day: number,
+    action: 'complete_all' | 'miss_all' | 'reset_all'
+  ) => {
+    setLogs((prev) => {
+      const updated = { ...prev };
+      habits.forEach((habit) => {
+        if (!updated[habit.id]) updated[habit.id] = {};
+        if (action === 'complete_all') updated[habit.id][day] = 'completed';
+        else if (action === 'miss_all') updated[habit.id][day] = 'missed';
+        else updated[habit.id][day] = 'blank';
+      });
+      persistCurrentMonth(habits, updated, deadlines, weeklyTasks);
+      return updated;
+    });
+  };
+
+  const chartsData = useMemo(() => {
+    const q = habitSearchQuery.trim().toLowerCase();
+    const filteredHabits = q
+      ? habits.filter(
+          (h) =>
+            h.name.toLowerCase().includes(q) ||
+            h.category.toLowerCase().includes(q)
+        )
+      : habits;
+
+    const numCharts = Math.max(1, Math.ceil(filteredHabits.length / HABITS_PER_DIAL));
+    const charts: Habit[][] = [];
+    for (let c = 0; c < numCharts; c++) {
+      charts.push(filteredHabits.slice(c * HABITS_PER_DIAL, (c + 1) * HABITS_PER_DIAL));
+    }
+    return charts;
+  }, [habits, habitSearchQuery]);
+
+  const visibleHabits = useMemo(() => chartsData.flat(), [chartsData]);
+
+  const handleReorderHabit = (habitId: string, destinationIndex: number) => {
+    const sourceIndex = visibleHabits.findIndex(({ id }) => id === habitId);
+    if (sourceIndex < 0 || sourceIndex === destinationIndex || destinationIndex < 0 || destinationIndex >= visibleHabits.length) return;
+
+    const reordered = [...visibleHabits];
+    const [movedHabit] = reordered.splice(sourceIndex, 1);
+    reordered.splice(destinationIndex, 0, movedHabit);
+
+    // When filtering, reorder the visible habits in their existing slots and leave the other habits in place.
+    const visibleIds = new Set(visibleHabits.map(({ id }) => id));
+    let nextVisibleIndex = 0;
+    const updated = habits.map((habit, order) => {
+      if (!visibleIds.has(habit.id)) return habit;
+      const reorderedHabit = reordered[nextVisibleIndex++];
+      return reorderedHabit.order === order ? reorderedHabit : { ...reorderedHabit, order };
+    });
+    setHabits(updated);
+    persistCurrentMonth(updated, logs, deadlines, weeklyTasks);
+  };
+
+  // Open Direct Add Habit Modal (auto-overflows to next open or new dial if target is full)
+  const handleOpenAddHabitModal = (chartIndex: number) => {
+    const isTargetFull = (chartsData[chartIndex]?.length ?? 0) >= HABITS_PER_DIAL;
+    if (isTargetFull) {
+      const openDialIdx = chartsData.findIndex((c) => c.length < HABITS_PER_DIAL);
+      setAddHabitTargetChartIndex(openDialIdx !== -1 ? openDialIdx : chartsData.length);
+    } else {
+      setAddHabitTargetChartIndex(chartIndex);
+    }
+    setIsAddHabitModalOpen(true);
+  };
+
+  // Add Habit directly with custom name and start date
+  const handleConfirmAddHabit = (
+    name: string,
+    category: CategoryId,
+    startDay: number,
+    chartIndex: number
+  ) => {
+    const effectiveStartDay =
+      startDay > 0
+        ? startDay
+        : isCurrentActiveMonth && currentDay > 0
+        ? currentDay
+        : 1;
+    const startDayStr = String(effectiveStartDay).padStart(2, '0');
+    // Find the first empty/placeholder slot from index 0 upwards; otherwise append
+    const firstEmptyIndex = habits.findIndex((h) => !h || !h.name?.trim());
+    const insertIndex = firstEmptyIndex !== -1 ? firstEmptyIndex : habits.length;
+
+    const newHabit: Habit = {
+      id: `habit-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name,
+      category,
+      createdAt: `${monthKey}-${startDayStr}`,
+      monthKey,
+      order: insertIndex,
+    };
+
+    const newHabits = [...habits];
+    newHabits[insertIndex] = newHabit;
+    setHabits(newHabits);
+    persistCurrentMonth(newHabits, logs, deadlines, weeklyTasks);
+
+    const placedDialIndex = Math.floor(insertIndex / HABITS_PER_DIAL);
+    if (placedDialIndex !== chartIndex || placedDialIndex >= chartsData.length) {
+      requestAnimationFrame(() => {
+        setTimeout(() => {
+          document
+            .getElementById(`dial-card-${placedDialIndex}`)
+            ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }, 50);
+      });
+    }
+  };
+
+  const handleDeleteHabit = (habitId: string) => {
+    const target = habits.find((h) => h.id === habitId);
+    if (!target) return;
+
+    const previousHabits = [...habits];
+    const previousLogs = { ...logs };
+
+    const newHabits = habits.filter((h) => h.id !== habitId);
+    setHabits(newHabits);
+    persistCurrentMonth(newHabits, logs, deadlines, weeklyTasks);
+
+    setUndoItem({
+      id: `undo-${Date.now()}`,
+      description: `Habit "${target.name}" deleted`,
+      timestamp: Date.now(),
+      restore: () => {
+        setHabits(previousHabits);
+        setLogs(previousLogs);
+        persistCurrentMonth(previousHabits, previousLogs, deadlines, weeklyTasks);
+      },
+    });
+  };
+
+  const handleDeleteChart = (chartIndexToDelete: number) => {
+    const startIndex = chartIndexToDelete * HABITS_PER_DIAL;
+    const habitsToDelete = habits.slice(startIndex, startIndex + HABITS_PER_DIAL);
+    if (habitsToDelete.length === 0) return;
+
+    const previousHabits = [...habits];
+    const previousLogs = { ...logs };
+
+    const deleteIds = new Set(habitsToDelete.map((h) => h.id));
+    const newHabits = habits.filter((h) => !deleteIds.has(h.id));
+
+    setHabits(newHabits);
+    persistCurrentMonth(newHabits, logs, deadlines, weeklyTasks);
+
+    setUndoItem({
+      id: `undo-${Date.now()}`,
+      description: `Chart ${chartIndexToDelete + 1} (${habitsToDelete.length} habits) deleted`,
+      timestamp: Date.now(),
+      restore: () => {
+        setHabits(previousHabits);
+        setLogs(previousLogs);
+        persistCurrentMonth(previousHabits, previousLogs, deadlines, weeklyTasks);
+      },
+    });
+  };
+
+  const handleDeleteAllMonthTasks = () => {
+    if (habits.length === 0) return;
+
+    const previousHabits = [...habits];
+    const previousLogs = { ...logs };
+
+    setHabits([]);
+    setLogs({});
+    persistCurrentMonth([], {}, deadlines, weeklyTasks);
+
+    setUndoItem({
+      id: `undo-${Date.now()}`,
+      description: `All ${previousHabits.length} month habits deleted`,
+      timestamp: Date.now(),
+      restore: () => {
+        setHabits(previousHabits);
+        setLogs(previousLogs);
+        persistCurrentMonth(previousHabits, previousLogs, deadlines, weeklyTasks);
+      },
+    });
+  };
+
+  const [monthSyncNonce, setMonthSyncNonce] = useState(0);
+
+  const handleCopyFromPrevMonth = () => {
+    const prevKey =
+      currentMonthIndex === 0
+        ? formatMonthKey(currentYear - 1, 11)
+        : formatMonthKey(currentYear, currentMonthIndex - 1);
+
+    const prevData = loadMonthData(prevKey, false);
+    const validPrevHabits = (prevData.habits || []).filter((h) => Boolean(h && h.name && h.name.trim()));
+    if (validPrevHabits.length === 0) {
+      setUndoItem({
+        id: `info-prev-empty-${Date.now()}`,
+        description: `No habits found in ${prevKey} to copy`,
+        timestamp: Date.now(),
+        restore: () => {},
+      });
+      return;
+    }
+
+    const previousHabits = [...habits];
+    const previousLogs = { ...logs };
+    const { habits: newHabits, logs: newLogs, copiedCount } = buildCopiedHabits(
+      validPrevHabits,
+      monthKey,
+      habits,
+      logs,
+      'copied'
+    );
+
+    setHabits(newHabits);
+    setLogs(newLogs);
+    persistCurrentMonth(newHabits, newLogs, deadlines, weeklyTasks);
+
+    setUndoItem({
+      id: `undo-copy-prev-${Date.now()}`,
+      description: `Copied ${copiedCount} habit(s) from ${prevKey}`,
+      timestamp: Date.now(),
+      restore: () => {
+        setHabits(previousHabits);
+        setLogs(previousLogs);
+        persistCurrentMonth(previousHabits, previousLogs, deadlines, weeklyTasks);
+      },
+    });
+  };
+
+  const handleConfirmCopyToOtherMonth = (targetYear: number, targetMonthIndex: number) => {
+    const targetKey = formatMonthKey(targetYear, targetMonthIndex);
+    if (targetKey === monthKey) return;
+
+    // Respect explicit dial selection (do not fall back to all habits if an empty dial was chosen)
+    const sourceSlice = copyTargetHabits !== null ? copyTargetHabits : habits;
+    const validSource = sourceSlice.filter((h) => Boolean(h && h.name && h.name.trim()));
+    if (validSource.length === 0) return;
+
+    const targetData = loadMonthData(targetKey);
+    const previousTargetHabits = [...(targetData.habits || [])];
+    const previousTargetLogs = { ...(targetData.logs || {}) };
+
+    const { habits: combinedHabits, logs: nextTargetLogs, copiedCount } = buildCopiedHabits(
+      validSource,
+      targetKey,
+      previousTargetHabits,
+      previousTargetLogs,
+      'copied-target'
+    );
+
+    const nextTargetData = {
+      ...targetData,
+      habits: combinedHabits,
+      logs: nextTargetLogs,
+    };
+
+    saveMonthData(targetKey, nextTargetData);
+    setMonthSyncNonce((n) => n + 1);
+
+    setUndoItem({
+      id: `undo-copy-target-${Date.now()}`,
+      description: `Copied ${copiedCount} habit(s) to ${MONTH_NAMES[targetMonthIndex]} ${targetYear}`,
+      timestamp: Date.now(),
+      restore: () => {
+        saveMonthData(targetKey, {
+          ...targetData,
+          habits: previousTargetHabits,
+          logs: previousTargetLogs,
+        });
+        setMonthSyncNonce((n) => n + 1);
+      },
+    });
+  };
+
+  const handleAddDeadline = (title: string, dueDay: number, category: CategoryId) => {
+    const newDeadline: TaskDeadline = {
+      id: `deadline-${Date.now()}`,
+      title,
+      dueDay,
+      completed: false,
+      category,
+      monthKey,
+    };
+    const newDeadlines = [...deadlines, newDeadline];
+    setDeadlines(newDeadlines);
+    persistCurrentMonth(habits, logs, newDeadlines, weeklyTasks);
+  };
+
+  const handleToggleDeadline = (id: string) => {
+    const updated = deadlines.map((d) => (d.id === id ? { ...d, completed: !d.completed } : d));
+    setDeadlines(updated);
+    persistCurrentMonth(habits, logs, updated, weeklyTasks);
+  };
+
+  const handleDeleteDeadline = (id: string) => {
+    const updated = deadlines.filter((d) => d.id !== id);
+    setDeadlines(updated);
+    persistCurrentMonth(habits, logs, updated, weeklyTasks);
+  };
+
+  const handleAddWeeklyTask = (
+    name: string,
+    targetDays: number[],
+    targetValue: number,
+    category: CategoryId
+  ) => {
+    const newWeekly: WeeklyTask = {
+      id: `weekly-${Date.now()}`,
+      name,
+      targetDays,
+      targetValue,
+      completedDays: [],
+      category,
+      monthKey,
+    };
+    const newWeeklyTasks = [...weeklyTasks, newWeekly];
+    setWeeklyTasks(newWeeklyTasks);
+    persistCurrentMonth(habits, logs, deadlines, newWeeklyTasks);
+  };
+
+  const handleToggleWeeklyDay = (taskId: string, dayIndex: number) => {
+    const updated = weeklyTasks.map((w) => {
+      if (w.id !== taskId) return w;
+      const completed = w.completedDays || [];
+      const newDays = completed.includes(dayIndex)
+        ? completed.filter((d) => d !== dayIndex)
+        : [...completed, dayIndex].sort();
+      return { ...w, completedDays: newDays };
+    });
+    setWeeklyTasks(updated);
+    persistCurrentMonth(habits, logs, deadlines, updated);
+  };
+
+  const handleDeleteWeeklyTask = (taskId: string) => {
+    const updated = weeklyTasks.filter((w) => w.id !== taskId);
+    setWeeklyTasks(updated);
+    persistCurrentMonth(habits, logs, deadlines, updated);
+  };
+
+  // ==========================================
+  // 2. CHRONOINK (24H TIME DIARY) STATE
+  // ==========================================
+  const [chronoTab, setChronoTab] = useState<ChronoTab>('timelog');
+  const [chronoActivities, setChronoActivities] = useState<Activity[]>([]);
+  const [customSubjects, setCustomSubjects] = useState<CustomSubject[]>(() => loadCustomSubjects());
+  const [chronoProfile, setChronoProfile] = useState<TimeDiaryProfile>(() => loadTimeDiaryProfile());
+
+  const [editingActivity, setEditingActivity] = useState<Activity | null>(null);
+  const [isActivityEditorOpen, setIsActivityEditorOpen] = useState(false);
+
+  useEffect(() => {
+    const loaded = loadDayActivities(chronoDate);
+    setChronoActivities(loaded);
+  }, [chronoDate]);
+
+  const persistChronoActivities = (newActs: Activity[]) => {
+    setChronoActivities(newActs);
+    saveDayActivities(chronoDate, newActs);
+  };
+
+  const handleOpenCreateActivity = (startMin: number, endMin: number) => {
+    const newAct: Activity = {
+      id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      userId: user.id,
+      date: chronoDate,
+      title: '',
+      category: 'prod',
+      startMinute: startMin,
+      endMinute: endMin,
+      color: '#10b981',
+      notes: '',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    setEditingActivity(newAct);
+    setIsActivityEditorOpen(true);
+  };
+
+  const handleOpenEditActivity = (act: Activity) => {
+    setEditingActivity(act);
+    setIsActivityEditorOpen(true);
+  };
+
+  const handleSaveActivity = (saved: Activity) => {
+    // Automatic Sleep Cap rule: If activity title represents sleep and exceeds 7 hours (420 minutes)
+    // Keep 7 hours (420 min) as Health & Soul, and automatically split the excess into Procrastination!
+    const isSleep = /sleep|slept|sleeping|nap|soya|soye/i.test(saved.title);
+    const duration = saved.endMinute - saved.startMinute;
+
+    let activitiesToAdd: Activity[] = [];
+
+    if (isSleep && duration > 420) {
+      const splitTime = saved.startMinute + 420;
+      const baseSleepActivity: Activity = {
+        ...saved,
+        endMinute: splitTime,
+        category: 'sleep',
+      };
+      const excessSleepActivity: Activity = {
+        id: `chrono-oversleep-${Date.now()}`,
+        userId: saved.userId || user.id,
+        date: saved.date,
+        title: `${saved.title} (Over-sleep)`,
+        category: 'waste',
+        startMinute: splitTime,
+        endMinute: saved.endMinute,
+        color: '#BE123C',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+      activitiesToAdd = [baseSleepActivity, excessSleepActivity];
+    } else {
+      activitiesToAdd = [saved];
+    }
+
+    const withoutCurrent = chronoActivities.filter((a) => a.id !== saved.id);
+    const updated = [...withoutCurrent, ...activitiesToAdd];
+    persistChronoActivities(updated);
+  };
+
+  const handleDeleteActivity = (id: string) => {
+    const previous = [...chronoActivities];
+    const target = chronoActivities.find((a) => a.id === id);
+    const updated = chronoActivities.filter((a) => a.id !== id);
+    persistChronoActivities(updated);
+
+    if (target) {
+      setUndoItem({
+        id: `undo-chrono-${Date.now()}`,
+        description: `Activity "${target.title}" deleted`,
+        timestamp: Date.now(),
+        restore: () => {
+          persistChronoActivities(previous);
+        },
+      });
+    }
+  };
+
+  const handleUpdateActivityTimes = (id: string, startMin: number, endMin: number) => {
+    // Prevent dragging/resizing over existing activities
+    const isConflict = chronoActivities.some(
+      (a) => a.id !== id && startMin < a.endMinute && endMin > a.startMinute
+    );
+
+    if (isConflict) {
+      // Revert change - do not allow overlapping drag
+      return;
+    }
+
+    const updated = chronoActivities.map((a) =>
+      a.id === id ? { ...a, startMinute: startMin, endMinute: endMin } : a
+    );
+    persistChronoActivities(updated);
+  };
+
+  const handleSplitActivity = (act: Activity, splitMin: number) => {
+    const [part1, part2] = splitActivity(act, splitMin);
+    const filtered = chronoActivities.filter((a) => a.id !== act.id);
+    persistChronoActivities([...filtered, part1, part2]);
+  };
+
+  const handleMergeActivities = (actA: Activity, actB: Activity) => {
+    const merged = mergeActivities(actA, actB);
+    const filtered = chronoActivities.filter((a) => a.id !== actA.id && a.id !== actB.id);
+    persistChronoActivities([...filtered, merged]);
+  };
+
+  const handleClearDay = () => {
+    const previous = [...chronoActivities];
+    persistChronoActivities([]);
+
+    setUndoItem({
+      id: `undo-day-${Date.now()}`,
+      description: `Wiped all activities for ${chronoDate}`,
+      timestamp: Date.now(),
+      restore: () => {
+        persistChronoActivities(previous);
+      },
+    });
+  };
+
+  const handleSignOut = () => {
+    const guest: UserProfile = {
+      id: 'guest-user',
+      username: 'Guest Traveler',
+      isGuest: true,
+    };
+    setUser(guest);
+    try {
+      localStorage.removeItem('radial_auth_user');
+    } catch {
+      // ignore
+    }
+  };
+
+  // 100% Private Local Database Sync
+  const lastSyncTimestampRef = useRef<number>(lastRestoreTime());
+  const isSyncingRef = useRef<boolean>(false);
+
+  // Sync to local database
+  const syncToLocalDb = useCallback(async () => {
+    if (!isLocalDesktopRuntime() || user.isGuest || !user.username || isBackupRestoring()) return;
+    try {
+      const allMonthKeys: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('radial_journal_')) {
+          allMonthKeys.push(k.replace('radial_journal_', ''));
+        }
+      }
+      const monthsData: Record<string, any> = {};
+      allMonthKeys.forEach((mk) => {
+        monthsData[mk] = loadMonthData(mk);
+      });
+      monthsData[monthKey] = { habits, logs, deadlines, weeklyTasks };
+
+      const timelogData: Record<string, any[]> = {};
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('chronolog_act_')) {
+          const dateStr = k.replace('chronolog_act_', '');
+          timelogData[dateStr] = loadDayActivities(dateStr);
+        }
+      }
+      timelogData[chronoDate] = chronoActivities;
+
+      const payload = {
+        monthsData,
+        habits,
+        logs,
+        deadlines,
+        weeklyTasks,
+        timelog_activities: timelogData,
+        customSubjects,
+        profile: chronoProfile,
+        dailyTargets,
+        targetsPrompted: hasCompletedTargetSetup(targetScope),
+      };
+
+      const res = await apiSyncUserData(user.username, payload as any);
+      if (res.success && res.lastUpdated) {
+        lastSyncTimestampRef.current = res.lastUpdated;
+      }
+    } catch {
+      // offline / quiet
+    }
+  }, [user, targetScope, dailyTargets, monthKey, habits, logs, deadlines, weeklyTasks, chronoDate, chronoActivities, customSubjects, chronoProfile]);
+
+  // Pull from local database
+  const pullFromLocalDb = useCallback(async () => {
+    if (!isLocalDesktopRuntime() || user.isGuest || !user.username || isSyncingRef.current || isBackupRestoring()) return;
+    try {
+      isSyncingRef.current = true;
+      const res = await apiGetUserData(user.username);
+      if (isBackupRestoring()) return;
+      if (res.success && res.data) {
+        const sData: any = res.data;
+        if (sData.lastUpdated && sData.lastUpdated > lastSyncTimestampRef.current) {
+          lastSyncTimestampRef.current = sData.lastUpdated;
+          if (sData.monthsData) {
+            Object.entries(sData.monthsData).forEach(([mKey, mVal]: [string, any]) => {
+              if (mVal) saveMonthData(mKey, mVal);
+            });
+            if (sData.monthsData[monthKey]) {
+              const m = sData.monthsData[monthKey];
+              setHabits(m.habits || []);
+              setLogs(m.logs || {});
+              setDeadlines(m.deadlines || []);
+              setWeeklyTasks(m.weeklyTasks || []);
+            }
+          } else if (sData.habits) {
+            setHabits(sData.habits || []);
+            setLogs(sData.logs || {});
+            setDeadlines(sData.deadlines || []);
+            setWeeklyTasks(sData.weeklyTasks || []);
+          }
+          if (sData.timelog_activities && sData.timelog_activities[chronoDate]) {
+            setChronoActivities(sData.timelog_activities[chronoDate]);
+            saveDayActivities(chronoDate, sData.timelog_activities[chronoDate]);
+          }
+          if (sData.customSubjects) {
+            setCustomSubjects(sData.customSubjects);
+            saveCustomSubjects(sData.customSubjects);
+          }
+          if (sData.dailyTargets) {
+            const syncedTargets = saveDailyTargets(sData.dailyTargets, targetScope);
+            setDailyTargets(syncedTargets);
+            setIsTargetSetupOpen(false);
+          } else if (sData.targetsPrompted) {
+            markTargetSetupCompleted(targetScope);
+            setIsTargetSetupOpen(false);
+          }
+        }
+      }
+    } catch {
+      // offline / quiet
+    } finally {
+      isSyncingRef.current = false;
+    }
+  }, [user, targetScope, monthKey, chronoDate]);
+
+  // Periodic polling for multi-device sync
+  useEffect(() => {
+    if (!isLocalDesktopRuntime() || user.isGuest) return;
+    pullFromLocalDb();
+    const interval = setInterval(pullFromLocalDb, 3500);
+    return () => clearInterval(interval);
+  }, [user.isGuest, user.username, pullFromLocalDb]);
+
+  // Debounced auto-sync to local database on data change
+  useEffect(() => {
+    if (!isLocalDesktopRuntime() || user.isGuest) return;
+    const timer = setTimeout(() => {
+      syncToLocalDb();
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [habits, logs, deadlines, weeklyTasks, monthSyncNonce, chronoActivities, customSubjects, chronoProfile, syncToLocalDb, user.isGuest]);
+
+  // Automated End-of-Month & Smart Catch-Up Email Report Scheduler
+  useEffect(() => {
+    if (!isLocalDesktopRuntime() || !emailReportConfig.enabled || isAppLocked) return;
+
+    const triggerCheck = async () => {
+      const res = await runScheduledEmailChecks(user.username);
+      if (res.sentKeys.length > 0 || res.error) {
+        setEmailReportConfig(loadEmailReportConfig());
+      }
+    };
+
+    // Delay initial check briefly after mount/unlock so initial UI paints smoothly first
+    const initTimer = setTimeout(triggerCheck, 2000);
+    const hourlyTimer = setInterval(triggerCheck, 60 * 60 * 1000);
+    const onFocus = () => {
+      triggerCheck();
+    };
+    window.addEventListener('focus', onFocus);
+    window.addEventListener('online', onFocus);
+
+    return () => {
+      clearTimeout(initTimer);
+      clearInterval(hourlyTimer);
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('online', onFocus);
+    };
+  }, [emailReportConfig.enabled, isAppLocked, user.username, currentRealTime]);
+
+  // Full-Screen Security Passcode Lock
+  if (isAppLocked && securityConfig.enabled && securityConfig.pin) {
+    return (
+      <SecurityLockScreen
+        storedPin={securityConfig.pin}
+        hint={securityConfig.hint}
+        onUnlock={() => setIsAppLocked(false)}
+      />
+    );
+  }
+
+  return (
+    <div className="min-h-screen flex flex-col transition-colors selection:bg-cyan-500/20">
+      {/* SVG Global Tactile Patterns */}
+      <SvgPatterns />
+
+      {/* Top Header with App Switcher */}
+      <Header
+        appMode={appMode}
+        onSwitchAppMode={handleSwitchAppMode}
+        currentYear={currentYear}
+        currentMonthIndex={currentMonthIndex}
+        onChangeMonth={(y, m) => {
+          setCurrentYear(y);
+          setCurrentMonthIndex(m);
+        }}
+        onJumpToToday={() => {
+          const t = new Date();
+          setCurrentYear(t.getFullYear());
+          setCurrentMonthIndex(t.getMonth());
+        }}
+        onOpenPdfExport={() => setIsPdfModalOpen(true)}
+        chronoTab={chronoTab}
+        onChangeChronoTab={handleSwitchChronoTab}
+        user={user}
+        onOpenAuth={() => setIsAuthModalOpen(true)}
+        onSignOut={handleSignOut}
+        isSecurityEnabled={securityConfig.enabled}
+        onOpenSecuritySettings={() => setIsSecurityModalOpen(true)}
+        isEmailReportEnabled={emailReportConfig.enabled}
+        onOpenEmailReportSettings={() => setIsEmailReportModalOpen(true)}
+      />
+
+      {/* ========================================================= */}
+      {/* MODE 1: RADIAL HABIT TRACKER (RadialInk)                  */}
+      {/* Restructured Layout: 2 charts in a row, analytics below   */}
+      {/* ========================================================= */}
+      {appMode === 'radial' && (
+        <main className="no-print flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+          {/* Month Masthead */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-stone-300 dark:border-stone-800/80 pb-5">
+            <div className="flex-shrink-0">
+              <div className="flex items-center gap-2 mb-1">
+                <span className="font-sans text-xs text-sky-700 dark:text-sky-300 uppercase tracking-[0.2em] font-bold">
+                  Observation Cycle · {monthKey}
+                </span>
+                <span className="text-stone-300 dark:text-stone-700">•</span>
+                <span className="font-sans text-xs text-stone-600 dark:text-stone-400 font-medium tracking-wide">
+                  {daysInMonth} Days in Horizon
+                </span>
+              </div>
+              <h1 className="font-serif text-3xl sm:text-4xl font-extrabold tracking-tight text-ink-primary dark:text-ink-darkprimary">
+                {currentMonthName} {currentYear}
+              </h1>
+            </div>
+
+            {/* Middle Blank-Space Quote Slot */}
+            <QuoteBanner
+              quote={activeQuote}
+              onNext={handleNextQuote}
+              className="flex-1 min-w-0 max-w-2xl"
+            />
+
+            <div className="flex items-stretch sm:items-center gap-2 w-full lg:w-auto flex-shrink-0">
+              {/* Compact Minimalist Habit Search */}
+              <div className="relative flex-1 sm:flex-initial flex items-center">
+                <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 pointer-events-none" />
+                <input
+                  type="text"
+                  value={habitSearchQuery}
+                  onChange={(e) => setHabitSearchQuery(e.target.value)}
+                  placeholder="Search habits..."
+                  className="w-full sm:w-52 pl-8 pr-8 py-1.5 text-xs font-sans font-medium rounded-full border border-stone-200 dark:border-stone-800 bg-white/80 dark:bg-stone-900/80 text-stone-800 dark:text-stone-200 focus:outline-none focus:sm:w-64 transition-all shadow-sm"
+                />
+                {habitSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setHabitSearchQuery('')}
+                    className="absolute right-2.5 text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 p-0.5"
+                    title="Clear search"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => handleOpenAddHabitModal(chartsData.length - 1)}
+                className="flex items-center justify-center gap-1.5 px-3.5 py-1.5 text-xs font-sans font-semibold tracking-wide bg-stone-900 hover:bg-stone-800 text-stone-50 dark:bg-stone-100 dark:hover:bg-white dark:text-stone-900 rounded-full border border-stone-800 dark:border-stone-200 shadow-sm transition-all active:scale-95 whitespace-nowrap flex-shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5 text-sky-400" />
+                <span>Add Ring</span>
+              </button>
+            </div>
+          </div>
+
+          {/* 1. TOP: Radial Charts Stack */}
+          <div>
+            <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
+              <span className="text-xs sm:text-sm font-sans font-semibold uppercase tracking-[0.14em] text-stone-600 dark:text-stone-400">
+                Horological Complication Dials · 5 Concentric Registers
+              </span>
+              <span className="text-xs sm:text-sm font-sans tracking-wide text-stone-500 dark:text-stone-400 font-medium">
+                {chartsData.length} Active {chartsData.length > 1 ? 'Dials' : 'Dial'}
+              </span>
+            </div>
+
+            {habitSearchQuery.trim() && visibleHabits.length === 0 ? (
+              <div className="paper-card rounded-2xl border border-dashed border-[var(--border-paper)] bg-paper-card px-6 py-12 text-center space-y-3">
+                <p className="font-serif text-lg font-bold text-ink-primary">
+                  No habits match “{habitSearchQuery.trim()}”
+                </p>
+                <p className="text-xs text-ink-secondary">
+                  Try another keyword or clear your search filter to view all rings in {currentMonthName} {currentYear}.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setHabitSearchQuery('')}
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-sans font-semibold rounded-full bg-[var(--ink-primary)] text-[var(--card-paper)] hover:opacity-90 transition-opacity"
+                >
+                  Clear search
+                </button>
+              </div>
+            ) : (
+              <HabitReorderGrid key={`${monthKey}:${habitSearchQuery}`} habits={visibleHabits} onReorder={handleReorderHabit}>
+                {chartsData.map((chartHabits, cIdx) => (
+                  <div
+                    key={cIdx}
+                    id={`dial-card-${cIdx}`}
+                  >
+                    <CircularRadialChart
+                      chartIndex={cIdx}
+                      totalCharts={chartsData.length}
+                      habits={chartHabits}
+                      logs={logs}
+                      daysInMonth={daysInMonth}
+                      monthKey={monthKey}
+                      onToggleCell={handleToggleCell}
+                      onOpenDayModal={(day) => setActiveDayModal(day)}
+                      onAddTaskToChart={(idx) => handleOpenAddHabitModal(idx)}
+                      onDeleteHabit={handleDeleteHabit}
+                      onDeleteChart={handleDeleteChart}
+                      onCopyFromPrevMonth={handleCopyFromPrevMonth}
+                      onCopyToOtherMonth={(chartHabits) => {
+                        setCopyTargetHabits(chartHabits ?? null);
+                        setIsCopyModalOpen(true);
+                      }}
+                      onDeleteAllMonthTasks={handleDeleteAllMonthTasks}
+                    />
+                  </div>
+                ))}
+              </HabitReorderGrid>
+            )}
+          </div>
+
+          {/* 2. BOTTOM: Monthly Analytics, Tasks & Deadlines, Weekly Recurring (Below the charts) */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch pt-2">
+            {/* Monthly Analytics */}
+            <MonthlyAnalytics
+              habits={habits}
+              logs={logs}
+              daysInMonth={daysInMonth}
+              monthKey={monthKey}
+            />
+
+            {/* Tasks & Deadlines Section */}
+            <TaskDeadlineSection
+              deadlines={deadlines}
+              daysInMonth={daysInMonth}
+              monthName={currentMonthName}
+              onAddDeadline={handleAddDeadline}
+              onToggleDeadline={handleToggleDeadline}
+              onDeleteDeadline={handleDeleteDeadline}
+            />
+
+            {/* Weekly Recurring Tasks */}
+            <WeeklyRecurringTasks
+              weeklyTasks={weeklyTasks}
+              onAddWeeklyTask={handleAddWeeklyTask}
+              onToggleDayCompleted={handleToggleWeeklyDay}
+              onDeleteWeeklyTask={handleDeleteWeeklyTask}
+            />
+          </div>
+        </main>
+      )}
+
+      {/* ========================================================= */}
+      {/* MODE 2: 24-HOUR TIME DIARY (ChronoInk)                    */}
+      {/* ========================================================= */}
+      {appMode === 'chrono' && (
+        <main className="no-print flex-1 max-w-5xl xl:max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5">
+          <React.Suspense fallback={
+            <div role="status" aria-label="Loading Time Diary" className="flex justify-center py-6">
+              <TimeLogo className="h-10 w-10 text-[var(--ink-primary)]" decorative />
+            </div>
+          }>
+            {chronoTab === 'timelog' && (
+              <>
+                <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                  <div className="space-y-1">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-stone-500 dark:text-[#8E8E93]">
+                      DAILY REGISTER
+                    </p>
+                    <h1 className="font-serif text-3xl sm:text-4xl font-semibold tracking-tight text-stone-900 dark:text-[#F5F2EB]">
+                      Time <span className="italic text-stone-600 dark:text-[#D4AF37]">Diary</span>
+                    </h1>
+                  </div>
+                  <QuoteBanner
+                    quote={activeQuote}
+                    onNext={handleNextQuote}
+                    className="w-full lg:max-w-xl"
+                  />
+                </div>
+                <TimelineView
+                  currentDate={chronoDate}
+                  onChangeDate={setChronoDate}
+                  activities={chronoActivities}
+                  timeFormat={chronoProfile.timeFormat}
+                  onChangeTimeFormat={(fmt) => {
+                    const updated = { ...chronoProfile, timeFormat: fmt };
+                    setChronoProfile(updated);
+                    saveTimeDiaryProfile(updated);
+                  }}
+                  onOpenCreate={handleOpenCreateActivity}
+                  onOpenEdit={handleOpenEditActivity}
+                  onUpdateActivityTimes={handleUpdateActivityTimes}
+                  onClearDay={handleClearDay}
+                />
+              </>
+            )}
+
+            {chronoTab === 'analytics' && (
+              <ChronoAnalytics
+                currentDate={chronoDate}
+                activities={chronoActivities}
+                timeFormat={chronoProfile.timeFormat}
+                userName={user.username}
+                quote={activeQuote}
+                onNextQuote={handleNextQuote}
+                targets={dailyTargets}
+              />
+            )}
+          </React.Suspense>
+        </main>
+      )}
+
+      {/* Direct Add Habit Ring Modal */}
+      {isAddHabitModalOpen && (
+        <AddHabitModal
+          isOpen={isAddHabitModalOpen}
+          onClose={() => setIsAddHabitModalOpen(false)}
+          targetChartIndex={addHabitTargetChartIndex}
+          totalCharts={chartsData.length}
+          currentDay={currentDay}
+          daysInMonth={daysInMonth}
+          monthName={currentMonthName}
+          onAddHabit={handleConfirmAddHabit}
+        />
+      )}
+
+      {/* Floating Undo System Snackbar */}
+      <UndoSnackbar
+        undoItem={undoItem}
+        onUndo={() => {
+          if (undoItem) {
+            undoItem.restore();
+            setUndoItem(null);
+          }
+        }}
+        onDismiss={() => setUndoItem(null)}
+      />
+
+      {/* Activity Editor Modal for 24-Hour Time Diary */}
+      <React.Suspense fallback={null}>
+        {isActivityEditorOpen && (
+          <ActivityEditorModal
+            isOpen={isActivityEditorOpen}
+            onClose={() => setIsActivityEditorOpen(false)}
+            activity={editingActivity}
+            allDayActivities={chronoActivities}
+            customSubjects={customSubjects}
+            timeFormat={chronoProfile.timeFormat}
+            onSave={handleSaveActivity}
+            onDelete={handleDeleteActivity}
+            onSplit={handleSplitActivity}
+            onMerge={handleMergeActivities}
+          />
+        )}
+      </React.Suspense>
+
+      {/* Day Schedule Detail Modal (Radial Mode) */}
+      <DayDetailModal
+        isOpen={activeDayModal !== null}
+        onClose={() => setActiveDayModal(null)}
+        day={activeDayModal}
+        monthName={currentMonthName}
+        monthKey={monthKey}
+        year={currentYear}
+        habits={habits}
+        logs={logs}
+        onToggleHabitDay={handleToggleCell}
+        onBatchAction={handleBatchDayAction}
+      />
+
+      {/* Heavy Lazy-Loaded Modals & Print Reports */}
+      <React.Suspense fallback={null}>
+        {isPdfModalOpen && (
+          <PdfExportModal
+            isOpen={isPdfModalOpen}
+            onClose={() => setIsPdfModalOpen(false)}
+            currentMonthIndex={currentMonthIndex}
+            currentYear={currentYear}
+            onTriggerPrint={(cfg) => {
+              setExportConfig(cfg);
+              setIsPdfModalOpen(false);
+              setTimeout(() => {
+                window.print();
+              }, 300);
+            }}
+          />
+        )}
+
+        {isAuthModalOpen && (
+          <AuthModal
+            isOpen={isAuthModalOpen}
+            onClose={() => setIsAuthModalOpen(false)}
+            onLoginSuccess={(newAuthUser, initialData) => {
+              const nextScope = getTargetUserScope(newAuthUser, isLocalDesktopRuntime());
+              setUser(newAuthUser);
+              if (initialData) {
+                if (initialData.monthsData) {
+                  Object.entries(initialData.monthsData).forEach(([mKey, mVal]: [string, any]) => {
+                    if (mVal) saveMonthData(mKey, mVal);
+                  });
+                  if (initialData.monthsData[monthKey]) {
+                    const m = initialData.monthsData[monthKey];
+                    setHabits(m.habits || []);
+                    setLogs(m.logs || {});
+                    setDeadlines(m.deadlines || []);
+                    setWeeklyTasks(m.weeklyTasks || []);
+                  }
+                } else if (initialData.habits) {
+                  setHabits(initialData.habits || []);
+                  setLogs(initialData.logs || {});
+                  setDeadlines(initialData.deadlines || []);
+                  setWeeklyTasks(initialData.weeklyTasks || []);
+                }
+                if (initialData.timelog_activities && initialData.timelog_activities[chronoDate]) {
+                  setChronoActivities(initialData.timelog_activities[chronoDate]);
+                  saveDayActivities(chronoDate, initialData.timelog_activities[chronoDate]);
+                }
+                if (initialData.customSubjects) {
+                  setCustomSubjects(initialData.customSubjects);
+                  saveCustomSubjects(initialData.customSubjects);
+                }
+                if (initialData.dailyTargets) {
+                  const loaded = saveDailyTargets(initialData.dailyTargets, nextScope);
+                  setDailyTargets(loaded);
+                  if (hasAnyConfiguredTarget(loaded) || initialData.targetsPrompted) {
+                    markTargetSetupCompleted(nextScope);
+                  }
+                } else if (initialData.targetsPrompted) {
+                  markTargetSetupCompleted(nextScope);
+                }
+              }
+            }}
+          />
+        )}
+
+        {isCopyModalOpen && (
+          <CopyMonthDialog
+            isOpen={isCopyModalOpen}
+            onClose={() => {
+              setIsCopyModalOpen(false);
+              setCopyTargetHabits(null);
+            }}
+            currentMonthName={currentMonthName}
+            currentMonthIndex={currentMonthIndex}
+            currentYear={currentYear}
+            habitsCount={copyTargetHabits !== null ? copyTargetHabits.length : habits.length}
+            isChartSpecific={copyTargetHabits !== null}
+            onConfirmCopy={handleConfirmCopyToOtherMonth}
+          />
+        )}
+
+        {exportConfig && (
+          <PrintableReport
+            config={exportConfig}
+            currentMonthName={currentMonthName}
+            currentYear={currentYear}
+            currentMonthIndex={currentMonthIndex}
+            monthKey={monthKey}
+            habits={habits}
+            logs={logs}
+            deadlines={deadlines}
+            weeklyTasks={weeklyTasks}
+            daysInMonth={daysInMonth}
+            username={user.username}
+          />
+        )}
+      </React.Suspense>
+
+      {/* Security & Passcode Settings Modal */}
+      <SecuritySettingsModal
+        isOpen={isSecurityModalOpen}
+        onClose={() => setIsSecurityModalOpen(false)}
+        config={securityConfig}
+        onSaveConfig={handleSaveSecurityConfig}
+        onLockNow={handleLockNow}
+        onOpenDataSettings={() => { setIsSecurityModalOpen(false); setIsDataSettingsOpen(true); }}
+      />
+      {isDataSettingsOpen && (
+        <LocalDataSettingsModal
+          onClose={() => setIsDataSettingsOpen(false)}
+          onTargetsSaved={setDailyTargets}
+          targetScope={targetScope}
+        />
+      )}
+      <TargetSetupModal
+        isOpen={isTargetSetupOpen && !isDataSettingsOpen}
+        onSave={(savedTargets) => {
+          const clean = saveDailyTargets(savedTargets, targetScope);
+          setDailyTargets(clean);
+          setIsTargetSetupOpen(false);
+        }}
+        onSkip={() => {
+          markTargetSetupCompleted(targetScope);
+          setIsTargetSetupOpen(false);
+        }}
+      />
+
+      {/* Monthly Auto Email Report Settings Modal */}
+      <React.Suspense fallback={null}>
+        {isEmailReportModalOpen && (
+          <EmailReportSettingsModal
+            isOpen={isEmailReportModalOpen}
+            onClose={() => setIsEmailReportModalOpen(false)}
+            config={emailReportConfig}
+            onSaveConfig={(nextCfg) => setEmailReportConfig(nextCfg)}
+            currentYear={currentYear}
+            currentMonthIndex={currentMonthIndex}
+            username={user.username}
+          />
+        )}
+      </React.Suspense>
+
+    </div>
+  );
+};
+
+export default App;

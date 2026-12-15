@@ -1,0 +1,365 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+.habit-reorder-active,
+.habit-reorder-active * {
+  cursor: grabbing !important;
+}
+
+@layer base {
+  :root {
+    --paper-background-image: radial-gradient(ellipse 80% 45% at 50% -10%, rgba(210, 175, 38, 0.10), transparent 70%);
+    --bg-paper: #EEF2F6; /* Nordic Frost - Crisp, airy, zero glare */
+    --card-paper: #FFFFFF; /* Pure Frost Cards */
+    --border-paper: rgba(15, 23, 42, 0.10);
+    --border-paper-inner: rgba(15, 23, 42, 0.06);
+    --ink-primary: #0F172A;
+    --ink-secondary: #475569;
+    --ink-muted: #64748B;
+    --ruled-line: rgba(100, 116, 139, 0.14);
+    --gilt-accent: #0D9488; /* Deep Teal */
+    --horo-lapis: #2563EB; /* Royal Blue */
+    --horo-oxblood: #E11D48; /* Coral Rose */
+    --horo-sage: #15803D; /* Green untouched */
+  }
+
+  :root:not(.dark)[data-light-theme="legacy"] {
+    --bg-paper: #F4F4F5;
+    --card-paper: #FFFFFF;
+    --border-paper: rgba(24, 24, 27, 0.22);
+    --border-paper-inner: rgba(24, 24, 27, 0.12);
+    --ink-primary: #18181B;
+    --ink-secondary: #52525B;
+    --ink-muted: #71717A;
+    --ruled-line: rgba(24, 24, 27, 0.12);
+  }
+
+  :root:not(.dark)[data-light-theme="catppuccin"] {
+    --bg-paper: #EFF1F5;
+    --card-paper: #FFFFFF;
+    --border-paper: rgba(76, 79, 105, 0.24);
+    --border-paper-inner: rgba(76, 79, 105, 0.14);
+    --ink-primary: #4C4F69;
+    --ink-secondary: #5C5F77;
+    --ink-muted: #6C6F85;
+    --ruled-line: rgba(76, 79, 105, 0.14);
+  }
+
+  :root:not(.dark)[data-light-theme="everforest"] {
+    --bg-paper: #F3EAD3;
+    --card-paper: #FDF6E3;
+    --border-paper: rgba(92, 106, 114, 0.28);
+    --border-paper-inner: rgba(92, 106, 114, 0.16);
+    --ink-primary: #5C6A72;
+    --ink-secondary: #708089;
+    --ink-muted: #829181;
+    --ruled-line: rgba(92, 106, 114, 0.16);
+  }
+
+  :root:not(.dark)[data-light-theme="gruvbox"] {
+    --bg-paper: #F2E5BC;
+    --card-paper: #FBF1C7;
+    --border-paper: rgba(60, 56, 54, 0.28);
+    --border-paper-inner: rgba(60, 56, 54, 0.16);
+    --ink-primary: #3C3836;
+    --ink-secondary: #504945;
+    --ink-muted: #7C6F64;
+    --ruled-line: rgba(60, 56, 54, 0.16);
+    --gilt-accent: #876318;
+  }
+
+  :root:not(.dark)[data-light-theme="one"] {
+    --bg-paper: #EAEAEB;
+    --card-paper: #FAFAFA;
+    --border-paper: rgba(56, 58, 66, 0.24);
+    --border-paper-inner: rgba(56, 58, 66, 0.14);
+    --ink-primary: #383A42;
+    --ink-secondary: #696C77;
+    --ink-muted: #A0A1A7;
+    --ruled-line: rgba(56, 58, 66, 0.14);
+  }
+
+  :root:not(.dark)[data-light-theme="solarized"] {
+    --bg-paper: #EEE8D5;
+    --card-paper: #FDF6E3;
+    --border-paper: rgba(88, 110, 117, 0.28);
+    --border-paper-inner: rgba(88, 110, 117, 0.16);
+    --ink-primary: #586E75;
+    --ink-secondary: #657B83;
+    --ink-muted: #93A1A1;
+    --ruled-line: rgba(88, 110, 117, 0.16);
+  }
+
+  .dark {
+    --paper-background-image: radial-gradient(ellipse 80% 45% at 50% -10%, rgba(210, 175, 38, 0.08), transparent 70%);
+    --bg-paper: #0B0C0E;
+    --card-paper: #16181D;
+    --border-paper: rgba(255, 255, 255, 0.22);
+    --border-paper-inner: rgba(255, 255, 255, 0.14);
+    --ink-primary: #F5F4F0;
+    --ink-secondary: #A8A29E;
+    --ink-muted: #78716C;
+    --ruled-line: rgba(255, 255, 255, 0.06);
+    --gilt-accent: #D2AF26;
+    --horo-lapis: #38BDF8;
+    --horo-oxblood: #FB7185;
+    --horo-sage: #4ADE80;
+  }
+
+  .dark[data-dark-theme="legacy"] {
+    --bg-paper: #121212;
+    --card-paper: #1E1E1E;
+    --ink-primary: #E4E4E7;
+    --ink-secondary: #A1A1AA;
+  }
+
+  .dark[data-dark-theme="catppuccin"] {
+    --bg-paper: #1E1E2E;
+    --card-paper: #181825;
+    --ink-primary: #CDD6F4;
+    --ink-secondary: #A6ADC8;
+  }
+
+  .dark[data-dark-theme="dracula"] {
+    --bg-paper: #282A36;
+    --card-paper: #21222C;
+    --ink-primary: #F8F8F2;
+    --ink-secondary: #BD93F9;
+  }
+
+  .dark[data-dark-theme="everforest"] {
+    --bg-paper: #2D353B;
+    --card-paper: #232A2E;
+    --ink-primary: #D3C6AA;
+    --ink-secondary: #A7C080;
+  }
+
+  .dark[data-dark-theme="gruvbox"] {
+    --bg-paper: #282828;
+    --card-paper: #1D2021;
+    --ink-primary: #EBDBB2;
+    --ink-secondary: #BDAE93;
+  }
+
+  .dark[data-dark-theme="monokai"] {
+    --bg-paper: #272822;
+    --card-paper: #1E1F1C;
+    --ink-primary: #F8F8F2;
+    --ink-secondary: #A6E22E;
+  }
+
+  .dark[data-dark-theme="nord"] {
+    --bg-paper: #2E3440;
+    --card-paper: #242933;
+    --ink-primary: #ECEFF4;
+    --ink-secondary: #88C0D0;
+  }
+
+  .dark[data-dark-theme="onedark"] {
+    --bg-paper: #282C34;
+    --card-paper: #21252B;
+    --ink-primary: #ABB2BF;
+    --ink-secondary: #61AFEF;
+  }
+
+  .dark[data-dark-theme="tokyonight"] {
+    --bg-paper: #1A1B26;
+    --card-paper: #16161E;
+    --ink-primary: #C0CAF5;
+    --ink-secondary: #7AA2F7;
+  }
+
+  .dark[data-dark-theme="solarized"] {
+    --bg-paper: #002B36;
+    --card-paper: #073642;
+    --ink-primary: #93A1A1;
+    --ink-secondary: #839496;
+  }
+
+  .dark[data-dark-theme="vesper"] {
+    --bg-paper: #101010;
+    --card-paper: #181818;
+    --ink-primary: #FFFFFF;
+    --ink-secondary: #FFC799;
+  }
+
+  :root:not(.dark)[data-light-theme] {
+    --border-paper: rgba(15, 23, 42, 0.16);
+    --border-paper-inner: rgba(15, 23, 42, 0.10);
+  }
+
+  .dark[data-dark-theme] {
+    --border-paper: rgba(255, 255, 255, 0.16);
+    --border-paper-inner: rgba(255, 255, 255, 0.10);
+    --ink-muted: #94A3B8;
+  }
+
+  body {
+    background-color: var(--bg-paper);
+    background-image:
+      var(--paper-background-image),
+      radial-gradient(rgba(100, 116, 139, 0.08) 0.75px, transparent 0.75px);
+    background-size: 100% 100%, 22px 22px;
+    color: var(--ink-primary);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  .dark body {
+    background-image:
+      var(--paper-background-image),
+      radial-gradient(rgba(255, 255, 255, 0.045) 0.75px, transparent 0.75px);
+    background-size: 100% 100%, 22px 22px;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .font-serif {
+    font-family: 'Inter Tight', system-ui, -apple-system, sans-serif !important;
+    letter-spacing: -0.02em;
+  }
+
+  ::selection {
+    background-color: rgba(210, 175, 38, 0.28);
+    color: inherit;
+  }
+}
+
+/* Master Haute Horlogerie Card Architecture - Pure Tactile Craftsmanship, Zero Neon */
+.paper-card,
+.master-card {
+  position: relative;
+  background-color: var(--card-paper);
+  border: 1px solid var(--border-paper);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 420px;
+  box-shadow: 
+    0 1px 3px rgba(0, 0, 0, 0.05),
+    0 10px 28px -4px rgba(28, 25, 23, 0.08);
+  transition: border-color 200ms ease, box-shadow 200ms ease;
+}
+
+.paper-card:hover,
+.master-card:hover {
+  border-color: rgba(30, 27, 24, 0.42);
+  box-shadow: 
+    0 2px 6px rgba(0, 0, 0, 0.06),
+    0 18px 38px -6px rgba(28, 25, 23, 0.12);
+}
+
+.dark .paper-card,
+.dark .master-card {
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  box-shadow: 
+    0 2px 4px rgba(0, 0, 0, 0.4),
+    0 12px 30px -4px rgba(0, 0, 0, 0.6);
+}
+
+.dark .paper-card:hover,
+.dark .master-card:hover {
+  border-color: rgba(255, 255, 255, 0.34) !important;
+  box-shadow: 
+    0 4px 12px rgba(0, 0, 0, 0.5),
+    0 20px 40px -6px rgba(0, 0, 0, 0.8);
+}
+
+/* Sharp Structural Contrast in Dark Mode */
+.dark hr {
+  border-color: rgba(255, 255, 255, 0.16) !important;
+}
+
+.dark [class*="dark:border-zinc-800"],
+.dark [class*="dark:border-stone-800"] {
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.dark [class*="dark:border-zinc-700"],
+.dark [class*="dark:border-stone-700"] {
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+/* Elevated Inner Box Surfaces in Dark Mode for Clear Layering */
+.dark .paper-card [class*="dark:bg-zinc-900/"],
+.dark .paper-card [class*="dark:bg-stone-900/"] {
+  background-color: rgba(255, 255, 255, 0.045);
+}
+
+/* Haute Horlogerie Milled Bezel & Complication Dial */
+.bezel-ring {
+  background: radial-gradient(circle, var(--card-paper) 60%, rgba(245, 243, 238, 0.6) 100%);
+  border: 1px solid var(--border-paper);
+}
+.dark .bezel-ring {
+  background: radial-gradient(circle, var(--card-paper) 60%, rgba(24, 23, 21, 0.8) 100%);
+}
+
+/* Watch Pusher Tactile Feedback */
+.pusher-btn {
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 150ms ease, background-color 150ms ease, border-color 150ms ease;
+}
+.pusher-btn:active {
+  transform: scale(0.96) translateY(1px);
+}
+
+/* Luxury Custom Scrollbar */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(120, 113, 108, 0.28) transparent;
+}
+.dark * {
+  scrollbar-color: rgba(168, 162, 158, 0.28) transparent;
+}
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(120, 113, 108, 0.25);
+  border-radius: 9999px;
+}
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(168, 162, 158, 0.25);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(120, 113, 108, 0.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Print Styles */
+@media print {
+  body {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #000000 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  .paper-card,
+  .master-card {
+    box-shadow: none !important;
+    border: 1px solid #d4d4d8 !important;
+    break-inside: avoid;
+  }
+}

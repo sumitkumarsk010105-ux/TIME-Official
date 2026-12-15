@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
+  <style>
+    .time-logo-ink { stroke: #18181B; fill: #18181B; }
+    @media (prefers-color-scheme: dark) {
+      .time-logo-ink { stroke: #FAF2E1; fill: #FAF2E1; }
+    }
+  </style>
+  <path d="M 56.4 90.0 A 40.5 40.5 0 1 1 90.4 53.0" stroke="#F4B144" stroke-width="8.2" stroke-linecap="round" fill="none" />
+  <path d="M 58.0 73.5 L 66.8 82.2 L 85.6 64.8" stroke="#F4B144" stroke-width="8.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+  <g class="time-logo-ink" stroke-width="3.8" stroke-linecap="round" fill="none">
+    <line x1="50" y1="16.8" x2="50" y2="21.6" />
+    <line x1="83.2" y1="50" x2="78.4" y2="50" />
+    <line x1="50" y1="83.2" x2="50" y2="78.4" />
+    <line x1="16.8" y1="50" x2="21.6" y2="50" />
+  </g>
+  <g class="time-logo-ink" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <line x1="50" y1="50" x2="50" y2="29.5" />
+    <line x1="50" y1="50" x2="68.5" y2="39.0" />
+  </g>
+  <circle cx="50" cy="50" r="5.2" class="time-logo-ink" stroke="none" />
+</svg>
