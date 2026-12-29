@@ -6,7 +6,6 @@ import {
 } from 'lucide-react';
 import type { Activity } from '../../types/timelog';
 import { getTodayDateString, loadDayActivities } from '../../utils/timelogStorage';
-import { buildTimeDiaryPdfDocument } from '../../utils/pdfGenerators';
 import type { CuratedQuote } from '../../data/quotes';
 import { QuoteBanner } from '../QuoteBanner';
 import {
@@ -140,7 +139,20 @@ function badgeClassesForStatus(evaluated: EvaluatedTargetStatus): string {
   }
 }
 
-export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
+function estimateInitialChartWidth(twoCols: boolean): number {
+  if (typeof window === 'undefined') return 500;
+  const vw = window.innerWidth;
+  const containerPad = vw >= 1024 ? 64 : vw >= 640 ? 48 : 32;
+  const maxContainer = vw >= 1280 ? 1152 : 1024;
+  const containerW = Math.min(vw - containerPad, maxContainer - containerPad);
+  const cols = twoCols && vw >= 1024 ? 2 : 1;
+  const gapPx = cols === 2 ? 16 : 0;
+  const cardW = (containerW - gapPx) / cols;
+  const cardPad = vw >= 640 ? 40 : 32;
+  return Math.max(300, Math.round(cardW - cardPad));
+}
+
+export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
   currentDate,
   activities,
   timeFormat = '12h',
@@ -189,7 +201,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
 
   // Dynamic card content width observer
   const cardsContainerRef = useRef<HTMLDivElement>(null);
-  const [chartWidth, setChartWidth] = useState<number>(1000);
+  const [chartWidth, setChartWidth] = useState<number>(() => estimateInitialChartWidth(useTwoColumnGrid));
 
   useEffect(() => {
     if (!cardsContainerRef.current) return;
@@ -201,7 +213,8 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
           const gapPx = cols === 2 ? 16 : 0;
           const cardW = (rect.width - gapPx) / cols;
           const pad = window.innerWidth >= 640 ? 40 : 32;
-          setChartWidth(Math.max(300, Math.round(cardW - pad)));
+          const next = Math.max(300, Math.round(cardW - pad));
+          setChartWidth((prev) => (Math.abs(next - prev) >= 2 ? next : prev));
         }
       }
     };
@@ -354,6 +367,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
   }, [currentDate, activities, selectedPreset, customStartDate, customEndDate, timeFormat]);
 
   const exportPdf = async () => {
+    const { buildTimeDiaryPdfDocument } = await import('../../utils/pdfGenerators');
     const dateFormatted = currentDate.split('-').reverse().join('/');
     const doc = await buildTimeDiaryPdfDocument({
       userName,
@@ -1166,4 +1180,4 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = ({
       </div>
     </div>
   );
-};
+});
