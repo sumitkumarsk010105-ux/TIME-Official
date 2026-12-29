@@ -11,6 +11,10 @@ export interface MonthData {
 // In-Memory Fast Cache for instant (~0 ms) switching
 const memoryCache = new Map<string, MonthData>();
 
+export function clearMonthMemoryCache(): void {
+  memoryCache.clear();
+}
+
 export function getDaysInMonth(year: number, monthIndex: number): number {
   return new Date(year, monthIndex + 1, 0).getDate();
 }

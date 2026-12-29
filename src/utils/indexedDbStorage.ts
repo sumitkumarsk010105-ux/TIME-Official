@@ -88,9 +88,11 @@ export async function initEnterpriseStorageMigration(): Promise<void> {
   if (typeof window === 'undefined') return;
 
   try {
-    await getDB();
+    const db = await getDB();
 
-    // 1. Migrate all radial months
+    const monthsToWrite: Record<string, unknown>[] = [];
+    const timelogsToWrite: Record<string, unknown>[] = [];
+
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
       if (key && key.startsWith('radial_journal_')) {
@@ -98,8 +100,7 @@ export async function initEnterpriseStorageMigration(): Promise<void> {
         try {
           const raw = localStorage.getItem(key);
           if (raw) {
-            const data = JSON.parse(raw);
-            await idbSet(STORE_MONTHS, { monthKey, ...data });
+            monthsToWrite.push({ monthKey, ...JSON.parse(raw) });
           }
         } catch {
           // ignore corrupted single entries
@@ -109,13 +110,32 @@ export async function initEnterpriseStorageMigration(): Promise<void> {
         try {
           const raw = localStorage.getItem(key);
           if (raw) {
-            const activities = JSON.parse(raw);
-            await idbSet(STORE_TIMELOGS, { date, activities });
+            timelogsToWrite.push({ date, activities: JSON.parse(raw) });
           }
         } catch {
           // ignore
         }
       }
+    }
+
+    if (monthsToWrite.length > 0 || timelogsToWrite.length > 0) {
+      const stores: string[] = [];
+      if (monthsToWrite.length > 0) stores.push(STORE_MONTHS);
+      if (timelogsToWrite.length > 0) stores.push(STORE_TIMELOGS);
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(stores, 'readwrite');
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error);
+        if (monthsToWrite.length > 0) {
+          const store = tx.objectStore(STORE_MONTHS);
+          for (const item of monthsToWrite) store.put(item);
+        }
+        if (timelogsToWrite.length > 0) {
+          const store = tx.objectStore(STORE_TIMELOGS);
+          for (const item of timelogsToWrite) store.put(item);
+        }
+      });
     }
 
     // Request persistent storage from browser so OS never evicts tracker data on disk cleanup
@@ -125,6 +145,22 @@ export async function initEnterpriseStorageMigration(): Promise<void> {
     }
   } catch (e) {
     console.warn('[Storage] Migration or persist request notice:', e);
+  }
+}
+
+export async function clearWorkspaceIndexedDb(): Promise<void> {
+  try {
+    const db = await getDB();
+    const tx = db.transaction([STORE_MONTHS, STORE_TIMELOGS], 'readwrite');
+    tx.objectStore(STORE_MONTHS).clear();
+    tx.objectStore(STORE_TIMELOGS).clear();
+    return new Promise((resolve) => {
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+      tx.onabort = () => resolve();
+    });
+  } catch {
+    // ignore
   }
 }
 
