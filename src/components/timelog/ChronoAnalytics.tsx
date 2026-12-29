@@ -10,6 +10,7 @@ import type { CuratedQuote } from '../../data/quotes';
 import { QuoteBanner } from '../QuoteBanner';
 import { ConsistencyHeatmap } from './ConsistencyHeatmap';
 import { PlanGoalsSummaryCard } from './PlanGoalsSummaryCard';
+import { CompactTrendsCard } from './CompactTrendsCard';
 import type { DailyPlanTask, GoalItem } from '../../utils/dailyPlanStorage';
 import {
   evaluateCategoryStatus,
@@ -169,7 +170,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
   goals = [],
 }) => {
   const [analyticsSubTab, setAnalyticsSubTab] = useState<'overview' | 'trends' | 'plans'>('overview');
-  const [selectedPreset, setSelectedPreset] = useState<'today' | 7 | 14 | 30 | 'custom'>(7);
+  const [selectedPreset, setSelectedPreset] = useState<'today' | 7 | 30 | 'custom'>(7);
   const [customStartDate, setCustomStartDate] = useState(() => {
     const d = new Date(`${currentDate}T12:00:00`);
     d.setDate(d.getDate() - 6);
@@ -1006,9 +1007,9 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
                     : 'text-ink-secondary hover:text-ink-primary'
                 }`}
               >
-                Current Day (24h)
+                24h
               </button>
-              {([7, 14, 30] as const).map((d) => (
+              {([7, 30] as const).map((d) => (
                 <button
                   key={d}
                   type="button"
@@ -1022,7 +1023,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
                       : 'text-ink-secondary hover:text-ink-primary'
                   }`}
                 >
-                  {d} Days
+                  {d}d
                 </button>
               ))}
               <button
@@ -1148,81 +1149,34 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
           </div>
         )}
 
-        {/* Consistency & Trend Curve Cards (2-col for <=7 days, 1-col for 24h or >7 days) */}
-        <div
-          ref={cardsContainerRef}
-          className={useTwoColumnGrid ? 'grid grid-cols-1 lg:grid-cols-2 gap-4 w-full min-w-0' : 'space-y-3.5 w-full min-w-0'}
-        >
-          {CATEGORY_SPECS.map((spec) => {
-            const totalMins =
-              spec.key === 'prod'
-                ? trendData.totalProd
-                : spec.key === 'fitness'
-                ? trendData.totalFitness
-                : spec.key === 'sleep'
-                ? trendData.totalSleep
-                : trendData.totalWaste;
-            const maxDataMins =
-              spec.key === 'prod'
-                ? trendData.maxProdMins
-                : spec.key === 'fitness'
-                ? trendData.maxFitnessMins
-                : spec.key === 'sleep'
-                ? trendData.maxSleepMins
-                : trendData.maxWasteMins;
-            const avgMins = Math.round(totalMins / trendData.dayCount);
-            const evalMins = selectedPreset === 'today' ? todayBreakdown.totals[spec.key] : avgMins;
-            const configuredTargetText = targetLabel(spec.key, targets);
-            const evaluated = evaluateCategoryStatus(spec.key, evalMins, targets);
-
-            return (
-              <div
-                key={spec.key}
-                className="paper-card w-full min-w-0 overflow-hidden rounded-2xl p-4 sm:p-5 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-2.5 text-ink-primary"
-              >
-                <div className={`flex flex-col ${useTwoColumnGrid ? 'items-stretch gap-2' : 'sm:flex-row sm:items-center justify-between gap-2'}`}>
-                  <div className="flex items-center justify-between sm:justify-start gap-2 min-w-0">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <div className={`w-3 h-3 rounded-full ${spec.dotClass} flex-shrink-0`} />
-                      <span className="font-sans text-xs sm:text-sm font-bold text-ink-primary truncate">
-                        {selectedPreset === 'today' ? spec.hourlyTitle : spec.label}
-                      </span>
-                    </div>
-                    {configuredTargetText && (
-                      <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full border font-bold whitespace-nowrap flex-shrink-0 ${spec.pillClass}`}>
-                        {spec.key === 'waste' ? 'Limit' : 'Target'}: {configuredTargetText}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className={`flex items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm font-mono flex-wrap text-ink-secondary ${useTwoColumnGrid ? 'justify-between' : ''}`}>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="whitespace-nowrap">
-                        Total: <strong className="font-bold text-ink-primary">{fmtHours(totalMins)}</strong>
-                      </span>
-                      {selectedPreset !== 'today' && (
-                        <>
-                          <span className="opacity-40">|</span>
-                          <span className="whitespace-nowrap">
-                            Avg: <strong className="font-bold text-ink-primary">{fmtHours(avgMins)}/d</strong>
-                          </span>
-                        </>
-                      )}
-                    </div>
-                    {evaluated && (
-                      <span className={`inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-[11px] font-black tracking-wide ${badgeClassesForStatus(evaluated)}`}>
-                        {evaluated.trendBadge}
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Real SVG Curve */}
-                {renderTrendSvg(spec, maxDataMins)}
-              </div>
-            );
-          })}
-        </div>
+        {/* Zero-Scroll Unified Trends Card (fits 24h, 7d, 30d & Custom on 1 phone screen!) */}
+        <CompactTrendsCard
+          isHourly={selectedPreset === 'today'}
+          dailyRows={trendData.days.map((d) => ({
+            date: d.dateStr,
+            dayLabel: d.dayLabel,
+            isToday: d.isToday,
+            prod: d.prodMinutes,
+            fitness: d.fitnessMinutes,
+            sleep: d.sleepMinutes,
+            waste: d.wasteMinutes,
+          }))}
+          hourlyRows={trendData.hourly24.map((h, hour) => ({
+            hour,
+            prod: h.prod,
+            fitness: h.fitness,
+            sleep: h.sleep,
+            waste: h.waste,
+          }))}
+          totals={{
+            prod: selectedPreset === 'today' ? todayBreakdown.totals.prod : trendData.totalProd,
+            fitness: selectedPreset === 'today' ? todayBreakdown.totals.fitness : trendData.totalFitness,
+            sleep: selectedPreset === 'today' ? todayBreakdown.totals.sleep : trendData.totalSleep,
+            waste: selectedPreset === 'today' ? todayBreakdown.totals.waste : trendData.totalWaste,
+          }}
+          dayCount={trendData.dayCount}
+          targets={targets}
+        />
       </div>
       )}
     </div>
