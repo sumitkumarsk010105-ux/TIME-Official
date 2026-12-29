@@ -37,6 +37,14 @@ import {
 } from './utils/timelogStorage';
 import { clearWorkspaceIndexedDb } from './utils/indexedDbStorage';
 import {
+  cellMutationKey,
+  cloneHabitLog,
+  createSerializedPushRunner,
+  mergeMonthLogsWithPending,
+  pruneAckedMutations,
+  type PendingCellMutation,
+} from './utils/habitSyncMerge';
+import {
   clearDailyPlansStorage,
   loadAllDailyPlans,
   loadGoals,
@@ -472,17 +480,22 @@ export const App: React.FC = () => {
   );
 
   const handleToggleCell = (habitId: string, day: number, nextState: CellState) => {
-    setLogs((prev) => {
-      const updated = {
-        ...prev,
-        [habitId]: {
-          ...(prev[habitId] || {}),
-          [day]: nextState,
-        },
-      };
-      persistCurrentMonth(habits, updated, deadlines, weeklyTasks);
-      return updated;
+    const seq = ++localMutationSeqRef.current;
+    pendingCellMutationsRef.current.set(cellMutationKey(monthKey, habitId, day), {
+      monthKey,
+      habitId,
+      day,
+      state: nextState,
+      seq,
     });
+
+    const updated = cloneHabitLog(logsRef.current);
+    if (!updated[habitId]) updated[habitId] = {};
+    updated[habitId][day] = nextState;
+
+    logsRef.current = updated;
+    setLogs(updated);
+    persistCurrentMonth(habitsRef.current, updated, deadlinesRef.current, weeklyTasksRef.current);
 
     if (nextState === 'completed') {
       triggerConfetti({
@@ -498,17 +511,26 @@ export const App: React.FC = () => {
     day: number,
     action: 'complete_all' | 'miss_all' | 'reset_all'
   ) => {
-    setLogs((prev) => {
-      const updated = { ...prev };
-      habits.forEach((habit) => {
-        if (!updated[habit.id]) updated[habit.id] = {};
-        if (action === 'complete_all') updated[habit.id][day] = 'completed';
-        else if (action === 'miss_all') updated[habit.id][day] = 'missed';
-        else updated[habit.id][day] = 'blank';
+    const nextState: CellState =
+      action === 'complete_all' ? 'completed' : action === 'miss_all' ? 'missed' : 'blank';
+    const seq = ++localMutationSeqRef.current;
+    const updated = cloneHabitLog(logsRef.current);
+
+    habitsRef.current.forEach((habit) => {
+      pendingCellMutationsRef.current.set(cellMutationKey(monthKey, habit.id, day), {
+        monthKey,
+        habitId: habit.id,
+        day,
+        state: nextState,
+        seq,
       });
-      persistCurrentMonth(habits, updated, deadlines, weeklyTasks);
-      return updated;
+      if (!updated[habit.id]) updated[habit.id] = {};
+      updated[habit.id][day] = nextState;
     });
+
+    logsRef.current = updated;
+    setLogs(updated);
+    persistCurrentMonth(habitsRef.current, updated, deadlinesRef.current, weeklyTasksRef.current);
   };
 
   const chartsData = useMemo(() => {
@@ -1043,6 +1065,35 @@ export const App: React.FC = () => {
     `c-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
   );
 
+  // Authoritative state refs (keeps click handlers pure and avoids stale closures)
+  const habitsRef = useRef<Habit[]>(habits);
+  const logsRef = useRef<HabitLog>(logs);
+  const deadlinesRef = useRef<TaskDeadline[]>(deadlines);
+  const weeklyTasksRef = useRef<WeeklyTask[]>(weeklyTasks);
+  useEffect(() => {
+    habitsRef.current = habits;
+  }, [habits]);
+  useEffect(() => {
+    logsRef.current = logs;
+  }, [logs]);
+  useEffect(() => {
+    deadlinesRef.current = deadlines;
+  }, [deadlines]);
+  useEffect(() => {
+    weeklyTasksRef.current = weeklyTasks;
+  }, [weeklyTasks]);
+
+  // Per-cell mutation ledger + loop-breaker + single-flight serialized push runner
+  const localMutationSeqRef = useRef<number>(0);
+  const ackedMutationSeqRef = useRef<number>(0);
+  const pendingCellMutationsRef = useRef<Map<string, PendingCellMutation>>(new Map());
+  const suppressAutoSyncRef = useRef<boolean>(false);
+  const runSinglePushRef = useRef<() => Promise<void>>(async () => {});
+  const pushRunnerRef = useRef<ReturnType<typeof createSerializedPushRunner> | null>(null);
+  if (!pushRunnerRef.current) {
+    pushRunnerRef.current = createSerializedPushRunner(() => runSinglePushRef.current());
+  }
+
   const clearLocalWorkspaceCache = useCallback(() => {
     try {
       const keysToRemove: string[] = [];
@@ -1067,6 +1118,13 @@ export const App: React.FC = () => {
     clearDailyPlansStorage();
     void clearWorkspaceIndexedDb();
     lastSyncTimestampRef.current = 0;
+    localMutationSeqRef.current = 0;
+    ackedMutationSeqRef.current = 0;
+    pendingCellMutationsRef.current.clear();
+    logsRef.current = {};
+    habitsRef.current = [];
+    deadlinesRef.current = [];
+    weeklyTasksRef.current = [];
     setHabits([]);
     setLogs({});
     setDeadlines([]);
@@ -1138,20 +1196,37 @@ export const App: React.FC = () => {
   const applyWorkspacePayload = useCallback(
     (sData: any, scopeOverride?: string) => {
       const effectiveScope = scopeOverride || targetScope;
+      // Prevent remote applies from triggering a rebound auto-sync push (breaks feedback loop!)
+      suppressAutoSyncRef.current = true;
+      const pending = pendingCellMutationsRef.current;
+      const acked = ackedMutationSeqRef.current;
+
       if (sData.monthsData) {
         Object.entries(sData.monthsData).forEach(([mKey, mVal]: [string, any]) => {
-          if (mVal) saveMonthData(mKey, mVal);
+          if (!mVal) return;
+          const mergedLogs = mergeMonthLogsWithPending(mKey, mVal.logs, pending, acked);
+          saveMonthData(mKey, { ...mVal, logs: mergedLogs });
         });
         if (sData.monthsData[monthKey]) {
           const m = sData.monthsData[monthKey];
+          const mergedLogs = mergeMonthLogsWithPending(monthKey, m.logs, pending, acked);
+          habitsRef.current = m.habits || [];
+          logsRef.current = mergedLogs;
+          deadlinesRef.current = m.deadlines || [];
+          weeklyTasksRef.current = m.weeklyTasks || [];
           setHabits(m.habits || []);
-          setLogs(m.logs || {});
+          setLogs(mergedLogs);
           setDeadlines(m.deadlines || []);
           setWeeklyTasks(m.weeklyTasks || []);
         }
       } else if (sData.habits) {
+        const mergedLogs = mergeMonthLogsWithPending(monthKey, sData.logs, pending, acked);
+        habitsRef.current = sData.habits || [];
+        logsRef.current = mergedLogs;
+        deadlinesRef.current = sData.deadlines || [];
+        weeklyTasksRef.current = sData.weeklyTasks || [];
         setHabits(sData.habits || []);
-        setLogs(sData.logs || {});
+        setLogs(mergedLogs);
         setDeadlines(sData.deadlines || []);
         setWeeklyTasks(sData.weeklyTasks || []);
       }
@@ -1190,32 +1265,53 @@ export const App: React.FC = () => {
     [targetScope, monthKey, chronoDate]
   );
 
-  // Sync to local database (desktop) or Supabase cloud
-  const syncToLocalDb = useCallback(async () => {
-    if (user.isGuest || !user.username || isBackupRestoring()) return;
+  // Single-flight push worker (always reads the latest payloadRef snapshot)
+  const buildWorkspacePayloadRef = useRef(buildWorkspacePayload);
+  buildWorkspacePayloadRef.current = buildWorkspacePayload;
+
+  const userRef = useRef(user);
+  userRef.current = user;
+
+  runSinglePushRef.current = async () => {
+    const activeUser = userRef.current;
+    if (activeUser.isGuest || !activeUser.username || isBackupRestoring()) return;
+    const pushSeq = localMutationSeqRef.current;
     try {
-      const payload = buildWorkspacePayload();
-      if (user.isCloud && isCloudSyncConfigured()) {
+      const payload = buildWorkspacePayloadRef.current();
+      if (activeUser.isCloud && isCloudSyncConfigured()) {
         isPushingRef.current = true;
         const taggedPayload = { ...payload, _clientId: clientInstanceIdRef.current } as any;
-        const res = await cloudPushWorkspace(user.id, user.username, taggedPayload);
+        const res = await cloudPushWorkspace(activeUser.id, activeUser.username, taggedPayload);
         lastPushCompletedAtRef.current = Date.now();
-        if (res.success && res.updatedAt) {
-          lastSyncTimestampRef.current = Math.max(lastSyncTimestampRef.current, res.updatedAt);
+        if (res.success) {
+          ackedMutationSeqRef.current = Math.max(ackedMutationSeqRef.current, pushSeq);
+          pruneAckedMutations(pendingCellMutationsRef.current, ackedMutationSeqRef.current);
+          if (res.updatedAt) {
+            lastSyncTimestampRef.current = Math.max(lastSyncTimestampRef.current, res.updatedAt);
+          }
         }
         return;
       }
       if (!isLocalDesktopRuntime()) return;
-      const res = await apiSyncUserData(user.username, payload as any);
-      if (res.success && res.lastUpdated) {
-        lastSyncTimestampRef.current = res.lastUpdated;
+      const res = await apiSyncUserData(activeUser.username, payload as any);
+      if (res.success) {
+        ackedMutationSeqRef.current = Math.max(ackedMutationSeqRef.current, pushSeq);
+        pruneAckedMutations(pendingCellMutationsRef.current, ackedMutationSeqRef.current);
+        if (res.lastUpdated) {
+          lastSyncTimestampRef.current = Math.max(lastSyncTimestampRef.current, res.lastUpdated);
+        }
       }
     } catch {
-      // offline / quiet
+      // Keep pendingCellMutations intact so the next push / reconnect safely retries
     } finally {
       isPushingRef.current = false;
     }
-  }, [user, buildWorkspacePayload]);
+  };
+
+  // Serialized push trigger (never allows overlapping out-of-order cloud pushes)
+  const syncToLocalDb = useCallback(async () => {
+    await pushRunnerRef.current?.schedule();
+  }, []);
 
   // Pull from local database (desktop) or Supabase cloud
   const pullFromLocalDb = useCallback(async () => {
@@ -1339,12 +1435,17 @@ export const App: React.FC = () => {
   }, [user.isGuest, user.isCloud, user.id, user.username, pullFromLocalDb, applyWorkspacePayload]);
 
   // Fast debounced auto-sync (120ms for near-instant cross-device updates)
+  // Skips rebound pushes caused by applying remote updates (breaks feedback loop!)
   useEffect(() => {
+    if (suppressAutoSyncRef.current) {
+      suppressAutoSyncRef.current = false;
+      return;
+    }
     if (user.isGuest) return;
     if (!user.isCloud && !isLocalDesktopRuntime()) return;
     const delayMs = user.isCloud ? 120 : 250;
     const timer = setTimeout(() => {
-      syncToLocalDb();
+      void syncToLocalDb();
     }, delayMs);
     return () => clearTimeout(timer);
   }, [habits, logs, deadlines, weeklyTasks, monthSyncNonce, chronoActivities, customSubjects, chronoProfile, dailyTargets, dailyPlans, goals, syncToLocalDb, user.isGuest, user.isCloud]);
