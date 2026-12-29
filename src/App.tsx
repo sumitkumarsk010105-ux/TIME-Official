@@ -67,6 +67,7 @@ import {
   cloudLogout,
   cloudPullWorkspace,
   cloudPushWorkspace,
+  cloudSubscribeWorkspace,
   cloudSubscribeAuthChanges,
   type CloudWorkspacePayload,
 } from './utils/cloudSync';
@@ -1283,11 +1284,23 @@ export const App: React.FC = () => {
     };
   }, []);
 
-  // Periodic polling for multi-device sync
+  // Instant Realtime WebSocket sync + calm safety fallback poll
   useEffect(() => {
     if (user.isGuest) return;
     if (!user.isCloud && !isLocalDesktopRuntime()) return;
     pullFromLocalDb();
+
+    let unsubscribeRealtime = () => {};
+    if (user.isCloud && isCloudSyncConfigured() && user.id) {
+      unsubscribeRealtime = cloudSubscribeWorkspace(user.id, (remotePayload, updatedAt) => {
+        if (isBackupRestoring()) return;
+        if (updatedAt > lastSyncTimestampRef.current) {
+          lastSyncTimestampRef.current = updatedAt;
+          applyWorkspacePayload(remotePayload);
+        }
+      });
+    }
+
     const intervalMs = user.isCloud ? 60000 : 10000;
     const interval = setInterval(() => {
       if (document.visibilityState === 'visible') {
@@ -1298,17 +1311,18 @@ export const App: React.FC = () => {
     window.addEventListener('focus', onFocusOrOnline);
     window.addEventListener('online', onFocusOrOnline);
     return () => {
+      unsubscribeRealtime();
       clearInterval(interval);
       window.removeEventListener('focus', onFocusOrOnline);
       window.removeEventListener('online', onFocusOrOnline);
     };
-  }, [user.isGuest, user.isCloud, user.username, pullFromLocalDb]);
+  }, [user.isGuest, user.isCloud, user.id, user.username, pullFromLocalDb, applyWorkspacePayload]);
 
-  // Debounced auto-sync to local DB or Supabase cloud on data change
+  // Fast debounced auto-sync (120ms for near-instant cross-device updates)
   useEffect(() => {
     if (user.isGuest) return;
     if (!user.isCloud && !isLocalDesktopRuntime()) return;
-    const delayMs = user.isCloud ? 1200 : 600;
+    const delayMs = user.isCloud ? 120 : 250;
     const timer = setTimeout(() => {
       syncToLocalDb();
     }, delayMs);
