@@ -499,7 +499,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
     };
     setActiveSession(next);
     setNowMs(now);
-    showTempBanner(`Focus started for "${task.title}" (${mins}m).`);
+    setStatusBanner(`Focus started for "${task.title}" (${mins}m).`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -589,7 +589,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
     };
     setActiveSession(next);
     setNowMs(now);
-    showTempBanner(`Focus started for goal "${goal.title}" (${mins}m).`);
+    setStatusBanner(`Focus started for goal "${goal.title}" (${mins}m).`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -598,7 +598,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
   return (
     <div className="focus-view space-y-5 w-full min-w-0">
       {statusBanner && (
-        <div className="px-3.5 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-sans font-medium flex items-center gap-2">
+        <div className="px-3.5 py-2 rounded-xl bg-[var(--focus-wash)] border border-[var(--focus-edge)] text-[var(--focus-ink)] text-xs font-sans font-medium flex items-center gap-2">
           <Check className="w-3.5 h-3.5 flex-shrink-0" />
           <span>{statusBanner}</span>
         </div>
@@ -801,7 +801,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                 <button
                   type="button"
                   onClick={handleFinishAndLog}
-                  className="flex-1 py-2.5 px-3 rounded-xl border border-[var(--category-prod-mark)] bg-[color-mix(in_srgb,var(--category-prod-fill)_17%,var(--card-paper))] text-[var(--category-prod-ink)] hover:bg-[color-mix(in_srgb,var(--category-prod-fill)_24%,var(--card-paper))] text-sm font-sans font-bold flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.98] transition-all"
+                  className="flex-1 py-2.5 px-3 rounded-xl focus-submit text-sm font-sans font-bold flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.98] transition-all"
                 >
                   <CheckCircle2 className="w-4 h-4" />
                   <span>Finish &amp; Log</span>
@@ -984,7 +984,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                             className="flex items-center gap-2.5 min-w-0 flex-1 text-left"
                           >
                             {task.completed ? (
-                              <CheckCircle2 className="w-4 h-4 text-emerald-500 flex-shrink-0" />
+                              <CheckCircle2 className="w-4 h-4 text-[var(--focus-action)] flex-shrink-0" />
                             ) : (
                               <Circle className="w-4 h-4 text-ink-secondary flex-shrink-0" />
                             )}
@@ -1011,7 +1011,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                                   </span>
                                 )}
                                 {task.loggedMinutes ? (
-                                  <span className="text-[var(--category-prod-ink)]">
+                                  <span className="text-[var(--focus-ink)]">
                                     · Logged {formatDurationShort(task.loggedMinutes)}
                                   </span>
                                 ) : null}
@@ -1150,7 +1150,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                         ? 'Due today'
                         : `${daysLeft}d left`;
                       const countdownClass = goal.completed
-                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                        ? 'bg-[var(--focus-wash)] text-[var(--focus-ink)] border-[var(--focus-edge)]'
                         : daysLeft < 0
                         ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30'
                         : daysLeft <= 7
@@ -1173,7 +1173,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                               className="flex items-start gap-2.5 min-w-0 flex-1 text-left"
                             >
                               {goal.completed ? (
-                                <CheckCircle2 className="w-4 h-4 text-emerald-500 flex-shrink-0 mt-0.5" />
+                                <CheckCircle2 className="w-4 h-4 text-[var(--focus-action)] flex-shrink-0 mt-0.5" />
                               ) : (
                                 <Circle className="w-4 h-4 text-ink-secondary flex-shrink-0 mt-0.5" />
                               )}
@@ -1188,7 +1188,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                                 <div className="flex items-center flex-wrap gap-1.5 mt-0.5 text-[11px] font-mono text-ink-secondary">
                                   <span>Due {formatToDDMMYYYY(goal.targetDate)}</span>
                                   {goal.loggedMinutes ? (
-                                    <span className="text-[var(--category-prod-ink)]">
+                                    <span className="text-[var(--focus-ink)]">
                                       · Logged {formatDurationShort(goal.loggedMinutes)}
                                     </span>
                                   ) : null}
@@ -1291,7 +1291,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                 <p className="text-[10px] font-mono uppercase tracking-wider text-ink-secondary">
                   Done By
                 </p>
-                <p className="font-mono text-sm sm:text-lg font-bold tabular-nums text-[var(--category-prod-ink)] mt-0.5">
+                <p className="font-mono text-sm sm:text-lg font-bold tabular-nums text-[var(--focus-ink)] mt-0.5">
                   {formatClockTime(doneByDate, timeFormat)}
                 </p>
                 <p className="text-[10px] font-mono text-ink-secondary mt-0.5">
