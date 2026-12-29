@@ -122,7 +122,8 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
   const [planDate, setPlanDate] = useState<string>(todayStr);
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskPriority, setNewTaskPriority] = useState<TaskPriority>('medium');
-  const [newTaskMinutes, setNewTaskMinutes] = useState<string>('');
+  const [newTaskDuration, setNewTaskDuration] = useState<string>('');
+  const [newTaskDurationUnit, setNewTaskDurationUnit] = useState<'min' | 'hr'>('min');
 
   // --- Long-Term Goals (Days / Months / Years OR Exact Calendar Date) ---
   const [newGoalTitle, setNewGoalTitle] = useState('');
@@ -360,9 +361,12 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
     e.preventDefault();
     const trimmed = newTaskTitle.trim();
     if (!trimmed) return;
+    const rawNum = parseFloat(newTaskDuration);
+    const estMins =
+      !isNaN(rawNum) && rawNum > 0
+        ? Math.max(1, Math.min(720, Math.round(newTaskDurationUnit === 'hr' ? rawNum * 60 : rawNum)))
+        : 0;
     const nowIso = new Date().toISOString();
-    const parsedMins = parseInt(newTaskMinutes, 10);
-    const estMins = !isNaN(parsedMins) && parsedMins > 0 ? Math.min(480, parsedMins) : 0;
     const newTask: DailyPlanTask = {
       id: `plan-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       date: planDate,
@@ -380,7 +384,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
       [planDate]: [...existing, newTask],
     });
     setNewTaskTitle('');
-    setNewTaskMinutes('');
+    setNewTaskDuration('');
   };
 
   const handleTogglePlanTask = (task: DailyPlanTask) => {
@@ -422,7 +426,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
     setMode('timer');
     setSelectedCategory(task.category);
     setLabel(task.title);
-    const mins = task.estimatedMinutes > 0 ? Math.max(5, task.estimatedMinutes) : Math.max(5, targetMinutes || 45);
+    const mins = Math.max(5, task.estimatedMinutes || 45);
     setTargetMinutes(mins);
     setCustomMinutesInput(String(mins));
     setLinkedTask({ id: task.id, date: task.date });
@@ -869,19 +873,28 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                       <option value="medium">Normal</option>
                       <option value="low">Low</option>
                     </select>
-                    <div className="flex items-center rounded-xl border border-[var(--border-paper)] px-2 py-2 gap-1">
+                    <div className="inline-flex items-center rounded-xl border border-[var(--border-paper)] overflow-hidden bg-transparent">
                       <input
                         type="number"
                         min={1}
-                        max={480}
-                        value={newTaskMinutes}
-                        onChange={(e) => setNewTaskMinutes(e.target.value)}
-                        placeholder="opt"
-                        className="w-10 text-xs font-mono text-center bg-transparent text-ink-primary placeholder:text-ink-secondary/60 focus:outline-none"
-                        aria-label="Estimated minutes (optional)"
-                        title="Estimated minutes (optional)"
+                        max={newTaskDurationUnit === 'hr' ? 12 : 480}
+                        step={newTaskDurationUnit === 'hr' ? 0.5 : 5}
+                        value={newTaskDuration}
+                        onChange={(e) => setNewTaskDuration(e.target.value)}
+                        placeholder="Opt."
+                        className="w-14 px-2 py-2 text-xs font-mono text-center bg-transparent text-ink-primary placeholder:text-ink-secondary/60 focus:outline-none"
+                        title="Optional estimated duration"
+                        aria-label="Optional estimated duration"
                       />
-                      <span className="text-[11px] font-mono text-ink-secondary select-none">min</span>
+                      <select
+                        value={newTaskDurationUnit}
+                        onChange={(e) => setNewTaskDurationUnit(e.target.value as 'min' | 'hr')}
+                        className="px-1.5 py-2 text-[11px] font-mono border-l border-[var(--border-paper)] bg-paper-card text-ink-secondary focus:outline-none"
+                        aria-label="Duration unit"
+                      >
+                        <option value="min">min</option>
+                        <option value="hr">hr</option>
+                      </select>
                     </div>
                     <button
                       type="submit"
