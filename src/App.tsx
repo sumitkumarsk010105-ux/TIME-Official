@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { triggerConfetti } from './utils/confetti';
-import { Plus, Search, X } from 'lucide-react';
+import { Clock, Plus, Search, Timer, X } from 'lucide-react';
 import { CURATED_QUOTES, getDailyQuoteIndex } from './data/quotes';
 import { QuoteBanner } from './components/QuoteBanner';
 import { CATEGORIES } from './types';
@@ -47,7 +47,7 @@ import {
 } from './utils/dailyPlanStorage';
 import { SvgPatterns } from './components/SvgPatterns';
 import { TimeLogo } from './components/TimeLogo';
-import { Header, ActiveAppMode, ChronoTab } from './components/Header';
+import { Header, type ActiveAppMode } from './components/Header';
 import { CircularRadialChart, HABITS_PER_DIAL } from './components/CircularRadialChart';
 import { HabitReorderGrid } from './components/HabitReorderGrid';
 import { MonthlyAnalytics } from './components/MonthlyAnalytics';
@@ -138,31 +138,52 @@ const MONTH_NAMES = [
   'December',
 ];
 
-export const App: React.FC = () => {
-  // App Mode Switcher: 'radial' (Circular Habit Tracker) vs 'chrono' (24-Hour Time Diary)
-  const [appMode, setAppMode] = useState<ActiveAppMode>(() => {
-    try {
-      const saved = localStorage.getItem('active_app_mode');
-      if (saved === 'radial' || saved === 'chrono') return saved;
-    } catch {
-      // ignore
-    }
-    return 'radial';
-  });
+type FlowView = 'diary' | 'focus';
 
-  const handleSwitchAppMode = (mode: ActiveAppMode) => {
-    setQuoteIndex((prev) => (prev + 1) % CURATED_QUOTES.length);
-    setAppMode(mode);
+interface AppNavigation {
+  appMode: ActiveAppMode;
+  flowView: FlowView;
+}
+
+const APP_MODE_KEY = 'active_app_mode';
+
+function loadAppNavigation(): AppNavigation {
+  try {
+    const saved = localStorage.getItem(APP_MODE_KEY);
+    // Older installs saved Diary and Focus as separate top-level destinations.
+    if (saved === 'focus' || saved === 'flow:focus') return { appMode: 'flow', flowView: 'focus' };
+    if (saved === 'chrono' || saved === 'flow') return { appMode: 'flow', flowView: 'diary' };
+    if (saved === 'analytics') return { appMode: 'analytics', flowView: 'diary' };
+  } catch {
+    // The app still supports navigation when storage is unavailable.
+  }
+  return { appMode: 'radial', flowView: 'diary' };
+}
+
+export const App: React.FC = () => {
+  const [{ appMode, flowView }, setNavigation] = useState(loadAppNavigation);
+  const [hasOpenedFocus, setHasOpenedFocus] = useState(flowView === 'focus');
+
+  const navigate = (next: AppNavigation) => {
+    setNavigation(next);
     try {
-      localStorage.setItem('active_app_mode', mode);
+      const saved = next.appMode === 'flow' && next.flowView === 'focus' ? 'flow:focus' : next.appMode;
+      localStorage.setItem(APP_MODE_KEY, saved);
     } catch {
-      // ignore
+      // The in-memory selection still applies.
     }
   };
 
-  const handleSwitchChronoTab = (tab: ChronoTab) => {
+  const handleSwitchAppMode = (mode: ActiveAppMode) => {
+    if (mode === appMode) return;
     setQuoteIndex((prev) => (prev + 1) % CURATED_QUOTES.length);
-    setChronoTab(tab);
+    navigate({ appMode: mode, flowView });
+  };
+
+  const handleSwitchFlowView = (view: FlowView) => {
+    if (view === flowView) return;
+    if (view === 'focus') setHasOpenedFocus(true);
+    navigate({ appMode: 'flow', flowView: view });
   };
 
   // User session state
@@ -815,16 +836,9 @@ export const App: React.FC = () => {
   // ==========================================
   // 2. CHRONOINK (24H TIME DIARY) STATE
   // ==========================================
-  const [chronoTab, setChronoTab] = useState<ChronoTab>('timelog');
-
   useEffect(() => {
-    if (appMode !== 'chrono') return;
-    if (chronoTab === 'timelog') {
-      void loadChronoAnalytics();
-    } else {
-      void loadTimelineView();
-    }
-  }, [appMode, chronoTab]);
+    if (appMode === 'flow' && flowView === 'diary') void loadChronoAnalytics();
+  }, [appMode, flowView]);
   const [chronoActivities, setChronoActivities] = useState<Activity[]>([]);
   const [dailyPlans, setDailyPlans] = useState<Record<string, DailyPlanTask[]>>(() => loadAllDailyPlans());
   const [goals, setGoals] = useState<GoalItem[]>(() => loadGoals());
@@ -1361,8 +1375,6 @@ export const App: React.FC = () => {
           setCurrentMonthIndex(t.getMonth());
         }}
         onOpenPdfExport={() => setIsPdfModalOpen(true)}
-        chronoTab={chronoTab}
-        onChangeChronoTab={handleSwitchChronoTab}
         user={user}
         onOpenAuth={() => setIsAuthModalOpen(true)}
         onSignOut={handleSignOut}
@@ -1526,47 +1538,94 @@ export const App: React.FC = () => {
         </main>
       )}
 
-      {/* ========================================================= */}
-      {/* MODE 2: 24-HOUR TIME DIARY (ChronoInk)                    */}
-      {/* ========================================================= */}
-      {appMode === 'chrono' && (
-        <main className="no-print flex-1 max-w-5xl xl:max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5">
-          <React.Suspense fallback={
-            <div role="status" aria-label="Loading Time Diary" className="flex justify-center py-6">
-              <TimeLogo className="h-10 w-10 text-[var(--ink-primary)]" decorative />
-            </div>
-          }>
-            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-              <div className="space-y-1">
-                <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-muted dark:text-[#8E8E93]">
-                  DAILY REGISTER
-                </p>
-                <h1 className="font-serif text-3xl sm:text-4xl font-semibold tracking-tight text-ink-primary dark:text-[#F5F2EB]">
-                  Time <span className="italic text-ink-secondary dark:text-[#D4AF37]">Diary</span>
-                </h1>
+      {appMode === 'flow' && (
+        <main className={`no-print flex-1 max-w-5xl xl:max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5 ${flowView === 'focus' ? 'focus-view' : 'diary-view'}`}>
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-3 border-b border-[var(--border-paper)]">
+            <div className="min-w-0">
+              <h1 className="flex items-center gap-2.5 font-serif text-2xl sm:text-3xl font-bold text-ink-primary">
+                <TimeLogo className="h-8 w-8 shrink-0 text-ink-primary" decorative />
+                Flow
+              </h1>
+              <div role="group" aria-label="Flow views" className="mt-2 grid grid-cols-2 sm:inline-flex gap-1 p-0.5 rounded-xl bg-paper-inset border border-[var(--border-paper)]">
+                <button
+                  id="flow-diary-tab"
+                  type="button"
+                  aria-pressed={flowView === 'diary'}
+                  aria-controls="flow-diary"
+                  onClick={() => handleSwitchFlowView('diary')}
+                  className={`flex min-w-0 items-center justify-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-xs font-sans transition-colors ${
+                    flowView === 'diary' ? 'diary-choice shadow-sm font-bold' : 'text-ink-secondary hover:text-ink-primary'
+                  }`}
+                >
+                  <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  24h Time Diary
+                </button>
+                <button
+                  id="flow-focus-tab"
+                  type="button"
+                  aria-pressed={flowView === 'focus'}
+                  aria-controls="flow-focus"
+                  onClick={() => handleSwitchFlowView('focus')}
+                  className={`flex min-w-0 items-center justify-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-xs font-sans transition-colors ${
+                    flowView === 'focus' ? 'focus-choice shadow-sm font-bold' : 'text-ink-secondary hover:text-ink-primary'
+                  }`}
+                >
+                  <Timer className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  Focus &amp; Daily Plan
+                </button>
               </div>
-              <QuoteBanner
-                quote={activeQuote}
-                onNext={handleNextQuote}
-                className="w-full lg:max-w-xl"
-              />
             </div>
-            <TimelineView
-              currentDate={chronoDate}
-              onChangeDate={setChronoDate}
-              activities={chronoActivities}
-              timeFormat={chronoProfile.timeFormat}
-              onChangeTimeFormat={(fmt) => {
-                const updated = { ...chronoProfile, timeFormat: fmt };
-                setChronoProfile(updated);
-                saveTimeDiaryProfile(updated);
-              }}
-              onOpenCreate={handleOpenCreateActivity}
-              onOpenEdit={handleOpenEditActivity}
-              onUpdateActivityTimes={handleUpdateActivityTimes}
-              onClearDay={handleClearDay}
+            <QuoteBanner
+              quote={activeQuote}
+              onNext={handleNextQuote}
+              className="w-full lg:max-w-xl"
             />
-          </React.Suspense>
+          </div>
+          <section id="flow-diary" aria-labelledby="flow-diary-tab" hidden={flowView !== 'diary'}>
+            {flowView === 'diary' && (
+              <React.Suspense fallback={
+                <div role="status" aria-label="Loading Time Diary" className="flex justify-center py-6">
+                  <TimeLogo className="h-10 w-10 text-[var(--ink-primary)]" decorative />
+                </div>
+              }>
+                <TimelineView
+                  currentDate={chronoDate}
+                  onChangeDate={setChronoDate}
+                  activities={chronoActivities}
+                  timeFormat={chronoProfile.timeFormat}
+                  onChangeTimeFormat={(fmt) => {
+                    const updated = { ...chronoProfile, timeFormat: fmt };
+                    setChronoProfile(updated);
+                    saveTimeDiaryProfile(updated);
+                  }}
+                  onOpenCreate={handleOpenCreateActivity}
+                  onOpenEdit={handleOpenEditActivity}
+                  onUpdateActivityTimes={handleUpdateActivityTimes}
+                  onClearDay={handleClearDay}
+                />
+              </React.Suspense>
+            )}
+          </section>
+          {/* Keep the timer and planner mounted so changing Flow views preserves drafts and alerts. */}
+          <section id="flow-focus" aria-labelledby="flow-focus-tab" hidden={flowView !== 'focus'}>
+            {hasOpenedFocus && (
+              <React.Suspense fallback={
+                <div role="status" aria-label="Loading Focus Mode" className="flex justify-center py-6">
+                  <TimeLogo className="h-10 w-10 text-[var(--ink-primary)]" decorative />
+                </div>
+              }>
+                <FocusModeView
+                  dailyPlans={dailyPlans}
+                  onUpdateDailyPlans={handleUpdateDailyPlans}
+                  goals={goals}
+                  onUpdateGoals={handleUpdateGoals}
+                  dailyTargets={dailyTargets}
+                  timeFormat={chronoProfile.timeFormat}
+                  onLogFocusSession={handleLogFocusSession}
+                />
+              </React.Suspense>
+            )}
+          </section>
         </main>
       )}
 
@@ -1574,7 +1633,7 @@ export const App: React.FC = () => {
       {/* MODE 4: UNIFIED ANALYTICS                                 */}
       {/* ========================================================= */}
       {appMode === 'analytics' && (
-        <main className="no-print flex-1 max-w-5xl xl:max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
+        <main className="analytics-view no-print flex-1 max-w-5xl xl:max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
           <React.Suspense
             fallback={
               <div role="status" aria-label="Loading Analytics" className="flex justify-center py-6">
@@ -1592,33 +1651,6 @@ export const App: React.FC = () => {
               targets={dailyTargets}
               dailyPlans={dailyPlans}
               goals={goals}
-            />
-          </React.Suspense>
-        </main>
-      )}
-
-      {/* ========================================================= */}
-      {/* MODE 3: FOCUS & DAILY PLAN                                */}
-      {/* ========================================================= */}
-      {appMode === 'focus' && (
-        <main className="no-print flex-1 max-w-5xl xl:max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
-          <React.Suspense
-            fallback={
-              <div role="status" aria-label="Loading Focus Mode" className="flex justify-center py-6">
-                <TimeLogo className="h-10 w-10 text-[var(--ink-primary)]" decorative />
-              </div>
-            }
-          >
-            <FocusModeView
-              dailyPlans={dailyPlans}
-              onUpdateDailyPlans={handleUpdateDailyPlans}
-              goals={goals}
-              onUpdateGoals={handleUpdateGoals}
-              dailyTargets={dailyTargets}
-              timeFormat={chronoProfile.timeFormat}
-              quote={activeQuote}
-              onNextQuote={handleNextQuote}
-              onLogFocusSession={handleLogFocusSession}
             />
           </React.Suspense>
         </main>

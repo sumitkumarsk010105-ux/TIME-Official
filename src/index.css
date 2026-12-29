@@ -356,6 +356,62 @@
   --gold-border: var(--focus-edge);
 }
 
+/* 24h Time Diary — Soft Sage Emerald Signature Palette */
+.diary-view {
+  --diary-ink: #1F5F43;
+  --diary-sage: #63C79A;
+  --diary-wash: color-mix(in srgb, var(--diary-sage) 18%, var(--card-paper));
+  --diary-edge: color-mix(in srgb, var(--diary-ink) 26%, var(--card-paper));
+}
+
+.dark .diary-view {
+  --diary-ink: #A3E4C4;
+  --diary-sage: #58B88C;
+  --diary-wash: color-mix(in srgb, var(--diary-sage) 16%, var(--card-paper));
+  --diary-edge: color-mix(in srgb, var(--diary-ink) 32%, var(--card-paper));
+}
+
+.diary-choice {
+  background-color: var(--diary-wash);
+  color: var(--diary-ink);
+  border: 1px solid var(--diary-edge);
+}
+
+.diary-view .quote-paper {
+  --gold-ink: var(--diary-ink);
+  --gold-paper: var(--diary-wash);
+  --gold-border: var(--diary-edge);
+}
+
+/* Analytics / Stats — Calm Ocean Sky Signature Palette */
+.analytics-view,
+.analytics-nav-active {
+  --stats-ink: #1A567B;
+  --stats-sky: #6EBCE8;
+  --stats-wash: color-mix(in srgb, var(--stats-sky) 20%, var(--card-paper));
+  --stats-edge: color-mix(in srgb, var(--stats-ink) 26%, var(--card-paper));
+}
+
+.dark .analytics-view,
+.dark .analytics-nav-active {
+  --stats-ink: #A6D9F5;
+  --stats-sky: #61AEDA;
+  --stats-wash: color-mix(in srgb, var(--stats-sky) 16%, var(--card-paper));
+  --stats-edge: color-mix(in srgb, var(--stats-ink) 32%, var(--card-paper));
+}
+
+.analytics-nav-active {
+  background-color: var(--stats-wash);
+  color: var(--stats-ink);
+  border-color: var(--stats-edge);
+}
+
+.analytics-view .quote-paper {
+  --gold-ink: var(--stats-ink);
+  --gold-paper: var(--stats-wash);
+  --gold-border: var(--stats-edge);
+}
+
 /* Master Haute Horlogerie Card Architecture - Pure Tactile Craftsmanship, Zero Neon */
 .paper-card,
 .master-card {

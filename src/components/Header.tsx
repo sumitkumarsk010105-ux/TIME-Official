@@ -10,22 +10,20 @@ import {
   FileDown,
   LogOut,
   User,
-  Sparkles,
+  ShieldCheck,
   Clock,
-  CircleDot,
-  BarChart2,
-  MoreVertical,
+  CalendarCheck,
+  ChartNoAxesColumn,
+  Ellipsis,
   Lock,
   Mail,
   ChevronDown,
   Check,
-  Focus as FocusIcon,
 } from 'lucide-react';
 import type { UserProfile } from '../types';
 import { setSoundMuted, getSoundMuted } from '../utils/sound';
 
-export type ActiveAppMode = 'radial' | 'chrono' | 'focus' | 'analytics';
-export type ChronoTab = 'timelog' | 'analytics';
+export type ActiveAppMode = 'radial' | 'flow' | 'analytics';
 
 interface HeaderProps {
   appMode: ActiveAppMode;
@@ -36,9 +34,6 @@ interface HeaderProps {
   onChangeMonth: (year: number, monthIndex: number) => void;
   onJumpToToday: () => void;
   onOpenPdfExport: () => void;
-  // Chrono props
-  chronoTab: ChronoTab;
-  onChangeChronoTab: (tab: ChronoTab) => void;
   // Common
   user: UserProfile;
   onOpenAuth: () => void;
@@ -76,8 +71,6 @@ export const Header: React.FC<HeaderProps> = ({
   onChangeMonth,
   onJumpToToday,
   onOpenPdfExport,
-  chronoTab,
-  onChangeChronoTab,
   user,
   onOpenAuth,
   onSignOut,
@@ -241,56 +234,46 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
 
           {/* Precision Executive Mode Segmented Switcher */}
-          <div className="flex items-center p-0.5 rounded-full bg-paper-track border border-[var(--border-paper)]">
+          <div role="group" aria-label="Main views" className="flex items-center p-0.5 rounded-full bg-paper-track border border-[var(--border-paper)]">
             <button
               type="button"
               onClick={() => onSwitchAppMode('radial')}
+              aria-pressed={appMode === 'radial'}
               className={`flex items-center gap-1.5 px-2.5 xl:px-3 py-1 xl:py-1.5 rounded-full text-[11px] xl:text-xs font-sans whitespace-nowrap transition-all ${
                 appMode === 'radial'
                   ? 'bg-[var(--gold-paper)] text-ink-primary shadow-sm border border-[var(--gold-border)] font-semibold'
                   : 'text-ink-secondary hover:text-ink-primary font-medium'
               }`}
             >
-              <CircleDot className={`w-3.5 h-3.5 ${appMode === 'radial' ? 'text-[var(--gold-ink)]' : 'text-ink-secondary'}`} />
+              <CalendarCheck className="w-4 h-4" aria-hidden="true" />
               <span>Habit Tracker</span>
             </button>
 
             <button
               type="button"
-              onClick={() => onSwitchAppMode('chrono')}
+              onClick={() => onSwitchAppMode('flow')}
+              aria-pressed={appMode === 'flow'}
               className={`flex items-center gap-1.5 px-2.5 xl:px-3 py-1 xl:py-1.5 rounded-full text-[11px] xl:text-xs font-sans whitespace-nowrap transition-all ${
-                appMode === 'chrono'
-                  ? 'bg-[var(--gold-paper)] text-ink-primary shadow-sm border border-[var(--gold-border)] font-semibold'
-                  : 'text-ink-muted hover:text-ink-primary font-medium'
-              }`}
-            >
-              <Clock className={`w-3.5 h-3.5 ${appMode === 'chrono' ? 'text-[var(--gold-ink)]' : 'text-ink-secondary'}`} />
-              <span>24h Time Diary</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onSwitchAppMode('focus')}
-              className={`flex items-center gap-1.5 px-2.5 xl:px-3 py-1 xl:py-1.5 rounded-full text-[11px] xl:text-xs font-sans whitespace-nowrap transition-all ${
-                appMode === 'focus'
+                appMode === 'flow'
                   ? 'focus-nav-active shadow-sm border font-semibold'
                   : 'text-ink-muted hover:text-ink-primary font-medium'
               }`}
             >
-              <FocusIcon className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Focus</span>
+              <Clock className="w-4 h-4" aria-hidden="true" />
+              <span>Flow</span>
             </button>
 
             <button
               type="button"
               onClick={() => onSwitchAppMode('analytics')}
+              aria-pressed={appMode === 'analytics'}
               className={`flex items-center gap-1.5 px-2.5 xl:px-3 py-1 xl:py-1.5 rounded-full text-[11px] xl:text-xs font-sans whitespace-nowrap transition-all ${
                 appMode === 'analytics'
-                  ? 'bg-[var(--gold-paper)] text-ink-primary shadow-sm border border-[var(--gold-border)] font-semibold'
+                  ? 'analytics-nav-active shadow-sm border font-semibold'
                   : 'text-ink-muted hover:text-ink-primary font-medium'
               }`}
             >
-              <BarChart2 className={`w-3.5 h-3.5 ${appMode === 'analytics' ? 'text-[var(--gold-ink)]' : 'text-ink-secondary'}`} />
+              <ChartNoAxesColumn className="w-4 h-4" aria-hidden="true" />
               <span>Analytics</span>
             </button>
           </div>
@@ -356,22 +339,12 @@ export const Header: React.FC<HeaderProps> = ({
               Today
             </button>
           </div>
-        ) : appMode === 'focus' ? (
-          <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-paper-inset border border-[var(--border-paper)] text-xs font-sans font-semibold text-ink-secondary">
-            <FocusIcon className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Focus &amp; Daily Plan</span>
-          </div>
         ) : appMode === 'analytics' ? (
-          <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-paper-inset border border-[var(--border-paper)] text-xs font-sans font-semibold text-ink-secondary">
-            <BarChart2 className="w-3.5 h-3.5 text-[var(--gold-ink)]" />
+          <div className="flex items-center gap-1.5 px-3 py-1 rounded-full analytics-nav-active border text-xs font-sans font-semibold">
+            <ChartNoAxesColumn className="w-3.5 h-3.5" />
             <span>Unified Analytics</span>
           </div>
-        ) : (
-          <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-paper-inset border border-[var(--border-paper)] text-xs font-sans font-semibold text-ink-secondary">
-            <Clock className="w-3.5 h-3.5 text-[var(--gold-ink)]" />
-            <span>24h Timeline</span>
-          </div>
-        )}
+        ) : null}
 
         {/* Right: Harmonious Executive Toolbar */}
         <div className="flex items-center gap-1 xl:gap-1.5 flex-shrink-0">
@@ -436,7 +409,7 @@ export const Header: React.FC<HeaderProps> = ({
                             </span>
                             <span className="truncate">{t.label}</span>
                           </span>
-                          {active && <Check className="w-3.5 h-3.5 text-sky-400 flex-shrink-0" />}
+                          {active && <Check className="w-3.5 h-3.5 text-[var(--gold-ink)] flex-shrink-0" />}
                         </button>
                       );
                     })}
@@ -499,9 +472,9 @@ export const Header: React.FC<HeaderProps> = ({
             type="button"
             onClick={toggleTheme}
             title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Obsidian'}
-            className="p-1.5 xl:p-2 rounded-full border border-[var(--border-paper)] bg-paper-card text-ink-secondary hover:text-sky-500 transition-colors"
+            className="p-1.5 xl:p-2 rounded-full border border-[var(--border-paper)] bg-paper-card text-ink-secondary hover:text-[var(--gold-ink)] transition-colors"
           >
-            {isDark ? <Sun className="w-4 h-4 text-sky-400" /> : <Moon className="w-4 h-4 text-ink-secondary" />}
+            {isDark ? <Sun className="w-4 h-4 text-[var(--gold-ink)]" /> : <Moon className="w-4 h-4 text-ink-secondary" />}
           </button>
 
           {onOpenEmailReportSettings && (
@@ -529,7 +502,7 @@ export const Header: React.FC<HeaderProps> = ({
               title={isSecurityEnabled ? 'Passcode Lock Active (Click to manage)' : 'Passcode Lock Disabled (Click to enable)'}
               className={`p-1.5 xl:p-2 rounded-full border transition-colors relative ${
                 isSecurityEnabled
-                  ? 'border-[#D2AF26]/50 bg-[#D2AF26]/10 text-[#9A7B0C] dark:text-[var(--gold-ink)] hover:bg-[#D2AF26]/20'
+                  ? 'border-[#D2AF26]/50 bg-[#D2AF26]/10 text-[var(--gold-ink)] hover:bg-[#D2AF26]/20'
                   : 'border-[var(--border-paper)] bg-paper-card text-ink-muted hover:text-ink-primary'
               }`}
             >
@@ -560,7 +533,7 @@ export const Header: React.FC<HeaderProps> = ({
                 className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-paper-inset hover:bg-paper-hover border border-[var(--border-paper)] text-xs transition-all cursor-pointer"
                 title="Account Settings"
               >
-                {user.isAdmin && <Sparkles className="w-3 h-3 text-sky-500 flex-shrink-0" />}
+                {user.isAdmin && <ShieldCheck className="w-3 h-3 text-[var(--category-sleep-ink)] flex-shrink-0" />}
                 <span className="font-sans font-medium text-ink-primary max-w-[120px] truncate">
                   {user.username}
                 </span>
@@ -577,7 +550,7 @@ export const Header: React.FC<HeaderProps> = ({
                 />
                 <div className="absolute right-0 top-full mt-2 w-64 p-3 bg-paper-card border border-[var(--border-paper)] rounded-2xl shadow-xl z-50 animate-in fade-in zoom-in-95 duration-100 space-y-3">
                   <div className="flex items-center gap-2.5 pb-2.5 border-b border-[var(--border-paper-inner)]">
-                    <div className="w-8 h-8 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center font-bold text-xs">
+                    <div className="w-8 h-8 rounded-full bg-sky-500/10 text-[var(--category-sleep-ink)] flex items-center justify-center font-bold text-xs">
                       {user.username.slice(0, 2).toUpperCase()}
                     </div>
                     <div className="min-w-0 flex-1">
@@ -647,9 +620,9 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               onClick={toggleTheme}
               title="Toggle Theme"
-              className="p-2 rounded-full border border-[var(--border-paper)] bg-paper-card text-ink-secondary"
+              className="p-2 rounded-full border border-[var(--border-paper)] bg-paper-card text-ink-secondary hover:bg-paper-hover transition-colors"
             >
-              {isDark ? <Sun className="w-4 h-4 text-sky-400" /> : <Moon className="w-4 h-4 text-ink-secondary" />}
+              {isDark ? <Sun className="w-4 h-4 text-[var(--gold-ink)]" /> : <Moon className="w-4 h-4 text-ink-secondary" />}
             </button>
 
             {/* Sound Toggle */}
@@ -657,7 +630,7 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               onClick={toggleSound}
               title="Toggle Sound"
-              className="p-2 rounded-full border border-[var(--border-paper)] bg-paper-card text-ink-secondary"
+              className="p-2 rounded-full border border-[var(--border-paper)] bg-paper-card text-ink-secondary hover:bg-paper-hover transition-colors"
             >
               {isMuted ? <VolumeX className="w-4 h-4 text-ink-muted" /> : <Volume2 className="w-4 h-4 text-ink-secondary" />}
             </button>
@@ -683,10 +656,11 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                className="p-2 rounded-full border border-[var(--border-paper)] bg-paper-card text-ink-secondary"
+                className="p-2 rounded-full border border-[var(--border-paper)] bg-paper-card text-ink-secondary hover:bg-paper-hover transition-colors"
+                aria-expanded={isMobileMenuOpen}
                 title="More Options"
               >
-                <MoreVertical className="w-4 h-4" />
+                <Ellipsis className="w-4 h-4" />
               </button>
 
               {isMobileMenuOpen && (
@@ -695,7 +669,7 @@ export const Header: React.FC<HeaderProps> = ({
                     className="fixed inset-0 z-40"
                     onClick={() => setIsMobileMenuOpen(false)}
                   />
-                  <div className="absolute right-0 top-full mt-1.5 w-56 max-h-[75vh] overflow-y-auto py-1.5 bg-paper-card border border-[var(--border-paper)] rounded-xl shadow-xl z-50 animate-in fade-in zoom-in-95 duration-100">
+                  <div className="absolute right-0 top-full mt-1.5 w-60 max-w-[calc(100vw-2rem)] max-h-[75dvh] overflow-y-auto py-1.5 bg-paper-card border border-[var(--border-paper)] rounded-xl shadow-xl z-50 animate-in fade-in zoom-in-95 duration-100">
                     {/* Theme Picker (All 7 Light + 12 Dark themes) */}
                     <div className="px-3 py-1.5 border-b border-[var(--border-paper)]">
                       <div className="flex items-center justify-between mb-1.5">
@@ -707,7 +681,7 @@ export const Header: React.FC<HeaderProps> = ({
                           onClick={() => toggleTheme()}
                           className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-sans font-semibold border border-[var(--border-paper)] bg-paper-inset text-ink-secondary"
                         >
-                          {isDark ? <Sun className="w-3 h-3 text-[var(--gold-ink)]" /> : <Moon className="w-3 h-3 text-indigo-500" />}
+                          {isDark ? <Sun className="w-3 h-3 text-[var(--gold-ink)]" /> : <Moon className="w-3 h-3 text-[var(--category-fitness-ink)]" />}
                           <span>{isDark ? 'Light' : 'Dark'}</span>
                         </button>
                       </div>
@@ -761,7 +735,7 @@ export const Header: React.FC<HeaderProps> = ({
                         }}
                         className="w-full px-3.5 py-2 text-left text-xs font-sans flex items-center gap-2.5 hover:bg-paper-hover text-ink-secondary"
                       >
-                        <FileDown className="w-4 h-4 text-emerald-500" />
+                        <FileDown className="w-4 h-4 text-[var(--category-prod-ink)]" />
                         <span>Export PDF Report</span>
                       </button>
                     )}
@@ -774,7 +748,7 @@ export const Header: React.FC<HeaderProps> = ({
                         }}
                         className="w-full px-3.5 py-2 text-left text-xs font-sans flex items-center gap-2.5 hover:bg-paper-hover text-ink-secondary"
                       >
-                        <Mail className="w-4 h-4 text-emerald-500" />
+                        <Mail className="w-4 h-4 text-[var(--category-prod-ink)]" />
                         <span>Monthly Email Reports</span>
                       </button>
                     )}
@@ -798,58 +772,48 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        {/* Mobile Middle Bar: Segmented App Switcher (50/50 width) */}
+        {/* Mobile App Switcher */}
         <div className="px-3 py-2 bg-paper-inset border-b border-[var(--border-paper-inner)]">
-          <div className="grid grid-cols-4 p-0.5 rounded-xl bg-paper-track border border-[var(--border-paper)]">
+          <div role="group" aria-label="Main views" className="grid grid-cols-3 p-0.5 rounded-xl bg-paper-track border border-[var(--border-paper)]">
             <button
               type="button"
               onClick={() => onSwitchAppMode('radial')}
-              className={`flex items-center justify-center gap-1 py-1.5 rounded-lg text-[11px] font-sans transition-all ${
+              aria-pressed={appMode === 'radial'}
+              className={`flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-sans transition-all ${
                 appMode === 'radial'
                   ? 'bg-[var(--gold-paper)] text-ink-primary shadow-sm font-bold'
                   : 'text-ink-muted font-medium'
               }`}
             >
-              <CircleDot className="w-3.5 h-3.5" />
+              <CalendarCheck className="w-4 h-4" aria-hidden="true" />
               <span>Habits</span>
             </button>
 
             <button
               type="button"
-              onClick={() => onSwitchAppMode('chrono')}
-              className={`flex items-center justify-center gap-1 py-1.5 rounded-lg text-[11px] font-sans transition-all ${
-                appMode === 'chrono'
-                  ? 'bg-[var(--gold-paper)] text-ink-primary shadow-sm font-bold'
-                  : 'text-ink-muted font-medium'
-              }`}
-            >
-              <Clock className="w-3.5 h-3.5" />
-              <span>Diary</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onSwitchAppMode('focus')}
-              className={`flex items-center justify-center gap-1 py-1.5 rounded-lg text-[11px] font-sans transition-all ${
-                appMode === 'focus'
+              onClick={() => onSwitchAppMode('flow')}
+              aria-pressed={appMode === 'flow'}
+              className={`flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-sans transition-all ${
+                appMode === 'flow'
                   ? 'focus-nav-active shadow-sm font-bold'
                   : 'text-ink-muted font-medium'
               }`}
             >
-              <FocusIcon className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Focus</span>
+              <Clock className="w-4 h-4" aria-hidden="true" />
+              <span>Flow</span>
             </button>
 
             <button
               type="button"
               onClick={() => onSwitchAppMode('analytics')}
-              className={`flex items-center justify-center gap-1 py-1.5 rounded-lg text-[11px] font-sans transition-all ${
+              aria-pressed={appMode === 'analytics'}
+              className={`flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-sans transition-all ${
                 appMode === 'analytics'
-                  ? 'bg-[var(--gold-paper)] text-ink-primary shadow-sm font-bold'
+                  ? 'analytics-nav-active shadow-sm font-bold'
                   : 'text-ink-muted font-medium'
               }`}
             >
-              <BarChart2 className="w-3.5 h-3.5" />
+              <ChartNoAxesColumn className="w-4 h-4" aria-hidden="true" />
               <span>Stats</span>
             </button>
           </div>
