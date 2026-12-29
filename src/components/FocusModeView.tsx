@@ -14,13 +14,9 @@ import {
   CalendarDays,
   Check,
   Flag,
-  Focus as FocusIcon,
   ListChecks,
-  BookOpen,
-  Dumbbell,
-  Moon,
-  Hourglass,
 } from 'lucide-react';
+import { ActivityCategoryIcon } from './ActivityCategoryIcon';
 import { CATEGORIES, type CategoryId } from '../types';
 import type { Activity } from '../types/timelog';
 import type { DailyTargets } from '../utils/dailyTargets';
@@ -40,8 +36,6 @@ import {
 } from '../utils/dailyPlanStorage';
 import { formatToDDMMYYYY, getTodayDateString, loadDayActivities } from '../utils/timelogStorage';
 import { playCompleteSound } from '../utils/sound';
-import type { CuratedQuote } from '../data/quotes';
-import { QuoteBanner } from './QuoteBanner';
 
 interface FocusModeViewProps {
   dailyPlans: Record<string, DailyPlanTask[]>;
@@ -50,8 +44,6 @@ interface FocusModeViewProps {
   onUpdateGoals: (next: GoalItem[]) => void;
   dailyTargets: DailyTargets;
   timeFormat: '12h' | '24h';
-  quote?: CuratedQuote;
-  onNextQuote?: () => void;
   onLogFocusSession: (entry: {
     date: string;
     title: string;
@@ -65,7 +57,6 @@ interface FocusModeViewProps {
 }
 
 const CATEGORY_ORDER: CategoryId[] = ['prod', 'fitness', 'sleep', 'waste'];
-const CATEGORY_ICONS = { prod: BookOpen, fitness: Dumbbell, sleep: Moon, waste: Hourglass };
 const PRESET_MINUTES = [25, 45, 60];
 
 function formatClockMs(ms: number): string {
@@ -106,8 +97,6 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
   onUpdateGoals,
   dailyTargets,
   timeFormat,
-  quote,
-  onNextQuote,
   onLogFocusSession,
 }) => {
   const todayStr = getTodayDateString();
@@ -305,6 +294,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
     completionChimeFiredRef.current = false;
     setActiveSession(null);
     setStatusBanner('');
+    saveActiveFocusSession(null);
   };
 
   const handleFinishAndLog = () => {
@@ -338,20 +328,27 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
       label.trim() ||
       `${(CATEGORIES[activeSession.category] || CATEGORIES.prod).name} Session`;
 
+    // Reset timer UI immediately so Finish feels instant on mobile WebView
+    completionChimeFiredRef.current = false;
+    const savedSession = activeSession;
+    setActiveSession(null);
+    setLinkedTask(null);
+    saveActiveFocusSession(null);
+
     const res = onLogFocusSession({
       date: logDate,
       title: finalTitle,
-      category: activeSession.category,
+      category: savedSession.category,
       startMinute: startMin,
       endMinute: endMin,
       notes: `Logged from Focus Mode (${formatDurationShort(rawMins)})`,
-      linkedTaskId: activeSession.linkedTaskId || linkedTask?.id,
-      linkedTaskDate: activeSession.linkedTaskDate || linkedTask?.date,
+      linkedTaskId: savedSession.linkedTaskId || linkedTask?.id,
+      linkedTaskDate: savedSession.linkedTaskDate || linkedTask?.date,
     });
 
     // If linked to a Daily Plan task OR Goal, update it cleanly
-    const tId = activeSession.linkedTaskId || linkedTask?.id;
-    const tDate = activeSession.linkedTaskDate || linkedTask?.date;
+    const tId = savedSession.linkedTaskId || linkedTask?.id;
+    const tDate = savedSession.linkedTaskDate || linkedTask?.date;
     if (tId && tDate === '__goal__') {
       const updatedGoals = goals.map((g) =>
         g.id === tId
@@ -377,12 +374,11 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
       onUpdateDailyPlans({ ...dailyPlans, [tDate]: updatedTasks });
     }
 
-    playCompleteSound();
-    completionChimeFiredRef.current = false;
-    setActiveSession(null);
-    setLinkedTask(null);
-    setDiaryRefreshNonce((n) => n + 1);
     showTempBanner(res.message);
+    window.requestAnimationFrame(() => {
+      playCompleteSound();
+      setDiaryRefreshNonce((n) => n + 1);
+    });
   };
 
   const handleAddPlanTask = (e: React.FormEvent) => {
@@ -601,25 +597,6 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
 
   return (
     <div className="focus-view space-y-5 w-full min-w-0">
-      {/* Header Title + Quote Banner */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-3 border-b border-[var(--border-paper)]">
-        <div className="flex-shrink-0">
-          <h2 className="flex items-center gap-2.5 font-serif text-2xl sm:text-3xl font-bold text-ink-primary">
-            <FocusIcon className="h-7 w-7 shrink-0 rounded-lg bg-[var(--focus-wash)] p-1.5 text-[var(--focus-ink)]" aria-hidden="true" />
-            Focus &amp; Daily Plan
-          </h2>
-          <p className="text-xs sm:text-sm text-ink-secondary font-sans mt-0.5">
-            Plan any date, focus distraction-free, and auto-log directly to your 24h Time Diary.
-          </p>
-        </div>
-        {quote && onNextQuote && (
-          <QuoteBanner
-            quote={quote}
-            onNext={onNextQuote}
-            className="w-full lg:max-w-xl"
-          />
-        )}
-      </div>
       {statusBanner && (
         <div className="px-3.5 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-sans font-medium flex items-center gap-2">
           <Check className="w-3.5 h-3.5 flex-shrink-0" />
@@ -678,12 +655,13 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                   cy="110"
                   r={radius}
                   fill="none"
-                  stroke={activeSession ? `var(--category-${activeCatDef.id}-mark)` : 'var(--focus-action)'}
+                  stroke="var(--focus-action)"
                   strokeWidth="12"
                   strokeLinecap="round"
                   strokeDasharray={circumference}
                   strokeDashoffset={strokeDashoffset}
-                  className="transition-[stroke-dashoffset] duration-300"
+                  style={{ willChange: 'stroke-dashoffset' }}
+                  className={isRunning ? 'transition-[stroke-dashoffset] duration-150 ease-linear' : ''}
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4">
@@ -754,7 +732,6 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
             <div className="grid grid-cols-2 gap-1.5">
               {CATEGORY_ORDER.map((catId) => {
                 const cat = CATEGORIES[catId];
-                const CategoryIcon = CATEGORY_ICONS[catId];
                 const isSelected = selectedCategory === catId;
                 return (
                   <button
@@ -769,11 +746,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                         : 'border-[var(--border-paper)] text-ink-secondary hover:text-ink-primary'
                     } disabled:opacity-60`}
                   >
-                    <CategoryIcon
-                      aria-hidden="true"
-                      className="h-4 w-4 shrink-0"
-                      style={{ color: `var(--category-${catId}-ink)` }}
-                    />
+                    <ActivityCategoryIcon category={catId} />
                     <span className="truncate">{cat.name}</span>
                   </button>
                 );
@@ -1028,17 +1001,17 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                                   <span>{formatDurationShort(task.estimatedMinutes)}</span>
                                 )}
                                 {task.priority === 'high' && (
-                                  <span className="px-1.5 py-0 rounded-full text-[9px] font-bold bg-rose-500/15 text-[var(--category-waste-ink)]">
+                                  <span className="px-1.5 py-0 rounded-full text-[10px] font-semibold bg-rose-500/10 text-[var(--category-waste-ink)]">
                                     HIGH
                                   </span>
                                 )}
                                 {task.priority === 'low' && (
-                                  <span className="px-1.5 py-0 rounded-full text-[9px] font-bold bg-sky-500/15 text-[var(--category-sleep-ink)]">
+                                  <span className="px-1.5 py-0 rounded-full text-[10px] font-semibold bg-sky-500/10 text-[var(--category-sleep-ink)]">
                                     LOW
                                   </span>
                                 )}
                                 {task.loggedMinutes ? (
-                                  <span className="text-emerald-600 dark:text-emerald-400">
+                                  <span className="text-[var(--category-prod-ink)]">
                                     · Logged {formatDurationShort(task.loggedMinutes)}
                                   </span>
                                 ) : null}
@@ -1215,7 +1188,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                                 <div className="flex items-center flex-wrap gap-1.5 mt-0.5 text-[11px] font-mono text-ink-secondary">
                                   <span>Due {formatToDDMMYYYY(goal.targetDate)}</span>
                                   {goal.loggedMinutes ? (
-                                    <span className="text-emerald-600 dark:text-emerald-400">
+                                    <span className="text-[var(--category-prod-ink)]">
                                       · Logged {formatDurationShort(goal.loggedMinutes)}
                                     </span>
                                   ) : null}
