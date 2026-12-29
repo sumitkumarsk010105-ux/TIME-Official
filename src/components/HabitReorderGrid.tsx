@@ -15,6 +15,7 @@ export function useHabitDropTarget() {
 
 interface DragPointer {
   pointerId: number;
+  pointerType: string;
   handle: SVGGElement;
   habit: Habit;
   startX: number;
@@ -35,6 +36,7 @@ export function HabitReorderGrid({ habits, onReorder, children }: HabitReorderGr
   const grid = useRef<HTMLDivElement>(null);
   const preview = useRef<HTMLDivElement>(null);
   const pointer = useRef<DragPointer | null>(null);
+  const holdTimer = useRef<number | null>(null);
   const scrollFrame = useRef(0);
   const suppressClick = useRef(false);
   const previousPositions = useRef<Map<string, DOMRect> | null>(null);
@@ -78,7 +80,15 @@ export function HabitReorderGrid({ habits, onReorder, children }: HabitReorderGr
     scrollFrame.current = requestAnimationFrame(scrollNearEdge);
   }
 
+  function clearHoldTimer() {
+    if (holdTimer.current !== null) {
+      window.clearTimeout(holdTimer.current);
+      holdTimer.current = null;
+    }
+  }
+
   function clearFeedback() {
+    clearHoldTimer();
     cancelAnimationFrame(scrollFrame.current);
     setDraggedHabit(null);
     setTarget({ index: null });
@@ -103,6 +113,7 @@ export function HabitReorderGrid({ habits, onReorder, children }: HabitReorderGr
     window.addEventListener('keydown', handleEscape, true);
     window.addEventListener('blur', cancelDrag);
     return () => {
+      clearHoldTimer();
       cancelAnimationFrame(scrollFrame.current);
       window.removeEventListener('keydown', handleEscape, true);
       window.removeEventListener('blur', cancelDrag);
@@ -140,18 +151,65 @@ export function HabitReorderGrid({ habits, onReorder, children }: HabitReorderGr
     });
   }, [habits]);
 
+  function activateDrag(drag: DragPointer) {
+    if (drag.active || drag.cancelled) return;
+    drag.active = true;
+    suppressClick.current = true;
+    try {
+      drag.handle.setPointerCapture(drag.pointerId);
+    } catch {
+      // ignore if pointer was already released
+    }
+    if (drag.pointerType !== 'mouse' && typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      try {
+        navigator.vibrate(15);
+      } catch {
+        // ignore vibration permission errors
+      }
+    }
+    setDraggedHabit(drag.habit);
+    updateTarget(drag);
+    scrollFrame.current = requestAnimationFrame(scrollNearEdge);
+  }
+
   function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
-    if (pointer.current || event.button !== 0 || event.pointerType !== 'mouse') return;
+    if (pointer.current) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
     suppressClick.current = false;
     const handle = (event.target as Element).closest<SVGGElement>('[data-habit-drag-id]');
     const habit = handle && habits.find(({ id }) => id === handle.dataset.habitDragId);
     if (!handle || !habit) return;
 
-    pointer.current = {
-      pointerId: event.pointerId, handle, habit, startX: event.clientX, startY: event.clientY,
-      x: event.clientX, y: event.clientY, active: false, cancelled: false,
+    const drag: DragPointer = {
+      pointerId: event.pointerId,
+      pointerType: event.pointerType,
+      handle,
+      habit,
+      startX: event.clientX,
+      startY: event.clientY,
+      x: event.clientX,
+      y: event.clientY,
+      active: false,
+      cancelled: false,
     };
-    handle.setPointerCapture(event.pointerId);
+    pointer.current = drag;
+
+    if (event.pointerType === 'mouse') {
+      try {
+        handle.setPointerCapture(event.pointerId);
+      } catch {
+        // ignore
+      }
+    } else {
+      // Touch/pen: hold 260ms to pick up habit (preserves quick taps & normal scrolling!)
+      clearHoldTimer();
+      holdTimer.current = window.setTimeout(() => {
+        holdTimer.current = null;
+        if (pointer.current === drag && !drag.cancelled) {
+          activateDrag(drag);
+        }
+      }, 260);
+    }
   }
 
   function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
@@ -160,10 +218,19 @@ export function HabitReorderGrid({ habits, onReorder, children }: HabitReorderGr
     drag.x = event.clientX;
     drag.y = event.clientY;
     if (!drag.active) {
-      if (Math.hypot(drag.x - drag.startX, drag.y - drag.startY) < 5) return;
-      drag.active = true;
-      setDraggedHabit(drag.habit);
-      scrollFrame.current = requestAnimationFrame(scrollNearEdge);
+      const dist = Math.hypot(drag.x - drag.startX, drag.y - drag.startY);
+      if (drag.pointerType === 'mouse') {
+        if (dist < 5) return;
+        activateDrag(drag);
+      } else {
+        // Moved before long-press completed -> user is scrolling, cancel hold cleanly
+        if (dist >= 8) {
+          clearHoldTimer();
+          drag.cancelled = true;
+          pointer.current = null;
+        }
+        return;
+      }
     }
     event.preventDefault();
     updateTarget(drag);
@@ -173,6 +240,7 @@ export function HabitReorderGrid({ habits, onReorder, children }: HabitReorderGr
   function finishDrag(event: PointerEvent<HTMLDivElement>, drop: boolean) {
     const drag = pointer.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
+    clearHoldTimer();
     pointer.current = null;
     if (!drag.active && !drag.cancelled && drop) return;
 
@@ -184,7 +252,10 @@ export function HabitReorderGrid({ habits, onReorder, children }: HabitReorderGr
 
     const positions = new Map<string, DOMRect>();
     grid.current?.querySelectorAll<SVGGElement>('[data-habit-drag-id]').forEach((handle) => {
-      positions.set(handle.dataset.habitDragId!, handle.getBoundingClientRect());
+      const id = handle.dataset.habitDragId;
+      if (id && !positions.has(id)) {
+        positions.set(id, handle.getBoundingClientRect());
+      }
     });
     previousPositions.current = positions;
     onReorder(drag.habit.id, index);

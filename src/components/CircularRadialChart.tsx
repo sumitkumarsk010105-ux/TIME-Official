@@ -468,7 +468,11 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
             const habit = habits[ringIdx];
 
             return (
-              <g key={`arc-ring-${ringIdx}`} data-habit-drop-index={firstRingIndex + ringIdx}>
+              <g
+                key={`arc-ring-${ringIdx}`}
+                data-habit-drop-index={firstRingIndex + ringIdx}
+                data-habit-drag-id={habit?.id}
+              >
                 {/* Arc baseline background guide */}
                 <path
                   d={describeWedge(cx, cy, ring.inner, ring.outer, START_ANGLE_RAD, START_ANGLE_RAD + TOTAL_ARC_RAD)}

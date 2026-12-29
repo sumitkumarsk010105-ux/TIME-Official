@@ -5,6 +5,9 @@
 .habit-reorder-active,
 .habit-reorder-active * {
   cursor: grabbing !important;
+  touch-action: none !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
 }
 
 @layer base {
