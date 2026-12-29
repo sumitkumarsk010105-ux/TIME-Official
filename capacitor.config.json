@@ -3,6 +3,8 @@
   "appName": "TIME",
   "webDir": "dist",
   "server": {
+    "url": "https://time-official.vercel.app",
+    "cleartext": false,
     "androidScheme": "https"
   },
   "android": {
