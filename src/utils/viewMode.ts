@@ -26,9 +26,9 @@ function updateDesktopZoom(): void {
     html.style.removeProperty('--desktop-zoom');
     return;
   }
-  const vw = window.screen?.availWidth || window.innerWidth || 1280;
-  const ratio = vw < 1280 ? Math.max(0.28, Math.min(1, vw / 1280)) : 1;
-  html.style.setProperty('--desktop-zoom', String(Number(ratio.toFixed(4))));
+  const vw = window.screen?.availWidth || window.innerWidth || 1024;
+  const ratio = vw < 1024 ? Math.max(0.62, Math.min(1, vw / 640)) : 1;
+  html.style.setProperty('--desktop-zoom', String(Number(ratio.toFixed(3))));
 }
 
 function ensureResizeListener(): void {
