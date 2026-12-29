@@ -170,7 +170,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
   goals = [],
 }) => {
   const [analyticsSubTab, setAnalyticsSubTab] = useState<'overview' | 'trends' | 'plans'>('overview');
-  const [selectedPreset, setSelectedPreset] = useState<'today' | 7 | 14 | 30 | 'custom'>(7);
+  const [selectedPreset, setSelectedPreset] = useState<'today' | 7 | 30 | 'custom'>(7);
   const [customStartDate, setCustomStartDate] = useState(() => {
     const d = new Date(`${currentDate}T12:00:00`);
     d.setDate(d.getDate() - 6);
@@ -1010,7 +1010,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
               >
                 24h
               </button>
-              {([7, 14, 30] as const).map((d) => (
+              {([7, 30] as const).map((d) => (
                 <button
                   key={d}
                   type="button"
