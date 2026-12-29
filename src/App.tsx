@@ -1543,7 +1543,11 @@ export const App: React.FC = () => {
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-3 border-b border-[var(--border-paper)]">
             <div className="min-w-0">
               <h1 className="flex items-center gap-2.5 font-serif text-2xl sm:text-3xl font-bold text-ink-primary">
-                <TimeLogo className="h-8 w-8 shrink-0 text-ink-primary" decorative />
+                <TimeLogo
+                  className="h-8 w-8 shrink-0 text-ink-primary"
+                  accentColor={flowView === 'focus' ? '#BFA6F2' : '#63C79A'}
+                  decorative
+                />
                 Flow
               </h1>
               <div role="group" aria-label="Flow views" className="mt-2 grid grid-cols-2 sm:inline-flex gap-1 p-0.5 rounded-xl bg-paper-inset border border-[var(--border-paper)]">
