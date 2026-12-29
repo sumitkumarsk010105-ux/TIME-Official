@@ -300,6 +300,62 @@
   color: transparent;
 }
 
+.focus-view,
+.focus-nav-active {
+  --focus-ink: #59408B;
+  --focus-action: #6845A3;
+  --focus-action-ink: #FFFDFE;
+  --focus-lavender: #BFA6F2;
+  --focus-blue: #A0CDEA;
+  --focus-wash: color-mix(in srgb, var(--focus-lavender) 21%, var(--card-paper));
+  --focus-sky: color-mix(in srgb, var(--focus-blue) 23%, var(--card-paper));
+  --focus-edge: color-mix(in srgb, var(--focus-ink) 29%, var(--card-paper));
+  --focus-track: color-mix(in srgb, var(--focus-lavender) 51%, var(--card-paper));
+}
+
+.dark .focus-view,
+.dark .focus-nav-active {
+  --focus-ink: #D6C3F8;
+  --focus-action: #C7ADEF;
+  --focus-action-ink: #2A1B41;
+  --focus-lavender: #AC91D6;
+  --focus-blue: #7EADD7;
+  --focus-wash: color-mix(in srgb, var(--focus-lavender) 16%, var(--card-paper));
+  --focus-sky: color-mix(in srgb, var(--focus-blue) 16%, var(--card-paper));
+  --focus-edge: color-mix(in srgb, var(--focus-ink) 34%, var(--card-paper));
+  --focus-track: color-mix(in srgb, var(--focus-lavender) 34%, var(--card-paper));
+}
+
+.focus-nav-active,
+.focus-choice {
+  background-color: var(--focus-wash);
+  color: var(--focus-ink);
+  border-color: var(--focus-edge);
+}
+
+.focus-timer-card {
+  background: linear-gradient(155deg, var(--focus-wash), var(--card-paper) 58%);
+}
+
+.focus-dial {
+  background: radial-gradient(circle, var(--card-paper) 40%, var(--focus-wash) 72%, transparent 73%);
+}
+
+.focus-submit {
+  background-color: var(--focus-action);
+  color: var(--focus-action-ink);
+}
+
+.focus-submit:hover {
+  background-color: color-mix(in srgb, var(--focus-action) 89%, var(--card-paper));
+}
+
+.focus-view .quote-paper {
+  --gold-ink: var(--focus-ink);
+  --gold-paper: var(--focus-sky);
+  --gold-border: var(--focus-edge);
+}
+
 /* Master Haute Horlogerie Card Architecture - Pure Tactile Craftsmanship, Zero Neon */
 .paper-card,
 .master-card {

@@ -19,7 +19,7 @@ import {
   Mail,
   ChevronDown,
   Check,
-  Timer,
+  Focus as FocusIcon,
 } from 'lucide-react';
 import type { UserProfile } from '../types';
 import { setSoundMuted, getSoundMuted } from '../utils/sound';
@@ -273,11 +273,11 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => onSwitchAppMode('focus')}
               className={`flex items-center gap-1.5 px-2.5 xl:px-3 py-1 xl:py-1.5 rounded-full text-[11px] xl:text-xs font-sans whitespace-nowrap transition-all ${
                 appMode === 'focus'
-                  ? 'bg-[var(--gold-paper)] text-ink-primary shadow-sm border border-[var(--gold-border)] font-semibold'
+                  ? 'focus-nav-active shadow-sm border font-semibold'
                   : 'text-ink-muted hover:text-ink-primary font-medium'
               }`}
             >
-              <Timer className={`w-3.5 h-3.5 ${appMode === 'focus' ? 'text-[var(--gold-ink)]' : 'text-ink-secondary'}`} />
+              <FocusIcon className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Focus</span>
             </button>
 
@@ -358,7 +358,7 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         ) : appMode === 'focus' ? (
           <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-paper-inset border border-[var(--border-paper)] text-xs font-sans font-semibold text-ink-secondary">
-            <Timer className="w-3.5 h-3.5 text-[var(--gold-ink)]" />
+            <FocusIcon className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Focus &amp; Daily Plan</span>
           </div>
         ) : appMode === 'analytics' ? (
@@ -832,11 +832,11 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => onSwitchAppMode('focus')}
               className={`flex items-center justify-center gap-1 py-1.5 rounded-lg text-[11px] font-sans transition-all ${
                 appMode === 'focus'
-                  ? 'bg-[var(--gold-paper)] text-ink-primary shadow-sm font-bold'
+                  ? 'focus-nav-active shadow-sm font-bold'
                   : 'text-ink-muted font-medium'
               }`}
             >
-              <Timer className="w-3.5 h-3.5" />
+              <FocusIcon className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Focus</span>
             </button>
 

@@ -9,12 +9,17 @@ import {
   Trash2,
   ArrowRight,
   Timer,
-  Watch,
+  Clock3,
   Calculator,
-  Calendar,
-  Sparkles,
-  Target,
-  ListTodo,
+  CalendarDays,
+  Check,
+  Flag,
+  Focus as FocusIcon,
+  ListChecks,
+  BookOpen,
+  Dumbbell,
+  Moon,
+  Hourglass,
 } from 'lucide-react';
 import { CATEGORIES, type CategoryId } from '../types';
 import type { Activity } from '../types/timelog';
@@ -60,6 +65,7 @@ interface FocusModeViewProps {
 }
 
 const CATEGORY_ORDER: CategoryId[] = ['prod', 'fitness', 'sleep', 'waste'];
+const CATEGORY_ICONS = { prod: BookOpen, fitness: Dumbbell, sleep: Moon, waste: Hourglass };
 const PRESET_MINUTES = [25, 45, 60];
 
 function formatClockMs(ms: number): string {
@@ -594,11 +600,12 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
   const displayMs = mode === 'timer' ? remainingMs : elapsedMs;
 
   return (
-    <div className="space-y-5 w-full min-w-0">
+    <div className="focus-view space-y-5 w-full min-w-0">
       {/* Header Title + Quote Banner */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-3 border-b border-[var(--border-paper)]">
         <div className="flex-shrink-0">
-          <h2 className="font-serif text-2xl sm:text-3xl font-bold text-ink-primary">
+          <h2 className="flex items-center gap-2.5 font-serif text-2xl sm:text-3xl font-bold text-ink-primary">
+            <FocusIcon className="h-7 w-7 shrink-0 rounded-lg bg-[var(--focus-wash)] p-1.5 text-[var(--focus-ink)]" aria-hidden="true" />
             Focus &amp; Daily Plan
           </h2>
           <p className="text-xs sm:text-sm text-ink-secondary font-sans mt-0.5">
@@ -615,7 +622,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
       </div>
       {statusBanner && (
         <div className="px-3.5 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-sans font-medium flex items-center gap-2">
-          <Sparkles className="w-3.5 h-3.5 flex-shrink-0" />
+          <Check className="w-3.5 h-3.5 flex-shrink-0" />
           <span>{statusBanner}</span>
         </div>
       )}
@@ -623,16 +630,16 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
       {/* Main Clean Layout: Card 1 (Timer) + Card 2 (Daily Plan) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* CARD 1: Circular Radial Focus Timer / Stopwatch */}
-        <section className="lg:col-span-5 paper-card rounded-2xl p-5 sm:p-6 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-5 min-w-0">
+        <section className="lg:col-span-5 paper-card focus-timer-card rounded-2xl p-5 sm:p-6 border border-[var(--border-paper)] shadow-sm space-y-5 min-w-0">
           {/* 2 Simple Modes: Timer / Stopwatch */}
-          <div className="grid grid-cols-2 p-1 rounded-xl bg-paper-track border border-[var(--border-paper)]">
+          <div className="grid grid-cols-2 p-1 rounded-xl bg-paper-inset border border-[var(--border-paper)]">
             <button
               type="button"
               disabled={Boolean(activeSession)}
               onClick={() => setMode('timer')}
               className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-sans transition-all ${
                 mode === 'timer'
-                  ? 'bg-paper-card text-ink-primary shadow-sm font-bold'
+                  ? 'focus-choice shadow-sm font-bold'
                   : 'text-ink-secondary hover:text-ink-primary'
               } disabled:opacity-60`}
             >
@@ -645,25 +652,25 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
               onClick={() => setMode('stopwatch')}
               className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-sans transition-all ${
                 mode === 'stopwatch'
-                  ? 'bg-paper-card text-ink-primary shadow-sm font-bold'
+                  ? 'focus-choice shadow-sm font-bold'
                   : 'text-ink-secondary hover:text-ink-primary'
               } disabled:opacity-60`}
             >
-              <Watch className="w-3.5 h-3.5" />
+              <Clock3 className="w-3.5 h-3.5" />
               <span>Stopwatch</span>
             </button>
           </div>
 
           {/* Circular Radial Ring */}
           <div className="flex flex-col items-center justify-center py-1">
-            <div className="relative w-56 h-56 flex items-center justify-center">
+            <div className="focus-dial relative w-56 h-56 shrink-0 rounded-full flex items-center justify-center">
               <svg className="w-full h-full -rotate-90" viewBox="0 0 220 220">
                 <circle
                   cx="110"
                   cy="110"
                   r={radius}
                   fill="none"
-                  stroke="var(--paper-track)"
+                  stroke="var(--focus-track)"
                   strokeWidth="12"
                 />
                 <circle
@@ -671,7 +678,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                   cy="110"
                   r={radius}
                   fill="none"
-                  stroke={`var(--category-${activeCatDef.id}-mark)`}
+                  stroke={activeSession ? `var(--category-${activeCatDef.id}-mark)` : 'var(--focus-action)'}
                   strokeWidth="12"
                   strokeLinecap="round"
                   strokeDasharray={circumference}
@@ -680,7 +687,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4">
-                <span className="text-[11px] font-mono uppercase tracking-wider text-ink-secondary">
+                <span className="text-[11px] font-mono uppercase tracking-wider font-medium text-[var(--focus-ink)]">
                   {activeSession
                     ? isPaused
                       ? 'Paused'
@@ -689,7 +696,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                       : 'Running'
                     : activeCatDef.name}
                 </span>
-                <span className="font-mono text-4xl font-bold tracking-tight text-ink-primary mt-1">
+                <span className="font-mono tabular-nums text-4xl font-bold tracking-tight text-ink-primary mt-1">
                   {formatClockMs(displayMs)}
                 </span>
                 {activeSession && (
@@ -714,7 +721,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                   }}
                   className={`px-3 py-1 rounded-full text-xs font-mono font-semibold border transition-all ${
                     targetMinutes === m
-                      ? 'bg-[var(--ink-primary)] text-[var(--card-paper)] border-transparent'
+                      ? 'focus-choice'
                       : 'border-[var(--border-paper)] text-ink-secondary hover:text-ink-primary'
                   }`}
                 >
@@ -734,7 +741,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                       setTargetMinutes(n);
                     }
                   }}
-                  className="w-16 px-2 py-1 text-xs font-mono rounded-lg border border-[var(--border-paper)] bg-transparent text-ink-primary text-center focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+                  className="w-16 px-2 py-1 text-xs font-mono rounded-lg border border-[var(--border-paper)] bg-transparent text-ink-primary text-center focus:outline-none focus:ring-2 focus:ring-[var(--focus-edge)]"
                   aria-label="Custom focus minutes"
                 />
                 <span className="text-xs font-mono text-ink-secondary">m</span>
@@ -747,6 +754,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
             <div className="grid grid-cols-2 gap-1.5">
               {CATEGORY_ORDER.map((catId) => {
                 const cat = CATEGORIES[catId];
+                const CategoryIcon = CATEGORY_ICONS[catId];
                 const isSelected = selectedCategory === catId;
                 return (
                   <button
@@ -754,15 +762,17 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                     type="button"
                     disabled={Boolean(activeSession)}
                     onClick={() => setSelectedCategory(catId)}
+                    aria-pressed={isSelected}
                     className={`flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs font-sans border transition-all ${
                       isSelected
-                        ? 'border-[var(--ink-primary)] bg-paper-inset font-semibold text-ink-primary'
+                        ? 'focus-choice font-semibold'
                         : 'border-[var(--border-paper)] text-ink-secondary hover:text-ink-primary'
                     } disabled:opacity-60`}
                   >
-                    <span
-                      className="w-2.5 h-2.5 rounded-full flex-shrink-0"
-                      style={{ backgroundColor: `var(--category-${catId}-mark)` }}
+                    <CategoryIcon
+                      aria-hidden="true"
+                      className="h-4 w-4 shrink-0"
+                      style={{ color: `var(--category-${catId}-ink)` }}
                     />
                     <span className="truncate">{cat.name}</span>
                   </button>
@@ -779,7 +789,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                 if (linkedTask) setLinkedTask(null);
               }}
               placeholder="Optional label (e.g. Study, Coding, DSA, Reading)"
-              className="w-full px-3 py-2 text-sm font-sans rounded-xl border border-[var(--border-paper)] bg-transparent text-ink-primary focus:outline-none focus:ring-2 focus:ring-amber-500/40 disabled:opacity-70"
+              className="w-full px-3 py-2 text-sm font-sans rounded-xl border border-[var(--border-paper)] bg-transparent text-ink-primary focus:outline-none focus:ring-2 focus:ring-[var(--focus-edge)] disabled:opacity-70"
             />
           </div>
 
@@ -789,7 +799,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
               <button
                 type="button"
                 onClick={handleStartOrResume}
-                className="flex-1 py-2.5 px-4 rounded-xl bg-[var(--ink-primary)] text-[var(--card-paper)] text-sm font-sans font-bold flex items-center justify-center gap-2 shadow-sm hover:opacity-90 active:scale-[0.98] transition-all"
+                className="flex-1 py-2.5 px-4 rounded-xl focus-submit text-sm font-sans font-bold flex items-center justify-center gap-2 shadow-sm hover:opacity-90 active:scale-[0.98] transition-all"
               >
                 <Play className="w-4 h-4 fill-current" />
                 <span>Start Focus</span>
@@ -809,7 +819,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                   <button
                     type="button"
                     onClick={handleStartOrResume}
-                    className="flex-1 py-2.5 px-3 rounded-xl bg-[var(--ink-primary)] text-[var(--card-paper)] text-sm font-sans font-bold flex items-center justify-center gap-1.5 hover:opacity-90 transition-all"
+                    className="flex-1 py-2.5 px-3 rounded-xl focus-submit text-sm font-sans font-bold flex items-center justify-center gap-1.5 hover:opacity-90 transition-all"
                   >
                     <Play className="w-4 h-4 fill-current" />
                     <span>Resume</span>
@@ -818,7 +828,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                 <button
                   type="button"
                   onClick={handleFinishAndLog}
-                  className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-sans font-bold flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.98] transition-all"
+                  className="flex-1 py-2.5 px-3 rounded-xl border border-[var(--category-prod-mark)] bg-[color-mix(in_srgb,var(--category-prod-fill)_17%,var(--card-paper))] text-[var(--category-prod-ink)] hover:bg-[color-mix(in_srgb,var(--category-prod-fill)_24%,var(--card-paper))] text-sm font-sans font-bold flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.98] transition-all"
                 >
                   <CheckCircle2 className="w-4 h-4" />
                   <span>Finish &amp; Log</span>
@@ -842,17 +852,17 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
           <section className="paper-card rounded-2xl p-5 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-4 min-w-0">
             {/* Switcher: To-Do List vs Goals */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <div className="inline-flex p-1 rounded-xl bg-paper-track border border-[var(--border-paper)] self-start">
+              <div className="inline-flex p-1 rounded-xl bg-paper-inset border border-[var(--border-paper)] self-start">
                 <button
                   type="button"
                   onClick={() => setRightTab('todo')}
                   className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-sans transition-all ${
                     rightTab === 'todo'
-                      ? 'bg-paper-card text-ink-primary shadow-sm font-bold'
+                      ? 'focus-choice shadow-sm font-bold'
                       : 'text-ink-secondary hover:text-ink-primary'
                   }`}
                 >
-                  <ListTodo className="w-3.5 h-3.5 text-[var(--gold-ink)]" />
+                  <ListChecks className="h-4 w-4" aria-hidden="true" />
                   <span>To-Do List</span>
                 </button>
                 <button
@@ -860,11 +870,11 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                   onClick={() => setRightTab('goals')}
                   className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-sans transition-all ${
                     rightTab === 'goals'
-                      ? 'bg-paper-card text-ink-primary shadow-sm font-bold'
+                      ? 'focus-choice shadow-sm font-bold'
                       : 'text-ink-secondary hover:text-ink-primary'
                   }`}
                 >
-                  <Target className="w-3.5 h-3.5 text-[var(--gold-ink)]" />
+                  <Flag className="h-4 w-4" aria-hidden="true" />
                   <span>Goals ({goals.filter((g) => !g.completed).length})</span>
                 </button>
               </div>
@@ -876,7 +886,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                     onClick={() => setPlanDate(todayStr)}
                     className={`px-2.5 py-1 rounded-lg text-xs font-sans font-semibold border transition-colors ${
                       planDate === todayStr
-                        ? 'bg-[var(--ink-primary)] text-[var(--card-paper)] border-transparent'
+                        ? 'focus-choice'
                         : 'border-[var(--border-paper)] text-ink-secondary hover:text-ink-primary'
                     }`}
                   >
@@ -887,7 +897,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                     onClick={() => setPlanDate(tomorrowStr)}
                     className={`px-2.5 py-1 rounded-lg text-xs font-sans font-semibold border transition-colors ${
                       planDate === tomorrowStr
-                        ? 'bg-[var(--ink-primary)] text-[var(--card-paper)] border-transparent'
+                        ? 'focus-choice'
                         : 'border-[var(--border-paper)] text-ink-secondary hover:text-ink-primary'
                     }`}
                   >
@@ -905,7 +915,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
               <>
                 <div className="flex items-center justify-between gap-2 -mt-1 flex-wrap">
                   <p className="text-xs text-ink-secondary font-sans flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5 text-[var(--gold-ink)]" />
+                    <CalendarDays className="w-3.5 h-3.5 text-[var(--focus-ink)]" />
                     <span>
                       {formatToDDMMYYYY(planDate, true)} · {currentPlanTasks.filter((t) => t.completed).length}/{currentPlanTasks.length} done
                     </span>
@@ -914,7 +924,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                     <button
                       type="button"
                       onClick={handleCopyPreviousDay}
-                      className="text-[11px] font-sans font-semibold text-[var(--gold-ink)] hover:underline whitespace-nowrap"
+                      className="text-[11px] font-sans font-semibold text-[var(--focus-ink)] hover:underline whitespace-nowrap"
                     >
                       {planDate === todayStr ? 'Copy Yesterday' : 'Copy Previous Day'} ({prevPlanTasks.length})
                     </button>
@@ -932,7 +942,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                         ? 'Write tomorrow’s to-do (e.g. DSA Graphs)...'
                         : 'Write a quick to-do for today...'
                     }
-                    className="flex-1 min-w-0 px-3 py-2 text-sm font-sans rounded-xl border border-[var(--border-paper)] bg-transparent text-ink-primary focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+                    className="flex-1 min-w-0 px-3 py-2 text-sm font-sans rounded-xl border border-[var(--border-paper)] bg-transparent text-ink-primary focus:outline-none focus:ring-2 focus:ring-[var(--focus-edge)]"
                   />
                   <div className="flex items-center flex-wrap gap-2">
                     <select
@@ -970,7 +980,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                     </div>
                     <button
                       type="submit"
-                      className="px-3.5 py-2 rounded-xl bg-[var(--ink-primary)] text-[var(--card-paper)] text-xs font-sans font-bold flex items-center gap-1 hover:opacity-90 active:scale-95 transition-all flex-shrink-0"
+                      className="px-3.5 py-2 rounded-xl focus-submit text-xs font-sans font-bold flex items-center gap-1 hover:opacity-90 active:scale-95 transition-all flex-shrink-0"
                     >
                       <Plus className="w-4 h-4" />
                       <span>Add</span>
@@ -1042,7 +1052,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                                 type="button"
                                 onClick={() => handleStartFocusFromTask(task)}
                                 title="Start Focus for this to-do"
-                                className="px-2 py-1 rounded-lg bg-[#D2AF26]/15 hover:bg-[#D2AF26]/25 text-[var(--gold-ink)] text-xs font-sans font-semibold flex items-center gap-1 transition-colors"
+                                className="px-2 py-1 rounded-lg focus-choice hover:bg-[var(--focus-sky)] text-xs font-sans font-semibold flex items-center gap-1 transition-colors"
                               >
                                 <Play className="w-3 h-3 fill-current" />
                                 <span className="hidden sm:inline">Focus</span>
@@ -1082,7 +1092,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                     value={newGoalTitle}
                     onChange={(e) => setNewGoalTitle(e.target.value)}
                     placeholder="Set a goal (e.g. Finish DSA Sheet, Learn React, Lose 5kg)..."
-                    className="w-full px-3 py-2 text-sm font-sans rounded-xl border border-[var(--border-paper)] bg-transparent text-ink-primary focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+                    className="w-full px-3 py-2 text-sm font-sans rounded-xl border border-[var(--border-paper)] bg-transparent text-ink-primary focus:outline-none focus:ring-2 focus:ring-[var(--focus-edge)]"
                   />
                   <div className="flex flex-wrap items-center gap-2">
                     <div className="inline-flex p-0.5 rounded-lg bg-paper-track border border-[var(--border-paper)]">
@@ -1136,13 +1146,13 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                         value={newGoalTargetDate}
                         onChange={(e) => setNewGoalTargetDate(e.target.value)}
                         aria-label="Goal target date"
-                        className="px-2.5 py-1.5 text-xs font-mono rounded-xl border border-[var(--border-paper)] bg-transparent text-ink-primary focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+                        className="px-2.5 py-1.5 text-xs font-mono rounded-xl border border-[var(--border-paper)] bg-transparent text-ink-primary focus:outline-none focus:ring-2 focus:ring-[var(--focus-edge)]"
                       />
                     )}
 
                     <button
                       type="submit"
-                      className="ml-auto px-3.5 py-1.5 rounded-xl bg-[var(--ink-primary)] text-[var(--card-paper)] text-xs font-sans font-bold flex items-center gap-1 hover:opacity-90 active:scale-95 transition-all"
+                      className="ml-auto px-3.5 py-1.5 rounded-xl focus-submit text-xs font-sans font-bold flex items-center gap-1 hover:opacity-90 active:scale-95 transition-all"
                     >
                       <Plus className="w-4 h-4" />
                       <span>Add Goal</span>
@@ -1222,7 +1232,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                                   type="button"
                                   onClick={() => handleStartFocusFromGoal(goal)}
                                   title="Focus on this goal"
-                                  className="p-1.5 rounded-lg bg-[#D2AF26]/15 hover:bg-[#D2AF26]/25 text-[var(--gold-ink)] transition-colors"
+                                  className="p-1.5 rounded-lg focus-choice hover:bg-[var(--focus-sky)] transition-colors"
                                 >
                                   <Play className="w-3 h-3 fill-current" />
                                 </button>
@@ -1247,7 +1257,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                               step={5}
                               value={goal.progress}
                               onChange={(e) => handleGoalProgress(goal.id, Number(e.target.value))}
-                              className="flex-1 accent-[var(--gold-ink)] h-1.5 cursor-pointer"
+                              className="flex-1 accent-[var(--focus-action)] h-1.5 cursor-pointer"
                               aria-label={`${goal.title} progress`}
                             />
                             <span className="font-mono text-[11px] font-bold text-ink-primary w-9 text-right">
@@ -1267,7 +1277,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
           <section className="paper-card rounded-2xl p-5 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-4 min-w-0">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <h3 className="font-serif text-lg font-bold text-ink-primary flex items-center gap-2">
-                <Calculator className="w-4 h-4 text-[var(--gold-ink)]" />
+                <Calculator className="h-7 w-7 rounded-lg bg-[var(--focus-sky)] p-1.5 text-[var(--focus-ink)]" aria-hidden="true" />
                 <span>Focus Calculator</span>
               </h3>
               {pendingPlanMinutes > 0 && (
@@ -1277,12 +1287,12 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
               )}
             </div>
 
-            <div className="grid grid-cols-3 gap-2.5">
-              <div className="p-3 rounded-xl border border-[var(--border-paper)] bg-paper-inset">
+            <div className="grid grid-cols-3 gap-1.5 sm:gap-2.5">
+              <div className="min-w-0 p-2 sm:p-3 rounded-xl border border-[var(--focus-edge)] bg-[var(--focus-sky)]">
                 <p className="text-[10px] font-mono uppercase tracking-wider text-ink-secondary">
                   Focused Today
                 </p>
-                <p className="font-mono text-lg font-bold text-ink-primary mt-0.5">
+                <p className="font-mono text-sm sm:text-lg font-bold tabular-nums text-ink-primary mt-0.5">
                   {formatDurationShort(totalLoggedToday)}
                 </p>
                 <p className="text-[10px] font-sans text-ink-secondary mt-0.5">
@@ -1290,11 +1300,11 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                 </p>
               </div>
 
-              <div className="p-3 rounded-xl border border-[var(--border-paper)] bg-paper-inset">
+              <div className="min-w-0 p-2 sm:p-3 rounded-xl border border-[var(--focus-edge)] bg-[var(--focus-sky)]">
                 <p className="text-[10px] font-mono uppercase tracking-wider text-ink-secondary">
                   Target Left
                 </p>
-                <p className="font-mono text-lg font-bold text-ink-primary mt-0.5">
+                <p className="font-mono text-sm sm:text-lg font-bold tabular-nums text-ink-primary mt-0.5">
                   {remainingTargetMins !== null ? formatDurationShort(remainingTargetMins) : '—'}
                 </p>
                 <p className="text-[10px] font-sans text-ink-secondary mt-0.5 truncate">
@@ -1304,11 +1314,11 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                 </p>
               </div>
 
-              <div className="p-3 rounded-xl border border-[var(--border-paper)] bg-paper-inset">
+              <div className="min-w-0 p-2 sm:p-3 rounded-xl border border-[var(--focus-edge)] bg-[var(--focus-sky)]">
                 <p className="text-[10px] font-mono uppercase tracking-wider text-ink-secondary">
                   Done By
                 </p>
-                <p className="font-mono text-lg font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
+                <p className="font-mono text-sm sm:text-lg font-bold tabular-nums text-[var(--category-prod-ink)] mt-0.5">
                   {formatClockTime(doneByDate, timeFormat)}
                 </p>
                 <p className="text-[10px] font-mono text-ink-secondary mt-0.5">
@@ -1344,7 +1354,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                     setCalcSessions(1);
                     setCalcSessionMins(Math.min(240, pendingPlanMinutes));
                   }}
-                  className="ml-auto text-[11px] font-semibold text-[var(--gold-ink)] hover:underline"
+                  className="ml-auto text-[11px] font-semibold text-[var(--focus-ink)] hover:underline"
                 >
                   Use Plan ({formatDurationShort(pendingPlanMinutes)})
                 </button>
