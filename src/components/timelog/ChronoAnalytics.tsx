@@ -140,7 +140,7 @@ function badgeClassesForStatus(evaluated: EvaluatedTargetStatus): string {
 }
 
 function estimateInitialChartWidth(twoCols: boolean): number {
-  if (typeof window === 'undefined') return 500;
+  if (typeof window === 'undefined') return 320;
   const vw = window.innerWidth;
   const containerPad = vw >= 1024 ? 64 : vw >= 640 ? 48 : 32;
   const maxContainer = vw >= 1280 ? 1152 : 1024;
@@ -149,7 +149,7 @@ function estimateInitialChartWidth(twoCols: boolean): number {
   const gapPx = cols === 2 ? 16 : 0;
   const cardW = (containerW - gapPx) / cols;
   const cardPad = vw >= 640 ? 40 : 32;
-  return Math.max(300, Math.round(cardW - cardPad));
+  return Math.max(220, Math.floor(cardW - cardPad));
 }
 
 export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
@@ -206,16 +206,16 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
   useEffect(() => {
     if (!cardsContainerRef.current) return;
     const updateWidth = () => {
-      if (cardsContainerRef.current) {
-        const rect = cardsContainerRef.current.getBoundingClientRect();
-        if (rect.width > 100) {
-          const cols = useTwoColumnGrid && window.innerWidth >= 1024 ? 2 : 1;
-          const gapPx = cols === 2 ? 16 : 0;
-          const cardW = (rect.width - gapPx) / cols;
-          const pad = window.innerWidth >= 640 ? 40 : 32;
-          const next = Math.max(300, Math.round(cardW - pad));
-          setChartWidth((prev) => (Math.abs(next - prev) >= 2 ? next : prev));
-        }
+      const el = cardsContainerRef.current;
+      if (!el) return;
+      const containerWidth = el.clientWidth;
+      if (containerWidth > 100) {
+        const cols = useTwoColumnGrid && window.innerWidth >= 1024 ? 2 : 1;
+        const gapPx = cols === 2 ? 16 : 0;
+        const cardW = (containerWidth - gapPx) / cols;
+        const pad = window.innerWidth >= 640 ? 40 : 32;
+        const next = Math.max(220, Math.floor(cardW - pad));
+        setChartWidth((prev) => (Math.abs(next - prev) >= 4 ? next : prev));
       }
     };
 
@@ -478,10 +478,10 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
       );
 
       return (
-        <div className="w-full overflow-x-auto pt-1 pb-1">
-          <div className="relative" style={{ width: `${w}px`, minWidth: '100%', height: `${svgHeight + 6}px` }}>
+        <div className="w-full max-w-full overflow-x-auto overscroll-x-contain pt-1 pb-1">
+          <div className="relative overflow-hidden" style={{ width: `${w}px`, minWidth: '100%', height: `${svgHeight + 6}px` }}>
             <svg
-              className="analytics-trend-svg w-full h-full overflow-visible"
+              className="analytics-trend-svg w-full h-full"
               data-axis-angle={String(axisLayout.angleDeg)}
               viewBox={`0 0 ${w} ${svgHeight}`}
               onClick={() => setActiveTooltip(null)}
@@ -641,10 +641,10 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
     );
 
     return (
-      <div className="w-full overflow-x-auto pt-1 pb-1">
-        <div className="relative" style={{ width: `${w}px`, minWidth: '100%', height: `${svgHeight + 6}px` }}>
+      <div className="w-full max-w-full overflow-x-auto overscroll-x-contain pt-1 pb-1">
+        <div className="relative overflow-hidden" style={{ width: `${w}px`, minWidth: '100%', height: `${svgHeight + 6}px` }}>
           <svg
-            className="analytics-trend-svg w-full h-full overflow-visible"
+            className="analytics-trend-svg w-full h-full"
             data-axis-angle={String(axisLayout.angleDeg)}
             viewBox={`0 0 ${w} ${svgHeight}`}
             onClick={() => setActiveTooltip(null)}
@@ -856,7 +856,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 w-full min-w-0 overflow-x-hidden">
       {/* Top Header Toolbar */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-3 border-b border-[var(--border-paper)]">
         <div className="flex-shrink-0">
@@ -1105,7 +1105,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
         {/* Consistency & Trend Curve Cards (2-col for <=7 days, 1-col for 24h or >7 days) */}
         <div
           ref={cardsContainerRef}
-          className={useTwoColumnGrid ? 'grid grid-cols-1 lg:grid-cols-2 gap-4' : 'space-y-3.5'}
+          className={useTwoColumnGrid ? 'grid grid-cols-1 lg:grid-cols-2 gap-4 w-full min-w-0' : 'space-y-3.5 w-full min-w-0'}
         >
           {CATEGORY_SPECS.map((spec) => {
             const totalMins =
@@ -1132,7 +1132,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
             return (
               <div
                 key={spec.key}
-                className="paper-card rounded-2xl p-4 sm:p-5 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-2.5 text-ink-primary"
+                className="paper-card w-full min-w-0 overflow-hidden rounded-2xl p-4 sm:p-5 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-2.5 text-ink-primary"
               >
                 <div className={`flex flex-col ${useTwoColumnGrid ? 'items-stretch gap-2' : 'sm:flex-row sm:items-center justify-between gap-2'}`}>
                   <div className="flex items-center justify-between sm:justify-start gap-2 min-w-0">
