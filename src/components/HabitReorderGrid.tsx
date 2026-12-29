@@ -160,27 +160,22 @@ export function HabitReorderGrid({ habits, onReorder, children }: HabitReorderGr
     } catch {
       // ignore if pointer was already released
     }
-    if (drag.pointerType !== 'mouse' && typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-      try {
-        navigator.vibrate(15);
-      } catch {
-        // ignore vibration permission errors
-      }
-    }
     setDraggedHabit(drag.habit);
     updateTarget(drag);
     scrollFrame.current = requestAnimationFrame(scrollNearEdge);
   }
 
   function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
-    if (pointer.current) return;
-    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    // Desktop mouse only — disabled on mobile/touch per user request
+    if (pointer.current || event.pointerType !== 'mouse' || event.button !== 0) return;
     suppressClick.current = false;
     const handle = (event.target as Element).closest<SVGGElement>('[data-habit-drag-id]');
     const habit = handle && habits.find(({ id }) => id === handle.dataset.habitDragId);
     if (!handle || !habit) return;
 
-    const drag: DragPointer = {
+    // IMPORTANT: Do NOT call setPointerCapture on pointerdown — that retargets normal clicks away from day cells!
+    // Pointer capture is now acquired strictly inside activateDrag() once the mouse drags >= 5px.
+    pointer.current = {
       pointerId: event.pointerId,
       pointerType: event.pointerType,
       handle,
@@ -192,24 +187,6 @@ export function HabitReorderGrid({ habits, onReorder, children }: HabitReorderGr
       active: false,
       cancelled: false,
     };
-    pointer.current = drag;
-
-    if (event.pointerType === 'mouse') {
-      try {
-        handle.setPointerCapture(event.pointerId);
-      } catch {
-        // ignore
-      }
-    } else {
-      // Touch/pen: hold 260ms to pick up habit (preserves quick taps & normal scrolling!)
-      clearHoldTimer();
-      holdTimer.current = window.setTimeout(() => {
-        holdTimer.current = null;
-        if (pointer.current === drag && !drag.cancelled) {
-          activateDrag(drag);
-        }
-      }, 260);
-    }
   }
 
   function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
@@ -218,19 +195,8 @@ export function HabitReorderGrid({ habits, onReorder, children }: HabitReorderGr
     drag.x = event.clientX;
     drag.y = event.clientY;
     if (!drag.active) {
-      const dist = Math.hypot(drag.x - drag.startX, drag.y - drag.startY);
-      if (drag.pointerType === 'mouse') {
-        if (dist < 5) return;
-        activateDrag(drag);
-      } else {
-        // Moved before long-press completed -> user is scrolling, cancel hold cleanly
-        if (dist >= 8) {
-          clearHoldTimer();
-          drag.cancelled = true;
-          pointer.current = null;
-        }
-        return;
-      }
+      if (Math.hypot(drag.x - drag.startX, drag.y - drag.startY) < 5) return;
+      activateDrag(drag);
     }
     event.preventDefault();
     updateTarget(drag);

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Undo2, X } from 'lucide-react';
 import { UndoItem } from '../types';
 
@@ -16,6 +16,8 @@ export const UndoSnackbar: React.FC<UndoSnackbarProps> = React.memo(({
   onDismiss,
 }) => {
   const [barStarted, setBarStarted] = useState(false);
+  const onDismissRef = useRef(onDismiss);
+  onDismissRef.current = onDismiss;
 
   useEffect(() => {
     if (!undoItem) {
@@ -26,13 +28,13 @@ export const UndoSnackbar: React.FC<UndoSnackbarProps> = React.memo(({
     // Trigger GPU-composited scaleX countdown transition on next frame (0 React re-renders while visible!)
     setBarStarted(false);
     const rafId = window.requestAnimationFrame(() => setBarStarted(true));
-    const timer = window.setTimeout(onDismiss, DURATION_MS);
+    const timer = window.setTimeout(() => onDismissRef.current(), DURATION_MS);
 
     return () => {
       window.cancelAnimationFrame(rafId);
       window.clearTimeout(timer);
     };
-  }, [undoItem, onDismiss]);
+  }, [undoItem]);
 
   if (!undoItem) return null;
 

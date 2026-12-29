@@ -499,7 +499,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
     };
     setActiveSession(next);
     setNowMs(now);
-    setStatusBanner(`Focus started for "${task.title}" (${mins}m).`);
+    showTempBanner(`Focus started for "${task.title}" (${mins}m).`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -589,7 +589,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
     };
     setActiveSession(next);
     setNowMs(now);
-    setStatusBanner(`Focus started for goal "${goal.title}" (${mins}m).`);
+    showTempBanner(`Focus started for goal "${goal.title}" (${mins}m).`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
