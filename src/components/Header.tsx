@@ -700,7 +700,63 @@ export const Header: React.FC<HeaderProps> = ({
                     className="fixed inset-0 z-40"
                     onClick={() => setIsMobileMenuOpen(false)}
                   />
-                  <div className="absolute right-0 top-full mt-1.5 w-48 py-1.5 bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-700 rounded-xl shadow-xl z-50 animate-in fade-in zoom-in-95 duration-100">
+                  <div className="absolute right-0 top-full mt-1.5 w-56 max-h-[75vh] overflow-y-auto py-1.5 bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-700 rounded-xl shadow-xl z-50 animate-in fade-in zoom-in-95 duration-100">
+                    {/* Theme Picker (All 7 Light + 12 Dark themes) */}
+                    <div className="px-3 py-1.5 border-b border-stone-200/70 dark:border-zinc-800">
+                      <div className="flex items-center justify-between mb-1.5">
+                        <span className="text-[10px] font-mono uppercase tracking-wider font-semibold text-stone-500 dark:text-stone-400">
+                          {isDark ? 'Dark Themes (12)' : 'Light Themes (7)'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => toggleTheme()}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-sans font-semibold border border-stone-200 dark:border-zinc-700 bg-stone-50 dark:bg-zinc-800 text-stone-700 dark:text-stone-200"
+                        >
+                          {isDark ? <Sun className="w-3 h-3 text-[#D2AF26]" /> : <Moon className="w-3 h-3 text-indigo-500" />}
+                          <span>{isDark ? 'Light' : 'Dark'}</span>
+                        </button>
+                      </div>
+                      <div className="max-h-44 overflow-y-auto space-y-0.5 pr-0.5">
+                        {(isDark ? DARK_THEMES : LIGHT_THEMES).map((t) => {
+                          const isSelected = isDark ? darkTheme === t.id : lightTheme === t.id;
+                          return (
+                            <button
+                              key={t.id}
+                              type="button"
+                              onClick={() => {
+                                if (isDark) {
+                                  selectDarkTheme(t.id);
+                                } else {
+                                  selectLightTheme(t.id);
+                                }
+                                setIsMobileMenuOpen(false);
+                              }}
+                              className={`w-full px-2 py-1.5 rounded-lg text-left text-xs font-sans flex items-center justify-between transition-colors ${
+                                isSelected
+                                  ? 'bg-stone-100 dark:bg-zinc-800 font-semibold text-stone-900 dark:text-stone-100'
+                                  : 'hover:bg-stone-50 dark:hover:bg-zinc-800/60 text-stone-700 dark:text-stone-300'
+                              }`}
+                            >
+                              <span className="flex items-center gap-2 min-w-0">
+                                <span className="flex items-center -space-x-1 flex-shrink-0">
+                                  <span
+                                    className="w-3 h-3 rounded-full border border-black/15 dark:border-white/20"
+                                    style={{ backgroundColor: t.bg }}
+                                  />
+                                  <span
+                                    className="w-3 h-3 rounded-full border border-black/15 dark:border-white/20"
+                                    style={{ backgroundColor: t.card }}
+                                  />
+                                </span>
+                                <span className="truncate">{t.label}</span>
+                              </span>
+                              {isSelected && <Check className="w-3.5 h-3.5 text-[#D2AF26] flex-shrink-0" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
                     {appMode === 'radial' && (
                       <button
                         type="button"
