@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { CategoryId } from '../../types';
 import type { DailyTargets } from '../../utils/dailyTargets';
 
@@ -35,6 +35,7 @@ const CATEGORY_META: Record<
   CategoryId,
   {
     name: string;
+    short: string;
     fill: string;
     accent: string;
     textClass: string;
@@ -43,6 +44,7 @@ const CATEGORY_META: Record<
 > = {
   prod: {
     name: 'Productive',
+    short: 'Prod',
     fill: '#63C79A',
     accent: '#10B981',
     textClass: 'text-emerald-800 dark:text-emerald-300',
@@ -50,6 +52,7 @@ const CATEGORY_META: Record<
   },
   fitness: {
     name: 'Fitness',
+    short: 'Fit',
     fill: '#B39CF7',
     accent: '#8B5CF6',
     textClass: 'text-purple-800 dark:text-purple-300',
@@ -57,6 +60,7 @@ const CATEGORY_META: Record<
   },
   sleep: {
     name: 'Sleep',
+    short: 'Sleep',
     fill: '#6EBCE8',
     accent: '#0EA5E9',
     textClass: 'text-sky-800 dark:text-sky-300',
@@ -64,6 +68,7 @@ const CATEGORY_META: Record<
   },
   waste: {
     name: 'Waste',
+    short: 'Waste',
     fill: '#EA8596',
     accent: '#E11D48',
     textClass: 'text-rose-800 dark:text-rose-300',
@@ -84,36 +89,27 @@ function fmtScaleMax(mins: number, isHourly: boolean): string {
   return Number.isInteger(hrs) ? `${hrs}h` : `${hrs.toFixed(1)}h`;
 }
 
-/** Exact horizontal center % for column index i out of total columns */
-function colCenterPct(index: number, total: number): number {
-  if (total <= 0) return 50;
-  return ((index + 0.5) / total) * 100;
-}
+/** Choose balanced slots-per-block based on range and measured track pixel width */
+function computeSlotsPerBlock(total: number, trackWidth: number, isHourly: boolean): number {
+  if (total <= 0) return 1;
+  const minSlotPx = isHourly ? 22 : 20;
+  const maxFit = Math.max(4, Math.floor(Math.max(160, trackWidth) / minSlotPx));
 
-/** Evenly spaced non-overlapping tick indices (always includes first & last) */
-function pickTickIndices(total: number, isHourly: boolean): Set<number> {
-  const ticks = new Set<number>();
-  if (total <= 0) return ticks;
+  // Default wrapping preferences
+  let preferred: number;
   if (isHourly) {
-    [0, 6, 12, 18, total - 1].forEach((i) => {
-      if (i >= 0 && i < total) ticks.add(i);
-    });
-    return ticks;
+    preferred = 12; // 12 + 12 hours
+  } else if (total <= 7) {
+    preferred = total; // Single block of 7 days
+  } else if (total === 30) {
+    preferred = 15; // 15 + 15 days
+  } else {
+    preferred = 15; // Custom ranges balanced up to 15/block
   }
-  if (total <= 7) {
-    for (let i = 0; i < total; i++) ticks.add(i);
-    return ticks;
-  }
-  const desired = 5;
-  const step = Math.max(2, Math.floor((total - 1) / (desired - 1)));
-  ticks.add(0);
-  ticks.add(total - 1);
-  for (let i = step; i < total - 1; i += step) {
-    if (total - 1 - i >= Math.max(2, Math.ceil(step * 0.6))) {
-      ticks.add(i);
-    }
-  }
-  return ticks;
+
+  const cap = Math.min(preferred, maxFit);
+  const numBlocks = Math.max(1, Math.ceil(total / cap));
+  return Math.ceil(total / numBlocks);
 }
 
 export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
@@ -125,7 +121,33 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
   targets,
 }) => {
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
+  const [trackWidth, setTrackWidth] = useState<number>(600);
+  const trackMeasureRef = useRef<HTMLDivElement | null>(null);
   const draggingRef = useRef(false);
+
+  // Measure actual available track width and recalculate wrapping cleanly on resize
+  useEffect(() => {
+    const el = trackMeasureRef.current;
+    if (!el) return;
+    const update = () => {
+      const w = el.getBoundingClientRect().width;
+      if (w > 0) setTrackWidth(w);
+    };
+    update();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', update);
+      return () => window.removeEventListener('resize', update);
+    }
+    const ro = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.contentRect.width > 0) {
+          setTrackWidth(entry.contentRect.width);
+        }
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const rows = useMemo(() => {
     if (isHourly) {
@@ -134,7 +156,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
         return {
           key: `h-${h.hour}`,
           label: `${String(h.hour).padStart(2, '0')}:00`,
-          axisLabel: `${h.hour}h`,
+          shortLabel: String(h.hour).padStart(2, '0'),
           isToday: false,
           hasData: total > 0,
           prod: h.prod,
@@ -150,7 +172,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
       return {
         key: d.date,
         label: d.dayLabel,
-        axisLabel: dailyRows.length <= 7 ? d.dayLabel.split(' ')[0] : d.dayLabel,
+        shortLabel: d.dayLabel.split(' ')[0],
         isToday: d.isToday,
         hasData: total > 0,
         prod: d.prod,
@@ -177,7 +199,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
 
   const activeRow = rows[activeIdx] || null;
 
-  // One common Y-axis scale across all four bar charts
+  // One common Y-axis scale across ALL categories and ALL wrapped blocks
   const { sharedMax, catMetaStats } = useMemo(() => {
     const stats: Record<CategoryId, { target: number | null; avg: number }> = {
       prod: { target: null, avg: 0 },
@@ -217,162 +239,255 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
     return { sharedMax: computedMax, catMetaStats: stats };
   }, [rows, isHourly, dayCount, targets, totals]);
 
-  const tickIndices = useMemo(() => pickTickIndices(rows.length, isHourly), [rows.length, isHourly]);
+  // Balanced chronological blocks
+  const { slotsPerBlock, blocks } = useMemo(() => {
+    const spb = computeSlotsPerBlock(rows.length, trackWidth, isHourly);
+    const out: Array<{ start: number; items: typeof rows; rangeLabel: string }> = [];
+    for (let start = 0; start < rows.length; start += spb) {
+      const items = rows.slice(start, start + spb);
+      if (items.length === 0) continue;
+      const first = items[0].label;
+      const last = items[items.length - 1].label;
+      out.push({
+        start,
+        items,
+        rangeLabel: first === last ? first : `${first} – ${last}`,
+      });
+    }
+    return { slotsPerBlock: spb, blocks: out };
+  }, [rows, trackWidth, isHourly]);
 
-  const updateIndexFromPointer = (clientX: number, el: HTMLDivElement) => {
-    if (rows.length <= 0) return;
+  const updateIndexFromBlockPointer = (
+    clientX: number,
+    el: HTMLDivElement,
+    blockStart: number,
+    blockLen: number
+  ) => {
+    if (slotsPerBlock <= 0 || blockLen <= 0) return;
     const rect = el.getBoundingClientRect();
     if (rect.width <= 0) return;
     const frac = Math.max(0, Math.min(0.9999, (clientX - rect.left) / rect.width));
-    setSelectedIdx(Math.floor(frac * rows.length));
+    const localIdx = Math.floor(frac * slotsPerBlock);
+    if (localIdx < 0 || localIdx >= blockLen) return;
+    setSelectedIdx(blockStart + localIdx);
   };
 
-  const trackLabelWidth = 'w-[78px] sm:w-[116px]';
-  const indicatorLeftPct = colCenterPct(activeIdx, rows.length);
+  const trackLabelWidth = 'w-[42px] sm:w-[48px]';
+  const gridTemplate = `repeat(${slotsPerBlock}, minmax(0, 1fr))`;
 
   return (
-    <section className="paper-card w-full min-w-0 rounded-2xl p-3 sm:p-5 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-3 text-ink-primary">
-      {/* Common Y-Axis Ceiling Indicator */}
-      <div className="flex items-center justify-between text-[9.5px] sm:text-[10px] font-mono text-ink-secondary">
-        <span>Shared scale: 0 – {fmtScaleMax(sharedMax, isHourly)}</span>
-        <span className="font-sans">Hover, tap, or drag to inspect</span>
+    <section className="paper-card w-full min-w-0 rounded-2xl p-2.5 sm:p-4 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-2.5 text-ink-primary">
+      {/* Compact Header Strip: Common Scale + Averages */}
+      <div className="flex items-center justify-between flex-wrap gap-x-3 gap-y-1 text-[9.5px] sm:text-[10px] font-mono text-ink-secondary">
+        <span>Scale: 0 – {fmtScaleMax(sharedMax, isHourly)}</span>
+        <div className="flex items-center flex-wrap gap-x-2.5 gap-y-0.5">
+          {CAT_ORDER.map((catId) => (
+            <span key={`avg-${catId}`} className="inline-flex items-center gap-1 whitespace-nowrap">
+              <span
+                className="w-1.5 h-1.5 rounded-full flex-shrink-0"
+                style={{ backgroundColor: CATEGORY_META[catId].fill }}
+              />
+              <span className="font-sans text-ink-secondary">{CATEGORY_META[catId].short}</span>
+              <span className="text-ink-primary font-semibold">
+                {isHourly ? fmtHM(totals[catId]) : `${fmtHM(catMetaStats[catId].avg)}/d`}
+              </span>
+            </span>
+          ))}
+        </div>
       </div>
 
-      {/* Four Vertically Aligned Compact Bar Tracks (single shared responsive layout) */}
-      <div className="space-y-1.5 sm:space-y-2 select-none">
-        {CAT_ORDER.map((catId) => {
-          const meta = CATEGORY_META[catId];
-          const stat = catMetaStats[catId];
-          const targetPct =
-            stat.target !== null && sharedMax > 0
-              ? Math.min(98, Math.max(2, (stat.target / sharedMax) * 100))
+      {/* Wrapped Chronological Chart Blocks inside ONE unified card */}
+      <div className="space-y-3 select-none">
+        {blocks.map((block, bIdx) => {
+          const activeLocalIdx =
+            activeIdx >= block.start && activeIdx < block.start + block.items.length
+              ? activeIdx - block.start
               : null;
+          const indicatorLeftPct =
+            activeLocalIdx !== null ? ((activeLocalIdx + 0.5) / slotsPerBlock) * 100 : null;
+          const emptySlots = Math.max(0, slotsPerBlock - block.items.length);
 
           return (
-            <div key={catId} className="flex items-center gap-2 sm:gap-3 min-w-0">
-              {/* Left Category Name + Daily Average */}
-              <div className={`${trackLabelWidth} flex-shrink-0 leading-tight min-w-0`}>
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <span
-                    className="w-2 h-2 rounded-full flex-shrink-0"
-                    style={{ backgroundColor: meta.fill }}
-                  />
-                  <span className="text-[10.5px] sm:text-xs font-sans font-semibold text-ink-primary truncate">
-                    {meta.name}
-                  </span>
+            <div key={`blk-${block.start}`} className="space-y-1">
+              {/* Compact Block Range Label (only when wrapped into multiple blocks) */}
+              {blocks.length > 1 && (
+                <div className="flex items-center gap-1.5 sm:gap-2">
+                  <div className={`${trackLabelWidth} flex-shrink-0`} />
+                  <div className="text-[9px] sm:text-[9.5px] font-mono font-semibold text-ink-secondary/90 leading-none">
+                    {block.rangeLabel}
+                  </div>
                 </div>
-                <div className="pl-3.5 text-[9.5px] sm:text-[11px] font-mono text-ink-secondary truncate">
-                  {isHourly ? fmtHM(totals[catId]) : `${fmtHM(stat.avg)}/d`}
-                </div>
-              </div>
+              )}
 
-              {/* Right Interactive Bar Track */}
-              <div
-                className="relative flex-1 min-w-0 touch-none cursor-crosshair"
-                onPointerDown={(e) => {
-                  draggingRef.current = true;
-                  e.currentTarget.setPointerCapture(e.pointerId);
-                  updateIndexFromPointer(e.clientX, e.currentTarget);
-                }}
-                onPointerMove={(e) => {
-                  if (draggingRef.current || e.pointerType === 'mouse') {
-                    updateIndexFromPointer(e.clientX, e.currentTarget);
-                  }
-                }}
-                onPointerUp={() => {
-                  draggingRef.current = false;
-                }}
-                onPointerCancel={() => {
-                  draggingRef.current = false;
-                }}
-              >
-                {/* Thin Vertical Selection Indicator Hairline */}
-                {rows.length > 0 && (
-                  <div
-                    className="absolute inset-y-0 w-[1px] bg-[var(--ink-primary)]/50 pointer-events-none z-20"
-                    style={{
-                      left: `${indicatorLeftPct}%`,
-                      transform: 'translateX(-50%)',
-                    }}
-                  />
-                )}
-
-                <div className="relative h-10 sm:h-12 w-full border-b border-[var(--border-paper)]/80 flex items-end z-10">
-                  {/* Optional Target Dashed Line */}
-                  {targetPct !== null && (
-                    <div
-                      className="absolute inset-x-0 border-t border-dashed pointer-events-none z-10"
-                      style={{
-                        bottom: `${targetPct}%`,
-                        borderColor: `color-mix(in srgb, ${meta.accent} 55%, transparent)`,
-                      }}
-                    />
-                  )}
-                  {rows.map((r, idx) => {
-                    const val = r[catId];
-                    const isActive = idx === activeIdx;
-                    const heightPct = val > 0 ? Math.max(2, Math.min(100, (val / sharedMax) * 100)) : 0;
+              {/* Block Grid: Shared left label column + Exact equal-column track column */}
+              <div className="flex items-stretch gap-1.5 sm:gap-2 min-w-0">
+                {/* Left Compact Category Labels */}
+                <div className={`${trackLabelWidth} flex-shrink-0 flex flex-col gap-1`}>
+                  {CAT_ORDER.map((catId) => {
+                    const meta = CATEGORY_META[catId];
                     return (
                       <div
-                        key={r.key}
-                        className="flex-1 h-full flex flex-col justify-end items-center px-[0.5px] sm:px-[1px] min-w-0"
+                        key={`lbl-${bIdx}-${catId}`}
+                        className="h-7 sm:h-8 flex items-center gap-1 min-w-0"
                       >
-                        {val > 0 ? (
-                          <div
-                            className={`w-full rounded-t-[2px] ${
-                              isActive ? 'opacity-100' : 'opacity-85'
-                            }`}
-                            style={{
-                              height: `${heightPct}%`,
-                              backgroundColor: meta.fill,
-                            }}
-                          />
-                        ) : r.hasData ? (
-                          /* Recorded zero only */
-                          <div className="w-full h-[1.5px] bg-[var(--ink-secondary)]/45" />
-                        ) : null /* Missing data: render nothing */}
+                        <span
+                          className="w-1.5 h-1.5 rounded-full flex-shrink-0"
+                          style={{ backgroundColor: meta.fill }}
+                        />
+                        <span className="text-[9.5px] sm:text-[10.5px] font-sans font-semibold text-ink-primary truncate">
+                          {meta.short}
+                        </span>
                       </div>
                     );
                   })}
+                  {/* Spacer matching X-axis label row height */}
+                  <div className="h-4" />
+                </div>
+
+                {/* Right Track Column (single shared coordinate space for all 4 rows, axis & indicator) */}
+                <div
+                  ref={bIdx === 0 ? trackMeasureRef : undefined}
+                  className="relative flex-1 min-w-0 touch-none cursor-crosshair"
+                  onPointerDown={(e) => {
+                    draggingRef.current = true;
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    updateIndexFromBlockPointer(
+                      e.clientX,
+                      e.currentTarget,
+                      block.start,
+                      block.items.length
+                    );
+                  }}
+                  onPointerMove={(e) => {
+                    if (draggingRef.current || e.pointerType === 'mouse') {
+                      updateIndexFromBlockPointer(
+                        e.clientX,
+                        e.currentTarget,
+                        block.start,
+                        block.items.length
+                      );
+                    }
+                  }}
+                  onPointerUp={() => {
+                    draggingRef.current = false;
+                  }}
+                  onPointerCancel={() => {
+                    draggingRef.current = false;
+                  }}
+                >
+                  {/* Shared Thin Vertical Selection Indicator across all 4 tracks & axis */}
+                  {indicatorLeftPct !== null && (
+                    <div
+                      className="absolute top-0 bottom-4 w-[1px] bg-[var(--ink-primary)]/50 pointer-events-none z-20"
+                      style={{
+                        left: `${indicatorLeftPct}%`,
+                        transform: 'translateX(-50%)',
+                      }}
+                    />
+                  )}
+
+                  {/* 4 Aligned Category Tracks */}
+                  <div className="flex flex-col gap-1">
+                    {CAT_ORDER.map((catId) => {
+                      const meta = CATEGORY_META[catId];
+                      const stat = catMetaStats[catId];
+                      const targetPct =
+                        stat.target !== null && sharedMax > 0
+                          ? Math.min(96, Math.max(4, (stat.target / sharedMax) * 100))
+                          : null;
+
+                      return (
+                        <div
+                          key={`trk-${bIdx}-${catId}`}
+                          className="relative h-7 sm:h-8 w-full border-b border-[var(--border-paper)]/80 grid items-end z-10"
+                          style={{ gridTemplateColumns: gridTemplate }}
+                        >
+                          {/* Optional Target Dashed Line */}
+                          {targetPct !== null && (
+                            <div
+                              className="absolute inset-x-0 border-t border-dashed pointer-events-none z-10"
+                              style={{
+                                bottom: `${targetPct}%`,
+                                borderColor: `color-mix(in srgb, ${meta.accent} 55%, transparent)`,
+                              }}
+                            />
+                          )}
+
+                          {block.items.map((r, li) => {
+                            const val = r[catId];
+                            const isActive = block.start + li === activeIdx;
+                            const heightPct =
+                              val > 0 ? Math.max(4, Math.min(100, (val / sharedMax) * 100)) : 0;
+                            return (
+                              <div
+                                key={`${catId}-${r.key}`}
+                                className="h-full flex flex-col justify-end items-center px-[1px] sm:px-[2px] min-w-0"
+                              >
+                                {val > 0 ? (
+                                  <div
+                                    className={`w-full rounded-t-[2px] ${
+                                      isActive ? 'opacity-100' : 'opacity-85'
+                                    }`}
+                                    style={{
+                                      height: `${heightPct}%`,
+                                      backgroundColor: meta.fill,
+                                    }}
+                                  />
+                                ) : r.hasData ? (
+                                  /* Recorded zero only */
+                                  <div className="w-full h-[1.5px] bg-[var(--ink-secondary)]/45" />
+                                ) : null /* Missing data: render nothing */}
+                              </div>
+                            );
+                          })}
+
+                          {/* Trailing empty grid slots to keep uniform bar width on final block */}
+                          {emptySlots > 0 &&
+                            Array.from({ length: emptySlots }).map((_, ei) => (
+                              <div key={`pad-${ei}`} className="h-full" />
+                            ))}
+                        </div>
+                      );
+                    })}
+
+                    {/* Single Shared Equal-Column X-Axis Label Row (every slot centered beneath its bar!) */}
+                    <div
+                      className="h-4 w-full grid items-center"
+                      style={{ gridTemplateColumns: gridTemplate }}
+                    >
+                      {block.items.map((r, li) => {
+                        const isActive = block.start + li === activeIdx;
+                        return (
+                          <span
+                            key={`lblx-${r.key}`}
+                            className={`text-center font-mono leading-none whitespace-nowrap overflow-hidden text-[8.5px] sm:text-[9.5px] ${
+                              isActive
+                                ? 'font-bold text-ink-primary'
+                                : r.isToday
+                                  ? 'font-semibold text-ink-primary/80'
+                                  : 'text-ink-secondary'
+                            }`}
+                          >
+                            {r.shortLabel}
+                          </span>
+                        );
+                      })}
+                      {emptySlots > 0 &&
+                        Array.from({ length: emptySlots }).map((_, ei) => (
+                          <span key={`padx-${ei}`} />
+                        ))}
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
           );
         })}
-
-        {/* Shared Non-Overlapping Date/Hour Axis */}
-        <div className="flex items-center gap-2 sm:gap-3 pt-0.5">
-          <div className={`${trackLabelWidth} flex-shrink-0`} />
-          <div className="relative flex-1 min-w-0 h-4 text-[9px] sm:text-[10px] font-mono text-ink-secondary">
-            {rows.map((r, idx) => {
-              if (!tickIndices.has(idx)) return null;
-              const leftPct = colCenterPct(idx, rows.length);
-              const isFirst = idx === 0 && rows.length > 7;
-              const isLast = idx === rows.length - 1 && rows.length > 7;
-              const transform = isFirst
-                ? 'translateX(0%)'
-                : isLast
-                  ? 'translateX(-100%)'
-                  : 'translateX(-50%)';
-              return (
-                <span
-                  key={`tick-${r.key}`}
-                  className={`absolute top-0 whitespace-nowrap ${
-                    idx === activeIdx ? 'font-bold text-ink-primary' : ''
-                  }`}
-                  style={{ left: isFirst ? '0%' : isLast ? '100%' : `${leftPct}%`, transform }}
-                >
-                  {r.axisLabel}
-                </span>
-              );
-            })}
-          </div>
-        </div>
       </div>
 
-      {/* Interactive Breakdown (4 Compact Tiles) */}
+      {/* Selected Date / Hour Interactive Breakdown (4 compact tiles) */}
       {activeRow && (
-        <div className="pt-2.5 border-t border-[var(--border-paper)] space-y-2">
+        <div className="pt-2 border-t border-[var(--border-paper)] space-y-2">
           <div className="flex items-baseline justify-between gap-2 flex-wrap">
             <div className="flex items-baseline gap-2 min-w-0">
               <span className="font-serif text-base sm:text-lg font-bold text-ink-primary">
@@ -387,21 +502,21 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
             </span>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2">
             {CAT_ORDER.map((catId) => {
               const meta = CATEGORY_META[catId];
               const val = activeRow[catId];
               return (
                 <div
                   key={`tile-${catId}`}
-                  className="px-2.5 py-2 rounded-xl border border-[var(--border-paper)]/70 flex items-center justify-between gap-1.5 min-w-0"
+                  className="px-2.5 py-1.5 rounded-xl border border-[var(--border-paper)]/70 flex items-center justify-between gap-1.5 min-w-0"
                   style={{ backgroundColor: meta.tileBg }}
                 >
-                  <span className={`text-[11px] font-sans font-semibold truncate ${meta.textClass}`}>
-                    {meta.name}
+                  <span className={`text-[10.5px] sm:text-[11px] font-sans font-semibold truncate ${meta.textClass}`}>
+                    {meta.short}
                   </span>
                   <span
-                    className={`text-xs font-mono font-bold whitespace-nowrap ${
+                    className={`text-[11px] sm:text-xs font-mono font-bold whitespace-nowrap ${
                       activeRow.hasData ? 'text-ink-primary' : 'text-ink-secondary/60'
                     }`}
                   >
