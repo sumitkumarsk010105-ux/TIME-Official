@@ -430,15 +430,12 @@ h1, h2, h3 {
   font-variant-numeric: tabular-nums;
 }
 
-/* 1. Habit Tracker — Warm Gold + Subtle Radial Dot Texture */
+/* 1. Habit Tracker — Warm Gold (plain clean background) */
 .habits-view {
   --mode-ink: var(--gold-ink);
   --mode-accent: var(--gold-ink);
   --mode-wash: color-mix(in srgb, var(--gold-paper) 45%, transparent);
   --mode-edge: color-mix(in srgb, var(--gold-ink) 28%, var(--border-paper));
-  background-image: radial-gradient(color-mix(in srgb, var(--gold-ink) 16%, transparent) 1.15px, transparent 1.15px);
-  background-size: 20px 20px;
-  border-radius: 1.5rem;
 }
 
 .habits-view .paper-card {
@@ -449,20 +446,12 @@ h1, h2, h3 {
   border-color: var(--mode-edge);
 }
 
-/* 2. 24h Time Diary — Soft Sage Emerald + Faint Notebook Ruled Lines */
+/* 2. 24h Time Diary — Soft Sage Emerald (plain clean background) */
 .diary-view {
   --mode-ink: var(--diary-ink);
   --mode-accent: var(--diary-sage);
   --mode-wash: var(--diary-wash);
   --mode-edge: var(--diary-edge);
-  background-image: repeating-linear-gradient(
-    to bottom,
-    transparent,
-    transparent 25px,
-    color-mix(in srgb, var(--diary-ink) 8%, transparent) 25px,
-    color-mix(in srgb, var(--diary-ink) 8%, transparent) 26px
-  );
-  border-radius: 1.5rem;
 }
 
 .diary-view .paper-card {
@@ -473,16 +462,12 @@ h1, h2, h3 {
   border-color: var(--diary-edge);
 }
 
-/* 3. Focus & Daily Plan — Soft Lavender + Sky Aura */
+/* 3. Focus & Daily Plan — Soft Lavender + Sky (plain clean background) */
 .focus-view {
   --mode-ink: var(--focus-ink);
   --mode-accent: var(--focus-lavender);
   --mode-wash: var(--focus-wash);
   --mode-edge: var(--focus-edge);
-  background-image:
-    radial-gradient(640px circle at 15% 6%, color-mix(in srgb, var(--focus-lavender) 18%, transparent), transparent 65%),
-    radial-gradient(560px circle at 88% 12%, color-mix(in srgb, var(--focus-blue) 18%, transparent), transparent 65%);
-  border-radius: 1.5rem;
 }
 
 .focus-view .paper-card {
@@ -493,17 +478,12 @@ h1, h2, h3 {
   border-color: var(--focus-edge);
 }
 
-/* 4. Analytics / Stats — Calm Ocean Sky + Faint Precision Grid */
+/* 4. Analytics / Stats — Calm Ocean Sky (plain clean background) */
 .analytics-view {
   --mode-ink: var(--stats-ink);
   --mode-accent: var(--stats-sky);
   --mode-wash: var(--stats-wash);
   --mode-edge: var(--stats-edge);
-  background-image:
-    linear-gradient(to right, color-mix(in srgb, var(--stats-ink) 7%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in srgb, var(--stats-ink) 7%, transparent) 1px, transparent 1px);
-  background-size: 26px 26px;
-  border-radius: 1.5rem;
 }
 
 .analytics-view .paper-card {
