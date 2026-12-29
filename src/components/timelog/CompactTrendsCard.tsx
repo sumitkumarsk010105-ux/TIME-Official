@@ -121,33 +121,47 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
   targets,
 }) => {
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
-  const [trackWidth, setTrackWidth] = useState<number>(600);
+  const [slotsPerBlock, setSlotsPerBlock] = useState<number>(() =>
+    computeSlotsPerBlock(isHourly ? 24 : dailyRows.length, 600, isHourly)
+  );
   const trackMeasureRef = useRef<HTMLDivElement | null>(null);
   const draggingRef = useRef(false);
+  const rafMoveRef = useRef<number | null>(null);
+  const totalCount = isHourly ? hourlyRows.length : dailyRows.length;
 
-  // Measure actual available track width and recalculate wrapping cleanly on resize
+  // Measure actual track width via rAF-throttled ResizeObserver and update state ONLY when integer slot count changes
   useEffect(() => {
     const el = trackMeasureRef.current;
     if (!el) return;
-    const update = () => {
+    let rafId: number | null = null;
+    const measure = () => {
       const w = el.getBoundingClientRect().width;
-      if (w > 0) setTrackWidth(w);
+      if (w <= 0) return;
+      const next = computeSlotsPerBlock(totalCount, w, isHourly);
+      setSlotsPerBlock((prev) => (prev === next ? prev : next));
     };
-    update();
+    const schedule = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        measure();
+      });
+    };
+    measure();
     if (typeof ResizeObserver === 'undefined') {
-      window.addEventListener('resize', update);
-      return () => window.removeEventListener('resize', update);
+      window.addEventListener('resize', schedule, { passive: true });
+      return () => {
+        if (rafId !== null) window.cancelAnimationFrame(rafId);
+        window.removeEventListener('resize', schedule);
+      };
     }
-    const ro = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        if (entry.contentRect.width > 0) {
-          setTrackWidth(entry.contentRect.width);
-        }
-      }
-    });
+    const ro = new ResizeObserver(schedule);
     ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+    return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      ro.disconnect();
+    };
+  }, [totalCount, isHourly]);
 
   const rows = useMemo(() => {
     if (isHourly) {
@@ -239,9 +253,9 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
     return { sharedMax: computedMax, catMetaStats: stats };
   }, [rows, isHourly, dayCount, targets, totals]);
 
-  // Balanced chronological blocks
-  const { slotsPerBlock, blocks } = useMemo(() => {
-    const spb = computeSlotsPerBlock(rows.length, trackWidth, isHourly);
+  // Balanced chronological blocks (purely derived from memoized integer slotsPerBlock)
+  const blocks = useMemo(() => {
+    const spb = Math.max(1, slotsPerBlock);
     const out: Array<{ start: number; items: typeof rows; rangeLabel: string }> = [];
     for (let start = 0; start < rows.length; start += spb) {
       const items = rows.slice(start, start + spb);
@@ -254,8 +268,8 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
         rangeLabel: first === last ? first : `${first} – ${last}`,
       });
     }
-    return { slotsPerBlock: spb, blocks: out };
-  }, [rows, trackWidth, isHourly]);
+    return out;
+  }, [rows, slotsPerBlock]);
 
   const updateIndexFromBlockPointer = (
     clientX: number,
@@ -269,7 +283,12 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
     const frac = Math.max(0, Math.min(0.9999, (clientX - rect.left) / rect.width));
     const localIdx = Math.floor(frac * slotsPerBlock);
     if (localIdx < 0 || localIdx >= blockLen) return;
-    setSelectedIdx(blockStart + localIdx);
+    const nextIdx = blockStart + localIdx;
+    if (rafMoveRef.current !== null) window.cancelAnimationFrame(rafMoveRef.current);
+    rafMoveRef.current = window.requestAnimationFrame(() => {
+      rafMoveRef.current = null;
+      setSelectedIdx((prev) => (prev === nextIdx ? prev : nextIdx));
+    });
   };
 
   const trackLabelWidth = 'w-[42px] sm:w-[48px]';

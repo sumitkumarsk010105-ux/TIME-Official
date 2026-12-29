@@ -405,6 +405,42 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
     return `${h}h ${m}m`;
   };
 
+  const compactDailyRows = useMemo(
+    () =>
+      trendData.days.map((d) => ({
+        date: d.dateStr,
+        dayLabel: d.dayLabel,
+        isToday: d.isToday,
+        prod: d.prodMinutes,
+        fitness: d.fitnessMinutes,
+        sleep: d.sleepMinutes,
+        waste: d.wasteMinutes,
+      })),
+    [trendData.days]
+  );
+
+  const compactHourlyRows = useMemo(
+    () =>
+      trendData.hourly24.map((h, hour) => ({
+        hour,
+        prod: h.prod,
+        fitness: h.fitness,
+        sleep: h.sleep,
+        waste: h.waste,
+      })),
+    [trendData.hourly24]
+  );
+
+  const compactTotals = useMemo(
+    () => ({
+      prod: selectedPreset === 'today' ? todayBreakdown.totals.prod : trendData.totalProd,
+      fitness: selectedPreset === 'today' ? todayBreakdown.totals.fitness : trendData.totalFitness,
+      sleep: selectedPreset === 'today' ? todayBreakdown.totals.sleep : trendData.totalSleep,
+      waste: selectedPreset === 'today' ? todayBreakdown.totals.waste : trendData.totalWaste,
+    }),
+    [selectedPreset, todayBreakdown.totals, trendData.totalProd, trendData.totalFitness, trendData.totalSleep, trendData.totalWaste]
+  );
+
   const renderTrendSvg = (
     spec: CategoryVisualSpec,
     maxDataMins: number
@@ -1150,31 +1186,12 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
           </div>
         )}
 
-        {/* Zero-Scroll Unified Trends Card (fits 24h, 7d, 30d & Custom on 1 phone screen!) */}
+        {/* Zero-Scroll Unified Trends Card (Wrapped Equal-Grid Bars) */}
         <CompactTrendsCard
           isHourly={selectedPreset === 'today'}
-          dailyRows={trendData.days.map((d) => ({
-            date: d.dateStr,
-            dayLabel: d.dayLabel,
-            isToday: d.isToday,
-            prod: d.prodMinutes,
-            fitness: d.fitnessMinutes,
-            sleep: d.sleepMinutes,
-            waste: d.wasteMinutes,
-          }))}
-          hourlyRows={trendData.hourly24.map((h, hour) => ({
-            hour,
-            prod: h.prod,
-            fitness: h.fitness,
-            sleep: h.sleep,
-            waste: h.waste,
-          }))}
-          totals={{
-            prod: selectedPreset === 'today' ? todayBreakdown.totals.prod : trendData.totalProd,
-            fitness: selectedPreset === 'today' ? todayBreakdown.totals.fitness : trendData.totalFitness,
-            sleep: selectedPreset === 'today' ? todayBreakdown.totals.sleep : trendData.totalSleep,
-            waste: selectedPreset === 'today' ? todayBreakdown.totals.waste : trendData.totalWaste,
-          }}
+          dailyRows={compactDailyRows}
+          hourlyRows={compactHourlyRows}
+          totals={compactTotals}
           dayCount={trendData.dayCount}
           targets={targets}
         />
