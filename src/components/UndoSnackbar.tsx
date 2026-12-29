@@ -8,31 +8,30 @@ interface UndoSnackbarProps {
   onDismiss: () => void;
 }
 
-export const UndoSnackbar: React.FC<UndoSnackbarProps> = ({
+const DURATION_MS = 6500;
+
+export const UndoSnackbar: React.FC<UndoSnackbarProps> = React.memo(({
   undoItem,
   onUndo,
   onDismiss,
 }) => {
-  const [progress, setProgress] = useState(100);
+  const [barStarted, setBarStarted] = useState(false);
 
   useEffect(() => {
-    if (!undoItem) return;
-    setProgress(100);
+    if (!undoItem) {
+      setBarStarted(false);
+      return;
+    }
 
-    const duration = 6500; // 6.5s
-    const start = Date.now();
+    // Trigger GPU-composited scaleX countdown transition on next frame (0 React re-renders while visible!)
+    setBarStarted(false);
+    const rafId = window.requestAnimationFrame(() => setBarStarted(true));
+    const timer = window.setTimeout(onDismiss, DURATION_MS);
 
-    const interval = setInterval(() => {
-      const elapsed = Date.now() - start;
-      const remaining = Math.max(0, 100 - (elapsed / duration) * 100);
-      setProgress(remaining);
-      if (remaining <= 0) {
-        clearInterval(interval);
-        onDismiss();
-      }
-    }, 50);
-
-    return () => clearInterval(interval);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.clearTimeout(timer);
+    };
   }, [undoItem, onDismiss]);
 
   if (!undoItem) return null;
@@ -68,13 +67,18 @@ export const UndoSnackbar: React.FC<UndoSnackbarProps> = ({
           </button>
         </div>
       </div>
-      {/* Visual countdown bar */}
+      {/* GPU-composited countdown bar */}
       <div className="h-0.5 bg-zinc-800 w-full overflow-hidden">
         <div
-          className="h-full bg-cyan-400 transition-all duration-75 ease-linear"
-          style={{ width: `${progress}%` }}
+          key={undoItem.id}
+          className="h-full w-full bg-cyan-400 origin-left ease-linear"
+          style={{
+            transform: barStarted ? 'scaleX(0)' : 'scaleX(1)',
+            transitionProperty: 'transform',
+            transitionDuration: barStarted ? `${DURATION_MS}ms` : '0ms',
+          }}
         />
       </div>
     </div>
   );
-};
+});

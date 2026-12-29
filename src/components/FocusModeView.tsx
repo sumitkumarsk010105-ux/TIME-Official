@@ -142,11 +142,25 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
   const [calcSessions, setCalcSessions] = useState<number>(2);
   const [calcSessionMins, setCalcSessionMins] = useState<number>(45);
 
-  // Tick every 500ms while a session is actively running
+  // Tick once per second while running & visible (saves CPU/battery when phone is locked or tab is hidden)
   useEffect(() => {
     if (!activeSession || activeSession.pausedAt !== null) return;
-    const id = window.setInterval(() => setNowMs(Date.now()), 500);
-    return () => window.clearInterval(id);
+    setNowMs(Date.now());
+    const id = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        setNowMs(Date.now());
+      }
+    }, 1000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        setNowMs(Date.now());
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [activeSession]);
 
   // Persist active focus session so closing the app or locking the phone never loses progress

@@ -224,8 +224,9 @@ export const App: React.FC = () => {
 
     setupMidnightAlarm();
 
-    // 1-Second Precision Heartbeat
+    // 1-minute safety check (midnightTimer handles exact midnight rollover, visibility/focus handle wakes)
     const heartbeatInterval = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
       const liveNow = new Date();
       if (
         liveNow.getDate() !== currentRealTime.getDate() ||
@@ -237,7 +238,7 @@ export const App: React.FC = () => {
         setCurrentMonthIndex(liveNow.getMonth());
         setChronoDate(getTodayDateString(liveNow));
       }
-    }, 1000);
+    }, 60000);
 
     // Device Wake / Tab Focus Listener
     const handleWake = () => {
@@ -369,37 +370,39 @@ export const App: React.FC = () => {
   // Listen for Service Worker updates
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;
+    let cancelled = false;
+    let attachedReg: ServiceWorkerRegistration | null = null;
+    const onUpdateFound = () => {
+      const newWorker = attachedReg?.installing;
+      if (!newWorker) return;
+      newWorker.addEventListener('statechange', () => {
+        if (!cancelled && newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+          setIsUpdateAvailable(true);
+        }
+      });
+    };
 
     navigator.serviceWorker.getRegistration().then((reg) => {
-      if (!reg) return;
+      if (cancelled || !reg) return;
+      attachedReg = reg;
       setSwRegistration(reg);
-
-      // Check if there is already a waiting service worker
-      if (reg.waiting) {
-        setIsUpdateAvailable(true);
-      }
-
-      // Detect when a new service worker is installed & waiting
-      reg.addEventListener('updatefound', () => {
-        const newWorker = reg.installing;
-        if (!newWorker) return;
-
-        newWorker.addEventListener('statechange', () => {
-          if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-            setIsUpdateAvailable(true);
-          }
-        });
-      });
+      if (reg.waiting) setIsUpdateAvailable(true);
+      reg.addEventListener('updatefound', onUpdateFound);
     });
 
-    // Check for updates periodically every 60 seconds
+    // Check for updates every 5 minutes (only while tab is visible)
     const interval = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
       navigator.serviceWorker.getRegistration().then((reg) => {
         reg?.update().catch(() => {});
       });
-    }, 60000);
+    }, 5 * 60 * 1000);
 
-    return () => clearInterval(interval);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+      attachedReg?.removeEventListener('updatefound', onUpdateFound);
+    };
   }, []);
 
   const handleApplyUpdate = () => {
@@ -1271,7 +1274,7 @@ export const App: React.FC = () => {
     if (user.isGuest) return;
     if (!user.isCloud && !isLocalDesktopRuntime()) return;
     pullFromLocalDb();
-    const intervalMs = user.isCloud ? 15000 : 3500;
+    const intervalMs = user.isCloud ? 60000 : 10000;
     const interval = setInterval(() => {
       if (document.visibilityState === 'visible') {
         pullFromLocalDb();
