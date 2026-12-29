@@ -35,6 +35,8 @@ import {
 } from '../utils/dailyPlanStorage';
 import { formatToDDMMYYYY, getTodayDateString, loadDayActivities } from '../utils/timelogStorage';
 import { playCompleteSound } from '../utils/sound';
+import type { CuratedQuote } from '../data/quotes';
+import { QuoteBanner } from './QuoteBanner';
 
 interface FocusModeViewProps {
   dailyPlans: Record<string, DailyPlanTask[]>;
@@ -43,6 +45,8 @@ interface FocusModeViewProps {
   onUpdateGoals: (next: GoalItem[]) => void;
   dailyTargets: DailyTargets;
   timeFormat: '12h' | '24h';
+  quote?: CuratedQuote;
+  onNextQuote?: () => void;
   onLogFocusSession: (entry: {
     date: string;
     title: string;
@@ -96,6 +100,8 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
   onUpdateGoals,
   dailyTargets,
   timeFormat,
+  quote,
+  onNextQuote,
   onLogFocusSession,
 }) => {
   const todayStr = getTodayDateString();
@@ -575,9 +581,9 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
 
   return (
     <div className="space-y-5 w-full min-w-0">
-      {/* Header Title */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[var(--border-paper)]">
-        <div>
+      {/* Header Title + Quote Banner */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-3 border-b border-[var(--border-paper)]">
+        <div className="flex-shrink-0">
           <h2 className="font-serif text-2xl sm:text-3xl font-bold text-ink-primary">
             Focus &amp; Daily Plan
           </h2>
@@ -585,13 +591,20 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
             Plan any date, focus distraction-free, and auto-log directly to your 24h Time Diary.
           </p>
         </div>
-        {statusBanner && (
-          <div className="px-3.5 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-sans font-medium flex items-center gap-2">
-            <Sparkles className="w-3.5 h-3.5 flex-shrink-0" />
-            <span>{statusBanner}</span>
-          </div>
+        {quote && onNextQuote && (
+          <QuoteBanner
+            quote={quote}
+            onNext={onNextQuote}
+            className="w-full lg:max-w-xl"
+          />
         )}
       </div>
+      {statusBanner && (
+        <div className="px-3.5 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-sans font-medium flex items-center gap-2">
+          <Sparkles className="w-3.5 h-3.5 flex-shrink-0" />
+          <span>{statusBanner}</span>
+        </div>
+      )}
 
       {/* Main Clean Layout: Card 1 (Timer) + Card 2 (Daily Plan) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
