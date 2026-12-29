@@ -13,23 +13,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="theme-color" content="#09090b" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <script>
-      (function() {
-        try {
-          if (localStorage.getItem('time_view_mode') === 'desktop') {
-            var html = document.documentElement;
-            html.setAttribute('data-view-mode', 'desktop');
-            var vw = (window.screen && window.screen.availWidth) || window.innerWidth || 1024;
-            var ratio = vw < 1024 ? Math.max(0.62, Math.min(1, vw / 640)) : 1;
-            html.style.setProperty('--desktop-zoom', String(Number(ratio.toFixed(3))));
-            var vp = document.querySelector('meta[name="viewport"]');
-            if (vp) {
-              vp.setAttribute('content', 'width=1280, initial-scale=0.35, minimum-scale=0.25, maximum-scale=3.0, user-scalable=yes, viewport-fit=cover');
-            }
-          }
-        } catch (e) {}
-      })();
-    </script>
+    <script>try{localStorage.removeItem('time_view_mode');}catch(e){}</script>
     <title>TIME</title>
     
     <!-- Local Offline Fonts bundled via @fontsource in src/main.tsx (Zero external network dependency) -->
