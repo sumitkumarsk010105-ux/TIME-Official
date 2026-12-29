@@ -1,6 +1,8 @@
 import React, { useState, useRef, useMemo, useEffect, useCallback } from 'react';
 import {
   Calendar,
+  Sunrise,
+  Sunset,
   ChevronLeft,
   ChevronRight,
   Plus,
@@ -89,9 +91,12 @@ export const TimelineView = React.memo<TimelineViewProps>(({
     return Math.max(halfStart, Math.min(halfStart + HALF_MINUTES, snapped));
   };
 
-  // Mouse drag create on empty space
-  const handleTimelineMouseDown = (e: React.MouseEvent, halfStart: number) => {
+  // Pointer (mouse + touch + pen) drag create on empty space
+  const handleTimelinePointerDown = (e: React.PointerEvent, halfStart: number) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     if ((e.target as HTMLElement).closest('.activity-block')) return;
+    // On touch devices, avoid hijacking vertical page scroll on empty background taps
+    if (e.pointerType === 'touch') return;
     didDragRef.current = false;
     const min = getMinuteFromY(e.clientY, halfStart);
     setDragState({
@@ -105,7 +110,7 @@ export const TimelineView = React.memo<TimelineViewProps>(({
     });
   };
 
-  const handleMouseMove = (e: React.MouseEvent) => {
+  const handlePointerMove = (e: React.PointerEvent) => {
     if (!dragState) return;
     if (Math.abs(e.clientY - dragState.startY) > 4) {
       didDragRef.current = true;
@@ -155,7 +160,7 @@ export const TimelineView = React.memo<TimelineViewProps>(({
     }
   };
 
-  const handleMouseUp = useCallback(() => {
+  const handlePointerUp = useCallback(() => {
     if (!dragState) return;
 
     if (dragState.type === 'create') {
@@ -168,7 +173,8 @@ export const TimelineView = React.memo<TimelineViewProps>(({
       (dragState.type === 'move' ||
         dragState.type === 'resize-top' ||
         dragState.type === 'resize-bottom') &&
-      dragState.activityId
+      dragState.activityId &&
+      didDragRef.current
     ) {
       onUpdateActivityTimes(
         dragState.activityId,
@@ -183,15 +189,18 @@ export const TimelineView = React.memo<TimelineViewProps>(({
 
   useEffect(() => {
     if (!dragState) return;
-    const handleWindowUp = () => handleMouseUp();
+    const handleWindowUp = () => handlePointerUp();
+    const handleWindowCancel = () => setDragState(null);
     const handleWindowBlur = () => setDragState(null);
-    window.addEventListener('mouseup', handleWindowUp);
+    window.addEventListener('pointerup', handleWindowUp);
+    window.addEventListener('pointercancel', handleWindowCancel);
     window.addEventListener('blur', handleWindowBlur);
     return () => {
-      window.removeEventListener('mouseup', handleWindowUp);
+      window.removeEventListener('pointerup', handleWindowUp);
+      window.removeEventListener('pointercancel', handleWindowCancel);
       window.removeEventListener('blur', handleWindowBlur);
     };
-  }, [dragState, handleMouseUp]);
+  }, [dragState, handlePointerUp]);
 
   // Local-timezone-safe date shifting
   const shiftLocalDate = (deltaDays: number) => {
@@ -210,8 +219,8 @@ export const TimelineView = React.memo<TimelineViewProps>(({
   return (
     <div
       className="paper-card bg-paper-card rounded-2xl border border-[var(--border-paper)] shadow-sm flex flex-col overflow-hidden select-none"
-      onMouseMove={handleMouseMove}
-      onMouseUp={handleMouseUp}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
     >
       {/* Top Controls Toolbar */}
       <div className="p-3 sm:p-4 border-b border-[var(--border-paper)] bg-paper-inset flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
@@ -219,6 +228,7 @@ export const TimelineView = React.memo<TimelineViewProps>(({
         <div className="flex items-center justify-between sm:justify-start rounded-full bg-paper-card border border-[var(--border-paper)] p-1 shadow-sm">
           <button
             type="button"
+            aria-label="Previous day"
             onClick={handlePrevDay}
             className="p-1 rounded-full text-ink-muted hover:text-ink-primary hover:bg-paper-hover transition-colors"
           >
@@ -241,6 +251,7 @@ export const TimelineView = React.memo<TimelineViewProps>(({
 
           <button
             type="button"
+            aria-label="Next day"
             onClick={handleNextDay}
             className="p-1 rounded-full text-ink-muted hover:text-ink-primary hover:bg-paper-hover transition-colors"
           >
@@ -335,7 +346,7 @@ export const TimelineView = React.memo<TimelineViewProps>(({
             }}
             className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-1.5 text-xs font-sans font-semibold rounded-full bg-paper-action hover:bg-paper-action-hover text-[var(--card-paper)] shadow-sm transition-all active:scale-95"
           >
-            <Plus className="w-3.5 h-3.5 text-sky-500 dark:text-sky-400" />
+            <Plus className="w-3.5 h-3.5" />
             <span>Log Activity</span>
           </button>
 
@@ -361,9 +372,9 @@ export const TimelineView = React.memo<TimelineViewProps>(({
       <div className="p-3 sm:p-5 bg-paper-light dark:bg-paper-dark">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8">
           {[
-            { halfStart: 0, hourStart: 0, label: '00:00 – 12:00 · Morning (AM)', dotClass: 'bg-emerald-400', refObj: amContainerRef },
-            { halfStart: 720, hourStart: 12, label: '12:00 – 24:00 · Afternoon & Night (PM)', dotClass: 'bg-indigo-400', refObj: pmContainerRef },
-          ].map(({ halfStart, hourStart, label, dotClass, refObj }) => {
+            { halfStart: 0, hourStart: 0, label: '00:00 – 12:00 · Morning (AM)', Icon: Sunrise, ink: 'var(--gold-ink)', refObj: amContainerRef },
+            { halfStart: 720, hourStart: 12, label: '12:00 – 24:00 · Afternoon & Night (PM)', Icon: Sunset, ink: 'var(--category-fitness-ink)', refObj: pmContainerRef },
+          ].map(({ halfStart, hourStart, label, Icon, ink, refObj }) => {
             const halfEnd = halfStart + HALF_MINUTES;
             return (
               <div
@@ -371,7 +382,7 @@ export const TimelineView = React.memo<TimelineViewProps>(({
                 className="flex flex-col"
               >
                 <div className="flex items-center gap-2 pb-2.5 mb-3 border-b border-[var(--border-paper)]">
-                  <span className={`w-2 h-2 rounded-full ${dotClass}`} />
+                  <Icon className="w-4 h-4 shrink-0" style={{ color: ink }} aria-hidden="true" />
                   <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-secondary">
                     {label}
                   </span>
@@ -401,7 +412,7 @@ export const TimelineView = React.memo<TimelineViewProps>(({
                   {/* Timeline Grid & Activity Blocks Area */}
                   <div
                     ref={refObj}
-                    onMouseDown={(e) => handleTimelineMouseDown(e, halfStart)}
+                    onPointerDown={(e) => handleTimelinePointerDown(e, halfStart)}
                     className="flex-1 relative border-l border-[var(--border-paper)] cursor-crosshair"
                     style={{ height: `${HALF_HEIGHT}px` }}
                   >
@@ -489,6 +500,10 @@ export const TimelineView = React.memo<TimelineViewProps>(({
                           key={`${act.id}-${halfStart}`}
                           onClick={(e) => {
                             e.stopPropagation();
+                            if (didDragRef.current) {
+                              didDragRef.current = false;
+                              return;
+                            }
                             onOpenEdit(act);
                           }}
                           style={{
@@ -499,14 +514,15 @@ export const TimelineView = React.memo<TimelineViewProps>(({
                           }}
                           className={`activity-block absolute left-1.5 right-1.5 rounded-xl border-2 transition-shadow cursor-pointer shadow-sm overflow-hidden flex flex-col group ${
                             isDraggingThis
-                              ? 'ring-2 ring-cyan-400 z-30 opacity-90'
+                              ? 'ring-2 ring-cyan-400 z-30 opacity-90 touch-none'
                               : 'hover:shadow-md'
                           }`}
                         >
                           {/* Top Resize Handle */}
                           <div
-                            onMouseDown={(e) => {
+                            onPointerDown={(e) => {
                               e.stopPropagation();
+                              didDragRef.current = false;
                               setDragState({
                                 type: 'resize-top',
                                 activityId: act.id,
@@ -518,14 +534,15 @@ export const TimelineView = React.memo<TimelineViewProps>(({
                                 currentEnd: act.endMinute,
                               });
                             }}
-                            className={`${displayEnd - displayStart <= 25 ? 'h-0.5' : 'h-1.5'} w-full cursor-ns-resize hover:bg-paper-track transition-colors flex-shrink-0`}
+                            className={`${displayEnd - displayStart <= 25 ? 'h-1.5' : 'h-2.5 sm:h-1.5'} w-full cursor-ns-resize touch-none hover:bg-paper-track transition-colors flex-shrink-0`}
                             title="Drag to adjust start time"
                           />
 
                           {/* Body (Draggable to move) */}
                           <div
-                            onMouseDown={(e) => {
+                            onPointerDown={(e) => {
                               e.stopPropagation();
+                              didDragRef.current = false;
                               setDragState({
                                 type: 'move',
                                 activityId: act.id,
@@ -537,7 +554,7 @@ export const TimelineView = React.memo<TimelineViewProps>(({
                                 currentEnd: act.endMinute,
                               });
                             }}
-                            className={`flex-1 px-2.5 flex flex-row items-center justify-between gap-2 overflow-hidden cursor-move ${displayEnd - displayStart <= 25 ? 'py-0 leading-none' : 'py-0.5'}`}
+                            className={`flex-1 px-2.5 flex flex-row items-center justify-between gap-2 overflow-hidden cursor-move touch-none ${displayEnd - displayStart <= 25 ? 'py-0 leading-none' : 'py-0.5'}`}
                           >
                             <div className="flex items-center gap-1.5 min-w-0">
                               <span
@@ -573,8 +590,9 @@ export const TimelineView = React.memo<TimelineViewProps>(({
 
                           {/* Bottom Resize Handle */}
                           <div
-                            onMouseDown={(e) => {
+                            onPointerDown={(e) => {
                               e.stopPropagation();
+                              didDragRef.current = false;
                               setDragState({
                                 type: 'resize-bottom',
                                 activityId: act.id,
@@ -586,7 +604,7 @@ export const TimelineView = React.memo<TimelineViewProps>(({
                                 currentEnd: act.endMinute,
                               });
                             }}
-                            className={`${displayEnd - displayStart <= 25 ? 'h-0.5' : 'h-1.5'} w-full cursor-ns-resize hover:bg-paper-track transition-colors flex-shrink-0`}
+                            className={`${displayEnd - displayStart <= 25 ? 'h-1.5' : 'h-2.5 sm:h-1.5'} w-full cursor-ns-resize touch-none hover:bg-paper-track transition-colors flex-shrink-0`}
                             title="Drag to adjust end time"
                           />
                         </div>
