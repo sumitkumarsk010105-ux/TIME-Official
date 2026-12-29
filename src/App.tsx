@@ -1037,6 +1037,11 @@ export const App: React.FC = () => {
   // Private Local Database + Optional Supabase Cloud Sync
   const lastSyncTimestampRef = useRef<number>(lastRestoreTime());
   const isSyncingRef = useRef<boolean>(false);
+  const isPushingRef = useRef<boolean>(false);
+  const lastPushCompletedAtRef = useRef<number>(0);
+  const clientInstanceIdRef = useRef<string>(
+    `c-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+  );
 
   const clearLocalWorkspaceCache = useCallback(() => {
     try {
@@ -1191,9 +1196,12 @@ export const App: React.FC = () => {
     try {
       const payload = buildWorkspacePayload();
       if (user.isCloud && isCloudSyncConfigured()) {
-        const res = await cloudPushWorkspace(user.id, user.username, payload);
+        isPushingRef.current = true;
+        const taggedPayload = { ...payload, _clientId: clientInstanceIdRef.current } as any;
+        const res = await cloudPushWorkspace(user.id, user.username, taggedPayload);
+        lastPushCompletedAtRef.current = Date.now();
         if (res.success && res.updatedAt) {
-          lastSyncTimestampRef.current = res.updatedAt;
+          lastSyncTimestampRef.current = Math.max(lastSyncTimestampRef.current, res.updatedAt);
         }
         return;
       }
@@ -1204,6 +1212,8 @@ export const App: React.FC = () => {
       }
     } catch {
       // offline / quiet
+    } finally {
+      isPushingRef.current = false;
     }
   }, [user, buildWorkspacePayload]);
 
@@ -1213,9 +1223,14 @@ export const App: React.FC = () => {
     try {
       isSyncingRef.current = true;
       if (user.isCloud && isCloudSyncConfigured()) {
+        if (isPushingRef.current || Date.now() - lastPushCompletedAtRef.current < 1500) return;
         const res = await cloudPullWorkspace(user.id);
-        if (isBackupRestoring()) return;
+        if (isBackupRestoring() || isPushingRef.current) return;
         if (res.success && res.data && res.updatedAt && res.updatedAt > lastSyncTimestampRef.current) {
+          if ((res.data as any)?._clientId === clientInstanceIdRef.current) {
+            lastSyncTimestampRef.current = Math.max(lastSyncTimestampRef.current, res.updatedAt);
+            return;
+          }
           lastSyncTimestampRef.current = res.updatedAt;
           applyWorkspacePayload(res.data);
         }
@@ -1293,7 +1308,12 @@ export const App: React.FC = () => {
     let unsubscribeRealtime = () => {};
     if (user.isCloud && isCloudSyncConfigured() && user.id) {
       unsubscribeRealtime = cloudSubscribeWorkspace(user.id, (remotePayload, updatedAt) => {
-        if (isBackupRestoring()) return;
+        if (isBackupRestoring() || isPushingRef.current) return;
+        // Ignore echoes of our own writes so local clicks never flicker or revert
+        if ((remotePayload as any)?._clientId === clientInstanceIdRef.current) {
+          lastSyncTimestampRef.current = Math.max(lastSyncTimestampRef.current, updatedAt);
+          return;
+        }
         if (updatedAt > lastSyncTimestampRef.current) {
           lastSyncTimestampRef.current = updatedAt;
           applyWorkspacePayload(remotePayload);

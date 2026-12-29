@@ -183,6 +183,7 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
       : 0;
 
   const handleCellClick = (habit: Habit, day: number) => {
+    setHoveredCell(null);
     const { status, isAutoFilledMissed } = getEffectiveCellStatus(
       habit,
       day,
@@ -519,6 +520,10 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
                       onClick={() => habit && handleCellClick(habit, day)}
                       onMouseEnter={(e) => {
                         if (!habit) return;
+                        // Skip synthetic hover tooltips on touchscreens so tapping never keeps it reappearing
+                        if (typeof window !== 'undefined' && window.matchMedia('(hover: none)').matches) {
+                          return;
+                        }
                         const rect = e.currentTarget.getBoundingClientRect();
                         setHoveredCell({
                           habit,
