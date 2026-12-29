@@ -412,6 +412,105 @@
   --gold-border: var(--stats-edge);
 }
 
+/* =========================================================
+ * GLOBAL MODE-SIGNATURE DESIGN SYSTEM
+ * Each mode keeps the shared editorial typography & calm
+ * tactile shapes while owning its own soft pastel accent,
+ * micro-pattern texture, and crisp focus ring.
+ * ========================================================= */
+
+h1, h2, h3 {
+  text-wrap: balance;
+}
+
+.font-mono {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 1. Habit Tracker — Warm Gold + Subtle Radial Dot Texture */
+.habits-view {
+  --mode-ink: var(--gold-ink);
+  --mode-accent: var(--gold-ink);
+  --mode-wash: color-mix(in srgb, var(--gold-paper) 45%, transparent);
+  --mode-edge: color-mix(in srgb, var(--gold-ink) 26%, var(--border-paper));
+  background-image: radial-gradient(color-mix(in srgb, var(--gold-ink) 12%, transparent) 1px, transparent 1px);
+  background-size: 22px 22px;
+  border-radius: 1.5rem;
+}
+
+.habits-view .paper-card:hover {
+  border-color: var(--mode-edge);
+}
+
+/* 2. 24h Time Diary — Soft Sage Emerald + Faint Notebook Ruled Lines */
+.diary-view {
+  --mode-ink: var(--diary-ink);
+  --mode-accent: var(--diary-sage);
+  --mode-wash: var(--diary-wash);
+  --mode-edge: var(--diary-edge);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent,
+    transparent 27px,
+    color-mix(in srgb, var(--diary-ink) 6%, transparent) 27px,
+    color-mix(in srgb, var(--diary-ink) 6%, transparent) 28px
+  );
+  border-radius: 1.5rem;
+}
+
+.diary-view .paper-card:hover {
+  border-color: var(--diary-edge);
+}
+
+/* 3. Focus & Daily Plan — Soft Lavender + Sky Aura */
+.focus-view {
+  --mode-ink: var(--focus-ink);
+  --mode-accent: var(--focus-lavender);
+  --mode-wash: var(--focus-wash);
+  --mode-edge: var(--focus-edge);
+  background-image:
+    radial-gradient(640px circle at 15% 8%, color-mix(in srgb, var(--focus-lavender) 12%, transparent), transparent 65%),
+    radial-gradient(560px circle at 88% 12%, color-mix(in srgb, var(--focus-blue) 12%, transparent), transparent 65%);
+  border-radius: 1.5rem;
+}
+
+.focus-view .paper-card:hover {
+  border-color: var(--focus-edge);
+}
+
+/* 4. Analytics / Stats — Calm Ocean Sky + Faint Precision Grid */
+.analytics-view {
+  --mode-ink: var(--stats-ink);
+  --mode-accent: var(--stats-sky);
+  --mode-wash: var(--stats-wash);
+  --mode-edge: var(--stats-edge);
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--stats-ink) 5%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--stats-ink) 5%, transparent) 1px, transparent 1px);
+  background-size: 28px 28px;
+  border-radius: 1.5rem;
+}
+
+.analytics-view .paper-card:hover {
+  border-color: var(--stats-edge);
+}
+
+/* Shared mode-aware heading & focus ring harmony */
+.habits-view h1,
+.diary-view h1,
+.focus-view h1,
+.analytics-view h2 {
+  letter-spacing: -0.015em;
+}
+
+.habits-view :is(button, input, select, textarea):focus-visible,
+.diary-view :is(button, input, select, textarea):focus-visible,
+.focus-view :is(button, input, select, textarea):focus-visible,
+.analytics-view :is(button, input, select, textarea):focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--mode-accent) 65%, transparent);
+  outline-offset: 2px;
+}
+
 /* Master Haute Horlogerie Card Architecture - Pure Tactile Craftsmanship, Zero Neon */
 .paper-card,
 .master-card {
@@ -420,32 +519,36 @@
   border: 1px solid var(--border-paper);
   content-visibility: auto;
   contain-intrinsic-size: auto 420px;
-  box-shadow: 
-    0 1px 3px rgba(0, 0, 0, 0.05),
-    0 10px 28px -4px rgba(28, 25, 23, 0.08);
-  transition: border-color 200ms ease, box-shadow 200ms ease;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 1px 2px rgba(0, 0, 0, 0.04),
+    0 8px 24px -6px rgba(28, 25, 23, 0.07);
+  transition: border-color 180ms ease, box-shadow 180ms ease;
 }
 
 .paper-card:hover,
 .master-card:hover {
   border-color: var(--border-paper-strong);
-  box-shadow: 
-    0 2px 6px rgba(0, 0, 0, 0.06),
-    0 18px 38px -6px rgba(28, 25, 23, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    0 2px 6px rgba(0, 0, 0, 0.05),
+    0 14px 32px -6px rgba(28, 25, 23, 0.11);
 }
 
 .dark .paper-card,
 .dark .master-card {
-  box-shadow: 
-    0 2px 4px rgba(0, 0, 0, 0.4),
-    0 12px 30px -4px rgba(0, 0, 0, 0.6);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 2px 4px rgba(0, 0, 0, 0.35),
+    0 12px 28px -6px rgba(0, 0, 0, 0.55);
 }
 
 .dark .paper-card:hover,
 .dark .master-card:hover {
-  box-shadow: 
-    0 4px 12px rgba(0, 0, 0, 0.5),
-    0 20px 40px -6px rgba(0, 0, 0, 0.8);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 4px 10px rgba(0, 0, 0, 0.45),
+    0 18px 36px -6px rgba(0, 0, 0, 0.72);
 }
 
 hr {

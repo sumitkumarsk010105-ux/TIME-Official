@@ -1389,7 +1389,7 @@ export const App: React.FC = () => {
       {/* Restructured Layout: 2 charts in a row, analytics below   */}
       {/* ========================================================= */}
       {appMode === 'radial' && (
-        <main className="no-print flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+        <main className="habits-view no-print flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
           {/* Month Masthead */}
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[var(--border-paper)] pb-5">
             <div className="flex-shrink-0">
