@@ -14,8 +14,16 @@ import './index.css'
 import App from './App.tsx'
 import { initEnterpriseStorageMigration } from './utils/indexedDbStorage.ts'
 
-// Initialize unlimited IndexedDB storage engine & auto-migration
-initEnterpriseStorageMigration();
+// Initialize unlimited IndexedDB storage engine & auto-migration after first paint
+const scheduleMigration = () => {
+  void initEnterpriseStorageMigration();
+};
+if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+  (window as Window & { requestIdleCallback: (cb: () => void, opts?: { timeout: number }) => number })
+    .requestIdleCallback(scheduleMigration, { timeout: 2000 });
+} else {
+  setTimeout(scheduleMigration, 500);
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
