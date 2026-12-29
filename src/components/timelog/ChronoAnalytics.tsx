@@ -9,6 +9,8 @@ import { getTodayDateString, loadDayActivities } from '../../utils/timelogStorag
 import type { CuratedQuote } from '../../data/quotes';
 import { QuoteBanner } from '../QuoteBanner';
 import { ConsistencyHeatmap } from './ConsistencyHeatmap';
+import { PlanGoalsSummaryCard } from './PlanGoalsSummaryCard';
+import type { DailyPlanTask, GoalItem } from '../../utils/dailyPlanStorage';
 import {
   evaluateCategoryStatus,
   targetLabel,
@@ -43,6 +45,8 @@ interface ChronoAnalyticsProps {
   userName?: string;
   quote?: CuratedQuote;
   onNextQuote?: () => void;
+  dailyPlans?: Record<string, DailyPlanTask[]>;
+  goals?: GoalItem[];
   targets: DailyTargets;
 }
 
@@ -161,6 +165,8 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
   quote,
   onNextQuote,
   targets,
+  dailyPlans = {},
+  goals = [],
 }) => {
   const [selectedPreset, setSelectedPreset] = useState<'today' | 7 | 14 | 30 | 'custom'>(7);
   const [customStartDate, setCustomStartDate] = useState(() => {
@@ -936,6 +942,9 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
 
       {/* Standalone Consistency Heatmap (easy 2-line remove if ever unwanted) */}
       <ConsistencyHeatmap currentDate={currentDate} activities={activities} />
+
+      {/* Standalone To-Do & Goals Summary Card (easy 2-line remove if ever unwanted) */}
+      <PlanGoalsSummaryCard dailyPlans={dailyPlans} goals={goals} />
 
       {/* ================= SECTION 2: CONSISTENCY TRENDS & SHIFTS ================= */}
       <div className="space-y-3">

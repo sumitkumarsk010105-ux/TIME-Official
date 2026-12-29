@@ -1,11 +1,14 @@
 import type { CategoryId } from '../types';
 
+export type TaskPriority = 'high' | 'medium' | 'low';
+
 export interface DailyPlanTask {
   id: string;
   date: string; // 'YYYY-MM-DD'
   title: string;
   category: CategoryId;
   estimatedMinutes: number; // e.g. 25, 45, 60
+  priority?: TaskPriority; // defaults to 'medium'
   completed: boolean;
   loggedMinutes?: number;
   createdAt: string;

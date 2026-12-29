@@ -1577,6 +1577,8 @@ export const App: React.FC = () => {
                 quote={activeQuote}
                 onNextQuote={handleNextQuote}
                 targets={dailyTargets}
+                dailyPlans={dailyPlans}
+                goals={goals}
               />
             )}
           </React.Suspense>

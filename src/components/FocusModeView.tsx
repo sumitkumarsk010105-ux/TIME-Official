@@ -25,6 +25,7 @@ import {
   type FocusModeType,
   type GoalItem,
   type GoalUnit,
+  type TaskPriority,
   computeDaysRemaining,
   computeElapsedFocusMs,
   computeTargetDateFromDuration,
@@ -121,6 +122,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
   const [planDate, setPlanDate] = useState<string>(todayStr);
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskCategory, setNewTaskCategory] = useState<CategoryId>('prod');
+  const [newTaskPriority, setNewTaskPriority] = useState<TaskPriority>('medium');
   const [newTaskMinutes, setNewTaskMinutes] = useState<number>(45);
 
   // --- Long-Term Goals (Days / Months / Years) ---
@@ -364,6 +366,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
       date: planDate,
       title: trimmed,
       category: newTaskCategory,
+      priority: newTaskPriority,
       estimatedMinutes: Math.max(5, Math.min(480, newTaskMinutes || 45)),
       completed: false,
       createdAt: nowIso,
@@ -858,7 +861,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                     }
                     className="flex-1 min-w-0 px-3 py-2 text-sm font-sans rounded-xl border border-[var(--border-paper)] bg-transparent text-ink-primary placeholder:text-ink-secondary/60 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
                   />
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center flex-wrap gap-2">
                     <select
                       value={newTaskCategory}
                       onChange={(e) => setNewTaskCategory(e.target.value as CategoryId)}
@@ -869,6 +872,16 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                           {CATEGORIES[id].name}
                         </option>
                       ))}
+                    </select>
+                    <select
+                      value={newTaskPriority}
+                      onChange={(e) => setNewTaskPriority(e.target.value as TaskPriority)}
+                      className="px-2 py-2 text-xs font-sans rounded-xl border border-[var(--border-paper)] bg-paper-card text-ink-primary focus:outline-none"
+                      aria-label="Task priority"
+                    >
+                      <option value="high">High</option>
+                      <option value="medium">Normal</option>
+                      <option value="low">Low</option>
                     </select>
                     <input
                       type="number"
@@ -934,6 +947,16 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                                   {cat.name}
                                 </span>
                                 <span>· {formatDurationShort(task.estimatedMinutes)}</span>
+                                {task.priority === 'high' && (
+                                  <span className="px-1.5 py-0 rounded-full text-[9px] font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400">
+                                    HIGH
+                                  </span>
+                                )}
+                                {task.priority === 'low' && (
+                                  <span className="px-1.5 py-0 rounded-full text-[9px] font-bold bg-sky-500/15 text-sky-600 dark:text-sky-400">
+                                    LOW
+                                  </span>
+                                )}
                                 {task.loggedMinutes ? (
                                   <span className="text-emerald-600 dark:text-emerald-400">
                                     · Logged {formatDurationShort(task.loggedMinutes)}
