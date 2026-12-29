@@ -4,6 +4,11 @@ import { idbSet, STORE_TIMELOGS } from './indexedDbStorage';
 const TIMELOG_STORAGE_PREFIX = 'chronolog_act_';
 const SUBJECTS_STORAGE_KEY = 'chronolog_subjects';
 const PROFILE_STORAGE_KEY = 'chronolog_profile';
+const dayActivityCache = new Map<string, { raw: string; activities: Activity[] }>();
+
+export function clearDayActivityCache(): void {
+  dayActivityCache.clear();
+}
 
 export function getTodayDateString(targetDate?: Date): string {
   const dObj = targetDate || new Date();
@@ -65,8 +70,15 @@ export function loadDayActivities(dateStr: string): Activity[] {
   try {
     const raw = localStorage.getItem(`${TIMELOG_STORAGE_PREFIX}${dateStr}`);
     if (raw) {
-      return JSON.parse(raw);
+      const cached = dayActivityCache.get(dateStr);
+      if (cached && cached.raw === raw) {
+        return cached.activities;
+      }
+      const parsed: Activity[] = JSON.parse(raw);
+      dayActivityCache.set(dateStr, { raw, activities: parsed });
+      return parsed;
     }
+    dayActivityCache.delete(dateStr);
   } catch (err) {
     console.warn('Failed reading day activities', err);
   }
@@ -75,15 +87,15 @@ export function loadDayActivities(dateStr: string): Activity[] {
 }
 
 export function saveDayActivities(dateStr: string, activities: Activity[]): void {
+  const sorted = [...activities].sort((a, b) => a.startMinute - b.startMinute);
   try {
-    // Sort chronologically
-    const sorted = [...activities].sort((a, b) => a.startMinute - b.startMinute);
-    localStorage.setItem(`${TIMELOG_STORAGE_PREFIX}${dateStr}`, JSON.stringify(sorted));
+    const raw = JSON.stringify(sorted);
+    localStorage.setItem(`${TIMELOG_STORAGE_PREFIX}${dateStr}`, raw);
+    dayActivityCache.set(dateStr, { raw, activities: sorted });
     // Persist to unlimited IndexedDB engine asynchronously
     idbSet(STORE_TIMELOGS, { date: dateStr, activities: sorted }).catch(() => {});
   } catch (err) {
     console.warn('Failed saving day activities to localStorage (persisting directly to IndexedDB)', err);
-    const sorted = [...activities].sort((a, b) => a.startMinute - b.startMinute);
     idbSet(STORE_TIMELOGS, { date: dateStr, activities: sorted }).catch(() => {});
   }
 }

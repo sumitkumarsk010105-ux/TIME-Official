@@ -20,6 +20,7 @@ import {
   loadMonthData,
   saveMonthData,
   buildCopiedHabits,
+  clearMonthMemoryCache,
 } from './utils/storage';
 import {
   getTodayDateString,
@@ -31,7 +32,9 @@ import {
   saveTimeDiaryProfile,
   splitActivity,
   mergeActivities,
+  clearDayActivityCache,
 } from './utils/timelogStorage';
+import { clearWorkspaceIndexedDb } from './utils/indexedDbStorage';
 import { SvgPatterns } from './components/SvgPatterns';
 import { TimeLogo } from './components/TimeLogo';
 import { Header, ActiveAppMode, ChronoTab } from './components/Header';
@@ -47,6 +50,14 @@ import { AddHabitModal } from './components/AddHabitModal';
 import { SecurityLockScreen } from './components/SecurityLockScreen';
 import { SecuritySettingsModal, SecurityConfig } from './components/SecuritySettingsModal';
 import { apiSyncUserData, apiGetUserData } from './utils/localSync';
+import {
+  cloudGetCurrentUser,
+  cloudLogout,
+  cloudPullWorkspace,
+  cloudPushWorkspace,
+  type CloudWorkspacePayload,
+} from './utils/cloudSync';
+import { isCloudSyncConfigured } from './utils/supabaseClient';
 import { isLocalDesktopRuntime } from './utils/runtimeEnv';
 import { isBackupRestoring, lastRestoreTime, RESTORE_REVISION_KEY, runDailyBackup } from './utils/localBackups';
 import {
@@ -81,13 +92,14 @@ const PrintableReport = React.lazy(() =>
   import('./components/PrintableReport').then((m) => ({ default: m.PrintableReport }))
 );
 
-// ChronoInk Time Diary Components (lazy loaded so Habit Tracker loads instantly)
-const TimelineView = React.lazy(() =>
-  import('./components/timelog/TimelineView').then((m) => ({ default: m.TimelineView }))
-);
-const ChronoAnalytics = React.lazy(() =>
-  import('./components/timelog/ChronoAnalytics').then((m) => ({ default: m.ChronoAnalytics }))
-);
+// ChronoInk Time Diary Components (lazy loaded so Habit Tracker loads instantly, preloaded once in Chrono mode)
+const loadTimelineView = () =>
+  import('./components/timelog/TimelineView').then((m) => ({ default: m.TimelineView }));
+const loadChronoAnalytics = () =>
+  import('./components/timelog/ChronoAnalytics').then((m) => ({ default: m.ChronoAnalytics }));
+
+const TimelineView = React.lazy(loadTimelineView);
+const ChronoAnalytics = React.lazy(loadChronoAnalytics);
 const ActivityEditorModal = React.lazy(() =>
   import('./components/timelog/ActivityEditorModal').then((m) => ({ default: m.ActivityEditorModal }))
 );
@@ -785,6 +797,15 @@ export const App: React.FC = () => {
   // 2. CHRONOINK (24H TIME DIARY) STATE
   // ==========================================
   const [chronoTab, setChronoTab] = useState<ChronoTab>('timelog');
+
+  useEffect(() => {
+    if (appMode !== 'chrono') return;
+    if (chronoTab === 'timelog') {
+      void loadChronoAnalytics();
+    } else {
+      void loadTimelineView();
+    }
+  }, [appMode, chronoTab]);
   const [chronoActivities, setChronoActivities] = useState<Activity[]>([]);
   const [customSubjects, setCustomSubjects] = useState<CustomSubject[]>(() => loadCustomSubjects());
   const [chronoProfile, setChronoProfile] = useState<TimeDiaryProfile>(() => loadTimeDiaryProfile());
@@ -923,7 +944,46 @@ export const App: React.FC = () => {
     });
   };
 
+  // Private Local Database + Optional Supabase Cloud Sync
+  const lastSyncTimestampRef = useRef<number>(lastRestoreTime());
+  const isSyncingRef = useRef<boolean>(false);
+
+  const clearLocalWorkspaceCache = useCallback(() => {
+    try {
+      const keysToRemove: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (
+          k &&
+          (k.startsWith('radial_journal_') ||
+            k.startsWith('chronolog_act_') ||
+            k === 'chronolog_subjects' ||
+            k === 'chronolog_profile')
+        ) {
+          keysToRemove.push(k);
+        }
+      }
+      keysToRemove.forEach((k) => localStorage.removeItem(k));
+    } catch {
+      // ignore
+    }
+    clearMonthMemoryCache();
+    clearDayActivityCache();
+    void clearWorkspaceIndexedDb();
+    lastSyncTimestampRef.current = 0;
+    setHabits([]);
+    setLogs({});
+    setDeadlines([]);
+    setWeeklyTasks([]);
+    setChronoActivities([]);
+    setCustomSubjects([]);
+  }, []);
+
   const handleSignOut = () => {
+    if (user.isCloud) {
+      void cloudLogout();
+      clearLocalWorkspaceCache();
+    }
     const guest: UserProfile = {
       id: 'guest-user',
       username: 'Guest Traveler',
@@ -937,50 +997,104 @@ export const App: React.FC = () => {
     }
   };
 
-  // 100% Private Local Database Sync
-  const lastSyncTimestampRef = useRef<number>(lastRestoreTime());
-  const isSyncingRef = useRef<boolean>(false);
+  const buildWorkspacePayload = useCallback((): CloudWorkspacePayload => {
+    const allMonthKeys: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('radial_journal_')) {
+        allMonthKeys.push(k.replace('radial_journal_', ''));
+      }
+    }
+    const monthsData: Record<string, any> = {};
+    allMonthKeys.forEach((mk) => {
+      monthsData[mk] = loadMonthData(mk);
+    });
+    monthsData[monthKey] = { habits, logs, deadlines, weeklyTasks };
 
-  // Sync to local database
+    const timelogData: Record<string, any[]> = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('chronolog_act_')) {
+        const dateStr = k.replace('chronolog_act_', '');
+        timelogData[dateStr] = loadDayActivities(dateStr);
+      }
+    }
+    timelogData[chronoDate] = chronoActivities;
+
+    return {
+      monthsData,
+      habits,
+      logs,
+      deadlines,
+      weeklyTasks,
+      timelog_activities: timelogData,
+      customSubjects,
+      profile: chronoProfile,
+      dailyTargets,
+      targetsPrompted: hasCompletedTargetSetup(targetScope),
+    };
+  }, [targetScope, dailyTargets, monthKey, habits, logs, deadlines, weeklyTasks, chronoDate, chronoActivities, customSubjects, chronoProfile]);
+
+  const applyWorkspacePayload = useCallback(
+    (sData: any, scopeOverride?: string) => {
+      const effectiveScope = scopeOverride || targetScope;
+      if (sData.monthsData) {
+        Object.entries(sData.monthsData).forEach(([mKey, mVal]: [string, any]) => {
+          if (mVal) saveMonthData(mKey, mVal);
+        });
+        if (sData.monthsData[monthKey]) {
+          const m = sData.monthsData[monthKey];
+          setHabits(m.habits || []);
+          setLogs(m.logs || {});
+          setDeadlines(m.deadlines || []);
+          setWeeklyTasks(m.weeklyTasks || []);
+        }
+      } else if (sData.habits) {
+        setHabits(sData.habits || []);
+        setLogs(sData.logs || {});
+        setDeadlines(sData.deadlines || []);
+        setWeeklyTasks(sData.weeklyTasks || []);
+      }
+      if (sData.timelog_activities && typeof sData.timelog_activities === 'object') {
+        Object.entries(sData.timelog_activities).forEach(([dateStr, acts]: [string, any]) => {
+          if (Array.isArray(acts)) saveDayActivities(dateStr, acts);
+        });
+        if (sData.timelog_activities[chronoDate]) {
+          setChronoActivities(sData.timelog_activities[chronoDate]);
+        }
+      }
+      if (sData.customSubjects) {
+        setCustomSubjects(sData.customSubjects);
+        saveCustomSubjects(sData.customSubjects);
+      }
+      if (sData.profile) {
+        setChronoProfile(sData.profile);
+      }
+      if (sData.dailyTargets) {
+        const syncedTargets = saveDailyTargets(sData.dailyTargets, effectiveScope);
+        setDailyTargets(syncedTargets);
+        setIsTargetSetupOpen(false);
+      } else if (sData.targetsPrompted) {
+        markTargetSetupCompleted(effectiveScope);
+        setIsTargetSetupOpen(false);
+      }
+    },
+    [targetScope, monthKey, chronoDate]
+  );
+
+  // Sync to local database (desktop) or Supabase cloud
   const syncToLocalDb = useCallback(async () => {
-    if (!isLocalDesktopRuntime() || user.isGuest || !user.username || isBackupRestoring()) return;
+    if (user.isGuest || !user.username || isBackupRestoring()) return;
     try {
-      const allMonthKeys: string[] = [];
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i);
-        if (k && k.startsWith('radial_journal_')) {
-          allMonthKeys.push(k.replace('radial_journal_', ''));
+      const payload = buildWorkspacePayload();
+      if (user.isCloud && isCloudSyncConfigured()) {
+        const res = await cloudPushWorkspace(user.id, user.username, payload);
+        if (res.success && res.updatedAt) {
+          lastSyncTimestampRef.current = res.updatedAt;
         }
+        return;
       }
-      const monthsData: Record<string, any> = {};
-      allMonthKeys.forEach((mk) => {
-        monthsData[mk] = loadMonthData(mk);
-      });
-      monthsData[monthKey] = { habits, logs, deadlines, weeklyTasks };
-
-      const timelogData: Record<string, any[]> = {};
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i);
-        if (k && k.startsWith('chronolog_act_')) {
-          const dateStr = k.replace('chronolog_act_', '');
-          timelogData[dateStr] = loadDayActivities(dateStr);
-        }
-      }
-      timelogData[chronoDate] = chronoActivities;
-
-      const payload = {
-        monthsData,
-        habits,
-        logs,
-        deadlines,
-        weeklyTasks,
-        timelog_activities: timelogData,
-        customSubjects,
-        profile: chronoProfile,
-        dailyTargets,
-        targetsPrompted: hasCompletedTargetSetup(targetScope),
-      };
-
+      if (!isLocalDesktopRuntime()) return;
       const res = await apiSyncUserData(user.username, payload as any);
       if (res.success && res.lastUpdated) {
         lastSyncTimestampRef.current = res.lastUpdated;
@@ -988,52 +1102,30 @@ export const App: React.FC = () => {
     } catch {
       // offline / quiet
     }
-  }, [user, targetScope, dailyTargets, monthKey, habits, logs, deadlines, weeklyTasks, chronoDate, chronoActivities, customSubjects, chronoProfile]);
+  }, [user, buildWorkspacePayload]);
 
-  // Pull from local database
+  // Pull from local database (desktop) or Supabase cloud
   const pullFromLocalDb = useCallback(async () => {
-    if (!isLocalDesktopRuntime() || user.isGuest || !user.username || isSyncingRef.current || isBackupRestoring()) return;
+    if (user.isGuest || !user.username || isSyncingRef.current || isBackupRestoring()) return;
     try {
       isSyncingRef.current = true;
+      if (user.isCloud && isCloudSyncConfigured()) {
+        const res = await cloudPullWorkspace(user.id);
+        if (isBackupRestoring()) return;
+        if (res.success && res.data && res.updatedAt && res.updatedAt > lastSyncTimestampRef.current) {
+          lastSyncTimestampRef.current = res.updatedAt;
+          applyWorkspacePayload(res.data);
+        }
+        return;
+      }
+      if (!isLocalDesktopRuntime()) return;
       const res = await apiGetUserData(user.username);
       if (isBackupRestoring()) return;
       if (res.success && res.data) {
         const sData: any = res.data;
         if (sData.lastUpdated && sData.lastUpdated > lastSyncTimestampRef.current) {
           lastSyncTimestampRef.current = sData.lastUpdated;
-          if (sData.monthsData) {
-            Object.entries(sData.monthsData).forEach(([mKey, mVal]: [string, any]) => {
-              if (mVal) saveMonthData(mKey, mVal);
-            });
-            if (sData.monthsData[monthKey]) {
-              const m = sData.monthsData[monthKey];
-              setHabits(m.habits || []);
-              setLogs(m.logs || {});
-              setDeadlines(m.deadlines || []);
-              setWeeklyTasks(m.weeklyTasks || []);
-            }
-          } else if (sData.habits) {
-            setHabits(sData.habits || []);
-            setLogs(sData.logs || {});
-            setDeadlines(sData.deadlines || []);
-            setWeeklyTasks(sData.weeklyTasks || []);
-          }
-          if (sData.timelog_activities && sData.timelog_activities[chronoDate]) {
-            setChronoActivities(sData.timelog_activities[chronoDate]);
-            saveDayActivities(chronoDate, sData.timelog_activities[chronoDate]);
-          }
-          if (sData.customSubjects) {
-            setCustomSubjects(sData.customSubjects);
-            saveCustomSubjects(sData.customSubjects);
-          }
-          if (sData.dailyTargets) {
-            const syncedTargets = saveDailyTargets(sData.dailyTargets, targetScope);
-            setDailyTargets(syncedTargets);
-            setIsTargetSetupOpen(false);
-          } else if (sData.targetsPrompted) {
-            markTargetSetupCompleted(targetScope);
-            setIsTargetSetupOpen(false);
-          }
+          applyWorkspacePayload(sData);
         }
       }
     } catch {
@@ -1041,24 +1133,57 @@ export const App: React.FC = () => {
     } finally {
       isSyncingRef.current = false;
     }
-  }, [user, targetScope, monthKey, chronoDate]);
+  }, [user, applyWorkspacePayload]);
+
+  // Restore active Supabase session on startup (if configured)
+  useEffect(() => {
+    if (!isCloudSyncConfigured()) return;
+    let active = true;
+    cloudGetCurrentUser().then((cloudUser) => {
+      if (!active || !cloudUser) return;
+      setUser(cloudUser);
+      try {
+        localStorage.setItem('radial_auth_user', JSON.stringify(cloudUser));
+      } catch {
+        // ignore
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Periodic polling for multi-device sync
   useEffect(() => {
-    if (!isLocalDesktopRuntime() || user.isGuest) return;
+    if (user.isGuest) return;
+    if (!user.isCloud && !isLocalDesktopRuntime()) return;
     pullFromLocalDb();
-    const interval = setInterval(pullFromLocalDb, 3500);
-    return () => clearInterval(interval);
-  }, [user.isGuest, user.username, pullFromLocalDb]);
+    const intervalMs = user.isCloud ? 15000 : 3500;
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        pullFromLocalDb();
+      }
+    }, intervalMs);
+    const onFocusOrOnline = () => pullFromLocalDb();
+    window.addEventListener('focus', onFocusOrOnline);
+    window.addEventListener('online', onFocusOrOnline);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', onFocusOrOnline);
+      window.removeEventListener('online', onFocusOrOnline);
+    };
+  }, [user.isGuest, user.isCloud, user.username, pullFromLocalDb]);
 
-  // Debounced auto-sync to local database on data change
+  // Debounced auto-sync to local DB or Supabase cloud on data change
   useEffect(() => {
-    if (!isLocalDesktopRuntime() || user.isGuest) return;
+    if (user.isGuest) return;
+    if (!user.isCloud && !isLocalDesktopRuntime()) return;
+    const delayMs = user.isCloud ? 1200 : 600;
     const timer = setTimeout(() => {
       syncToLocalDb();
-    }, 600);
+    }, delayMs);
     return () => clearTimeout(timer);
-  }, [habits, logs, deadlines, weeklyTasks, monthSyncNonce, chronoActivities, customSubjects, chronoProfile, syncToLocalDb, user.isGuest]);
+  }, [habits, logs, deadlines, weeklyTasks, monthSyncNonce, chronoActivities, customSubjects, chronoProfile, dailyTargets, syncToLocalDb, user.isGuest, user.isCloud]);
 
   // Automated End-of-Month & Smart Catch-Up Email Report Scheduler
   useEffect(() => {
@@ -1425,44 +1550,18 @@ export const App: React.FC = () => {
           <AuthModal
             isOpen={isAuthModalOpen}
             onClose={() => setIsAuthModalOpen(false)}
+            getCurrentWorkspacePayload={buildWorkspacePayload}
             onLoginSuccess={(newAuthUser, initialData) => {
               const nextScope = getTargetUserScope(newAuthUser, isLocalDesktopRuntime());
+              if (newAuthUser.isCloud && newAuthUser.id !== user.id) {
+                clearLocalWorkspaceCache();
+              }
               setUser(newAuthUser);
               if (initialData) {
-                if (initialData.monthsData) {
-                  Object.entries(initialData.monthsData).forEach(([mKey, mVal]: [string, any]) => {
-                    if (mVal) saveMonthData(mKey, mVal);
-                  });
-                  if (initialData.monthsData[monthKey]) {
-                    const m = initialData.monthsData[monthKey];
-                    setHabits(m.habits || []);
-                    setLogs(m.logs || {});
-                    setDeadlines(m.deadlines || []);
-                    setWeeklyTasks(m.weeklyTasks || []);
-                  }
-                } else if (initialData.habits) {
-                  setHabits(initialData.habits || []);
-                  setLogs(initialData.logs || {});
-                  setDeadlines(initialData.deadlines || []);
-                  setWeeklyTasks(initialData.weeklyTasks || []);
+                if (initialData.lastUpdated) {
+                  lastSyncTimestampRef.current = initialData.lastUpdated;
                 }
-                if (initialData.timelog_activities && initialData.timelog_activities[chronoDate]) {
-                  setChronoActivities(initialData.timelog_activities[chronoDate]);
-                  saveDayActivities(chronoDate, initialData.timelog_activities[chronoDate]);
-                }
-                if (initialData.customSubjects) {
-                  setCustomSubjects(initialData.customSubjects);
-                  saveCustomSubjects(initialData.customSubjects);
-                }
-                if (initialData.dailyTargets) {
-                  const loaded = saveDailyTargets(initialData.dailyTargets, nextScope);
-                  setDailyTargets(loaded);
-                  if (hasAnyConfiguredTarget(loaded) || initialData.targetsPrompted) {
-                    markTargetSetupCompleted(nextScope);
-                  }
-                } else if (initialData.targetsPrompted) {
-                  markTargetSetupCompleted(nextScope);
-                }
+                applyWorkspacePayload(initialData, nextScope);
               }
             }}
           />

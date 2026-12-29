@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
-import { X, KeyRound, User, Sparkles, CheckSquare, Square, Loader2, ShieldCheck } from 'lucide-react';
+import { X, KeyRound, User, Sparkles, CheckSquare, Square, Loader2, ShieldCheck, Cloud } from 'lucide-react';
 import { UserProfile } from '../types';
 import { apiLogin, apiRegister } from '../utils/localSync';
+import { cloudLogin, cloudRegister, type CloudWorkspacePayload } from '../utils/cloudSync';
+import { isCloudSyncConfigured } from '../utils/supabaseClient';
 import { isLocalDesktopRuntime } from '../utils/runtimeEnv';
 import { useModalKeyboard } from '../utils/useModalKeyboard';
 import { TimeLogo } from './TimeLogo';
@@ -10,14 +12,18 @@ interface AuthModalProps {
   isOpen: boolean;
   onClose: () => void;
   onLoginSuccess: (user: UserProfile, initialData?: any) => void;
+  getCurrentWorkspacePayload?: () => CloudWorkspacePayload;
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({
   isOpen,
   onClose,
   onLoginSuccess,
+  getCurrentWorkspacePayload,
 }) => {
   const isDesktopLocal = import.meta.env.VITE_PUBLIC_WEB !== 'true' && isLocalDesktopRuntime();
+  const isCloudAvailable = isCloudSyncConfigured();
+  const showAuthForm = isCloudAvailable || isDesktopLocal;
   const [tab, setTab] = useState<'signin' | 'register'>('signin');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -88,7 +94,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setErrorMessage('');
 
     if (!username.trim()) {
-      setErrorMessage('Please enter a username');
+      setErrorMessage(isCloudAvailable ? 'Please enter your email or username' : 'Please enter a username');
       return;
     }
 
@@ -108,6 +114,37 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       if (password !== confirmPassword) {
         setIsLoading(false);
         setErrorMessage('Passwords do not match');
+        return;
+      }
+
+      if (isCloudAvailable) {
+        const initialPayload = getCurrentWorkspacePayload ? getCurrentWorkspacePayload() : undefined;
+        const res = await cloudRegister(username.trim(), password, initialPayload);
+        setIsLoading(false);
+
+        if (!res.success) {
+          setErrorMessage(res.error || 'Cloud registration failed');
+          return;
+        }
+
+        if (res.needsEmailConfirmation) {
+          setSuccessToast('Account created! Please check your email to confirm, then sign in.');
+          setTab('signin');
+          return;
+        }
+
+        const newUser: UserProfile = res.user!;
+        try {
+          localStorage.setItem('radial_auth_user', JSON.stringify(newUser));
+        } catch {
+          // ignore
+        }
+
+        setSuccessToast('Cloud account created! Your workspace will now sync across all devices.');
+        setTimeout(() => {
+          onLoginSuccess(newUser, res.data);
+          onClose();
+        }, 600);
         return;
       }
 
@@ -138,6 +175,30 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       }, 600);
     } else {
       // Sign in
+      if (isCloudAvailable) {
+        const res = await cloudLogin(username.trim(), password);
+        setIsLoading(false);
+
+        if (!res.success || !res.user) {
+          setErrorMessage(res.error || 'Invalid email/username or password');
+          return;
+        }
+
+        const existingUser: UserProfile = res.user;
+        try {
+          localStorage.setItem('radial_auth_user', JSON.stringify(existingUser));
+        } catch {
+          // ignore
+        }
+
+        setSuccessToast(`Welcome back, ${existingUser.username}! Synced from Cloud.`);
+        setTimeout(() => {
+          onLoginSuccess(existingUser, res.data || undefined);
+          onClose();
+        }, 500);
+        return;
+      }
+
       const res = await apiLogin(username.trim(), password);
       setIsLoading(false);
 
@@ -183,14 +244,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </div>
             <div>
               <h2 className="font-serif text-lg font-bold text-ink-primary dark:text-ink-darkprimary">
-                {!isDesktopLocal
+                {!showAuthForm
                   ? 'Local Device Profile'
                   : tab === 'signin'
                   ? 'Sign In to TIME'
                   : 'Create an Account'}
               </h2>
               <p className="text-xs text-ink-secondary dark:text-ink-darksecondary">
-                {!isDesktopLocal
+                {isCloudAvailable
+                  ? 'Cross-device cloud sync (offline-friendly)'
+                  : !isDesktopLocal
                   ? 'Isolated on-device storage · Zero server sync'
                   : 'Private local database sync on this computer'}
               </p>
@@ -205,7 +268,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </button>
         </div>
 
-        {!isDesktopLocal ? (
+        {!showAuthForm ? (
           <form onSubmit={handleSavePublicLocalProfile} className="p-6 space-y-4">
             <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 space-y-1">
               <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
@@ -285,27 +348,39 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
         {/* Scrollable Form Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-4">
-          {/* Quick Demo/Admin Login button */}
-          <div className="p-3.5 rounded-xl bg-gradient-to-r from-sky-500/10 via-sky-500/5 to-cyan-500/10 border border-sky-500/20">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-xs font-semibold text-sky-700 dark:text-sky-400 flex items-center gap-1.5">
-                  <Sparkles className="w-4 h-4 text-sky-500" />
-                  Instant Demo Access
-                </p>
-                <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">
-                  Explore full features, multi-chart cascade & cloud demo
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={handleAdminSignIn}
-                className="px-3 py-1.5 text-xs font-semibold text-white bg-sky-600 hover:bg-sky-500 dark:bg-sky-500 dark:hover:bg-sky-400 dark:text-zinc-950 rounded-lg shadow-sm transition-all active:scale-95 flex-shrink-0"
-              >
-                1-Click Admin Sign-In
-              </button>
+          {isCloudAvailable ? (
+            <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25">
+              <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+                <Cloud className="w-4 h-4" />
+                Cross-Device Cloud Sync Active
+              </p>
+              <p className="text-xs text-ink-secondary mt-1 leading-relaxed">
+                Sign in with the same email or username on your phone, tablet, or laptop to keep your habits and 24h diary automatically in sync.
+              </p>
             </div>
-          </div>
+          ) : (
+            /* Quick Demo/Admin Login button (Local Desktop only) */
+            <div className="p-3.5 rounded-xl bg-gradient-to-r from-sky-500/10 via-sky-500/5 to-cyan-500/10 border border-sky-500/20">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-xs font-semibold text-sky-700 dark:text-sky-400 flex items-center gap-1.5">
+                    <Sparkles className="w-4 h-4 text-sky-500" />
+                    Instant Demo Access
+                  </p>
+                  <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">
+                    Explore full features, multi-chart cascade & local demo
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleAdminSignIn}
+                  className="px-3 py-1.5 text-xs font-semibold text-white bg-sky-600 hover:bg-sky-500 dark:bg-sky-500 dark:hover:bg-sky-400 dark:text-zinc-950 rounded-lg shadow-sm transition-all active:scale-95 flex-shrink-0"
+                >
+                  1-Click Admin Sign-In
+                </button>
+              </div>
+            </div>
+          )}
 
           {errorMessage && (
             <div className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-xs font-medium">
@@ -322,7 +397,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <form onSubmit={handleSubmit} className="space-y-3.5">
             <div>
               <label className="block text-xs font-medium text-ink-secondary dark:text-ink-darksecondary mb-1">
-                Username
+                {isCloudAvailable ? 'Email or Username' : 'Username'}
               </label>
               <div className="relative">
                 <User className="absolute left-3 top-2.5 w-4 h-4 text-zinc-400" />
@@ -330,7 +405,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   type="text"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="e.g. leonardo_da_vinci"
+                  placeholder={isCloudAvailable ? 'e.g. you@example.com or alex_01' : 'e.g. leonardo_da_vinci'}
                   className="w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-ink-primary dark:text-ink-darkprimary focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
                   required
                 />

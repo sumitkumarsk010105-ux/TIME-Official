@@ -91,6 +91,8 @@ export interface UserProfile {
   username: string;
   isGuest: boolean;
   isAdmin?: boolean;
+  isCloud?: boolean;
+  email?: string;
 }
 
 export interface UndoItem {
