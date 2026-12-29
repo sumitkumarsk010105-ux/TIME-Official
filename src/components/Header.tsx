@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { TimeLogo } from './TimeLogo';
 import {
   ChevronLeft,
@@ -172,6 +172,26 @@ export const Header: React.FC<HeaderProps> = ({
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
   const [logoutInput, setLogoutInput] = useState('');
+  const mobileMenuRef = useRef<HTMLDivElement>(null);
+
+  // Close the 3-dot overflow panel when tapping/clicking anywhere outside it or pressing Escape
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+    const handleOutside = (event: PointerEvent) => {
+      if (mobileMenuRef.current && !mobileMenuRef.current.contains(event.target as Node)) {
+        setIsMobileMenuOpen(false);
+      }
+    };
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsMobileMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', handleOutside, true);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('pointerdown', handleOutside, true);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [isMobileMenuOpen]);
 
   const toggleTheme = () => {
     const nextDark = !isDark;
@@ -652,10 +672,10 @@ export const Header: React.FC<HeaderProps> = ({
             )}
 
             {/* Overflow Menu (3-dots) */}
-            <div className="relative">
+            <div className="relative" ref={mobileMenuRef}>
               <button
                 type="button"
-                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+                onClick={() => setIsMobileMenuOpen((prev) => !prev)}
                 className="p-2 rounded-full border border-[var(--border-paper)] bg-paper-card text-ink-secondary hover:bg-paper-hover transition-colors"
                 aria-expanded={isMobileMenuOpen}
                 title="More Options"
@@ -665,10 +685,6 @@ export const Header: React.FC<HeaderProps> = ({
 
               {isMobileMenuOpen && (
                 <>
-                  <div
-                    className="fixed inset-0 z-40"
-                    onClick={() => setIsMobileMenuOpen(false)}
-                  />
                   <div className="absolute right-0 top-full mt-1.5 w-60 max-w-[calc(100vw-2rem)] max-h-[75dvh] overflow-y-auto py-1.5 bg-paper-card border border-[var(--border-paper)] rounded-xl shadow-xl z-50 animate-in fade-in zoom-in-95 duration-100">
                     {/* Theme Picker (All 7 Light + 12 Dark themes) */}
                     <div className="px-3 py-1.5 border-b border-[var(--border-paper)]">
