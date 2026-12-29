@@ -8,6 +8,7 @@ import type { Activity } from '../../types/timelog';
 import { getTodayDateString, loadDayActivities } from '../../utils/timelogStorage';
 import type { CuratedQuote } from '../../data/quotes';
 import { QuoteBanner } from '../QuoteBanner';
+import { ConsistencyHeatmap } from './ConsistencyHeatmap';
 import {
   evaluateCategoryStatus,
   targetLabel,
@@ -1178,6 +1179,9 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
           })}
         </div>
       </div>
+
+      {/* Standalone Consistency Heatmap (easy 2-line remove if ever unwanted) */}
+      <ConsistencyHeatmap currentDate={currentDate} activities={activities} />
     </div>
   );
 });
