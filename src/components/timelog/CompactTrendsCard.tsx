@@ -124,7 +124,23 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
     computeSlotsPerBlock(isHourly ? 24 : dailyRows.length, 600, isHourly)
   );
   const trackMeasureRef = useRef<HTMLDivElement | null>(null);
-  const draggingRef = useRef(false);
+  const gestureRef = useRef<{
+    active: boolean;
+    pointerId: number | null;
+    pointerType: string;
+    startX: number;
+    startY: number;
+    axis: 'none' | 'x' | 'y';
+    moved: boolean;
+  }>({
+    active: false,
+    pointerId: null,
+    pointerType: '',
+    startX: 0,
+    startY: 0,
+    axis: 'none',
+    moved: false,
+  });
   const rafMoveRef = useRef<number | null>(null);
   const totalCount = isHourly ? hourlyRows.length : dailyRows.length;
 
@@ -366,19 +382,19 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
                 {/* Right Track Column (single shared coordinate space for all 4 rows, axis & indicator) */}
                 <div
                   ref={bIdx === 0 ? trackMeasureRef : undefined}
-                  className="relative flex-1 min-w-0 touch-none cursor-crosshair"
+                  className="relative flex-1 min-w-0 touch-pan-y cursor-crosshair"
                   onPointerDown={(e) => {
-                    draggingRef.current = true;
-                    e.currentTarget.setPointerCapture(e.pointerId);
-                    updateIndexFromBlockPointer(
-                      e.clientX,
-                      e.currentTarget,
-                      block.start,
-                      block.items.length
-                    );
-                  }}
-                  onPointerMove={(e) => {
-                    if (draggingRef.current || e.pointerType === 'mouse') {
+                    gestureRef.current = {
+                      active: true,
+                      pointerId: e.pointerId,
+                      pointerType: e.pointerType,
+                      startX: e.clientX,
+                      startY: e.clientY,
+                      axis: e.pointerType === 'mouse' ? 'x' : 'none',
+                      moved: false,
+                    };
+                    if (e.pointerType === 'mouse') {
+                      e.currentTarget.setPointerCapture(e.pointerId);
                       updateIndexFromBlockPointer(
                         e.clientX,
                         e.currentTarget,
@@ -387,11 +403,75 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
                       );
                     }
                   }}
-                  onPointerUp={() => {
-                    draggingRef.current = false;
+                  onPointerMove={(e) => {
+                    if (e.pointerType === 'mouse') {
+                      updateIndexFromBlockPointer(
+                        e.clientX,
+                        e.currentTarget,
+                        block.start,
+                        block.items.length
+                      );
+                      return;
+                    }
+                    const g = gestureRef.current;
+                    if (!g.active || g.pointerId !== e.pointerId || g.axis === 'y') return;
+
+                    if (g.axis === 'none') {
+                      const dx = e.clientX - g.startX;
+                      const dy = e.clientY - g.startY;
+                      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+                      if (Math.abs(dx) > Math.abs(dy)) {
+                        g.axis = 'x';
+                        g.moved = true;
+                        try {
+                          e.currentTarget.setPointerCapture(e.pointerId);
+                        } catch {
+                          // ignore if browser already released pointer
+                        }
+                      } else {
+                        g.axis = 'y';
+                        return;
+                      }
+                    }
+
+                    updateIndexFromBlockPointer(
+                      e.clientX,
+                      e.currentTarget,
+                      block.start,
+                      block.items.length
+                    );
                   }}
-                  onPointerCancel={() => {
-                    draggingRef.current = false;
+                  onPointerUp={(e) => {
+                    const g = gestureRef.current;
+                    if (
+                      g.active &&
+                      g.pointerId === e.pointerId &&
+                      e.pointerType !== 'mouse' &&
+                      g.axis === 'none' &&
+                      !g.moved
+                    ) {
+                      updateIndexFromBlockPointer(
+                        e.clientX,
+                        e.currentTarget,
+                        block.start,
+                        block.items.length
+                      );
+                    }
+                    if (g.pointerId === e.pointerId) {
+                      g.active = false;
+                      g.pointerId = null;
+                      g.axis = 'none';
+                      g.moved = false;
+                    }
+                  }}
+                  onPointerCancel={(e) => {
+                    const g = gestureRef.current;
+                    if (g.pointerId === e.pointerId) {
+                      g.active = false;
+                      g.pointerId = null;
+                      g.axis = 'none';
+                      g.moved = false;
+                    }
                   }}
                 >
                   {/* Shared Thin Vertical Selection Indicator across all 4 tracks & axis */}
