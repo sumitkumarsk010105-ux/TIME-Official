@@ -121,15 +121,15 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
   const [rightTab, setRightTab] = useState<'todo' | 'goals'>('todo');
   const [planDate, setPlanDate] = useState<string>(todayStr);
   const [newTaskTitle, setNewTaskTitle] = useState('');
-  const [newTaskCategory, setNewTaskCategory] = useState<CategoryId>('prod');
   const [newTaskPriority, setNewTaskPriority] = useState<TaskPriority>('medium');
   const [newTaskMinutes, setNewTaskMinutes] = useState<number>(45);
 
-  // --- Long-Term Goals (Days / Months / Years) ---
+  // --- Long-Term Goals (Days / Months / Years OR Exact Calendar Date) ---
   const [newGoalTitle, setNewGoalTitle] = useState('');
-  const [newGoalCategory, setNewGoalCategory] = useState<CategoryId>('prod');
+  const [newGoalMode, setNewGoalMode] = useState<'duration' | 'date'>('duration');
   const [newGoalAmount, setNewGoalAmount] = useState<number>(30);
   const [newGoalUnit, setNewGoalUnit] = useState<GoalUnit>('days');
+  const [newGoalTargetDate, setNewGoalTargetDate] = useState<string>(() => shiftDateString(todayStr, 30));
 
   // --- Card 3: Focus Calculator state ---
   const [calcSessions, setCalcSessions] = useState<number>(2);
@@ -365,7 +365,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
       id: `plan-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       date: planDate,
       title: trimmed,
-      category: newTaskCategory,
+      category: selectedCategory,
       priority: newTaskPriority,
       estimatedMinutes: Math.max(5, Math.min(480, newTaskMinutes || 45)),
       completed: false,
@@ -440,20 +440,23 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // --- Long-Term Goal Handlers (Days / Months / Years) ---
+  // --- Long-Term Goal Handlers (Days / Months / Years OR Exact Date) ---
   const handleAddGoal = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = newGoalTitle.trim();
     if (!trimmed) return;
-    const safeAmount = Math.max(1, Math.min(3650, Math.round(newGoalAmount || 1)));
-    const targetDate = computeTargetDateFromDuration(todayStr, safeAmount, newGoalUnit);
+    const targetDate =
+      newGoalMode === 'date' && newGoalTargetDate
+        ? newGoalTargetDate
+        : computeTargetDateFromDuration(todayStr, Math.max(1, Math.min(3650, Math.round(newGoalAmount || 1))), newGoalUnit);
+    const daysSpan = Math.max(1, computeDaysRemaining(targetDate, todayStr));
     const nowIso = new Date().toISOString();
     const nextGoal: GoalItem = {
       id: `goal-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       title: trimmed,
-      category: newGoalCategory,
-      durationAmount: safeAmount,
-      durationUnit: newGoalUnit,
+      category: selectedCategory,
+      durationAmount: newGoalMode === 'date' ? daysSpan : Math.max(1, Math.min(3650, Math.round(newGoalAmount || 1))),
+      durationUnit: newGoalMode === 'date' ? 'days' : newGoalUnit,
       startDate: todayStr,
       targetDate,
       progress: 0,
@@ -799,7 +802,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
               </div>
 
               {rightTab === 'todo' ? (
-                <div className="flex items-center gap-1.5 flex-wrap">
+                <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => setPlanDate(todayStr)}
@@ -822,19 +825,10 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                   >
                     Tomorrow
                   </button>
-                  <input
-                    type="date"
-                    value={planDate}
-                    onChange={(e) => {
-                      if (e.target.value) setPlanDate(e.target.value);
-                    }}
-                    aria-label="Select plan date"
-                    className="px-2 py-1 rounded-lg text-xs font-mono border border-[var(--border-paper)] bg-transparent text-ink-primary focus:outline-none focus:ring-2 focus:ring-amber-500/40"
-                  />
                 </div>
               ) : (
                 <span className="text-[11px] font-mono text-ink-secondary">
-                  Days · Months · Years countdown
+                  Duration or exact calendar date
                 </span>
               )}
             </div>
@@ -863,20 +857,9 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                   />
                   <div className="flex items-center flex-wrap gap-2">
                     <select
-                      value={newTaskCategory}
-                      onChange={(e) => setNewTaskCategory(e.target.value as CategoryId)}
-                      className="px-2.5 py-2 text-xs font-sans rounded-xl border border-[var(--border-paper)] bg-paper-card text-ink-primary focus:outline-none"
-                    >
-                      {CATEGORY_ORDER.map((id) => (
-                        <option key={id} value={id}>
-                          {CATEGORIES[id].name}
-                        </option>
-                      ))}
-                    </select>
-                    <select
                       value={newTaskPriority}
                       onChange={(e) => setNewTaskPriority(e.target.value as TaskPriority)}
-                      className="px-2 py-2 text-xs font-sans rounded-xl border border-[var(--border-paper)] bg-paper-card text-ink-primary focus:outline-none"
+                      className="px-2.5 py-2 text-xs font-sans rounded-xl border border-[var(--border-paper)] bg-paper-card text-ink-primary focus:outline-none"
                       aria-label="Task priority"
                     >
                       <option value="high">High</option>
@@ -910,7 +893,6 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                 ) : (
                   <div className="space-y-2 max-h-72 overflow-y-auto pr-0.5">
                     {currentPlanTasks.map((task) => {
-                      const cat = CATEGORIES[task.category] || CATEGORIES.prod;
                       return (
                         <div
                           key={task.id}
@@ -939,14 +921,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                                 {task.title}
                               </p>
                               <div className="flex items-center gap-2 text-[11px] font-mono text-ink-secondary">
-                                <span className="inline-flex items-center gap-1">
-                                  <span
-                                    className="w-2 h-2 rounded-full"
-                                    style={{ backgroundColor: cat.color }}
-                                  />
-                                  {cat.name}
-                                </span>
-                                <span>· {formatDurationShort(task.estimatedMinutes)}</span>
+                                <span>{formatDurationShort(task.estimatedMinutes)}</span>
                                 {task.priority === 'high' && (
                                   <span className="px-1.5 py-0 rounded-full text-[9px] font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400">
                                     HIGH
@@ -1005,7 +980,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
               </>
             ) : (
               <>
-                {/* Add Long-Term Goal Form (Days / Months / Years) */}
+                {/* Add Long-Term Goal Form (Days / Months / Years OR Exact Calendar Date) */}
                 <form onSubmit={handleAddGoal} className="space-y-2">
                   <input
                     type="text"
@@ -1015,35 +990,61 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                     className="w-full px-3 py-2 text-sm font-sans rounded-xl border border-[var(--border-paper)] bg-transparent text-ink-primary placeholder:text-ink-secondary/60 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
                   />
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-sans text-ink-secondary">Target in:</span>
-                    <input
-                      type="number"
-                      min={1}
-                      max={3650}
-                      value={newGoalAmount}
-                      onChange={(e) => setNewGoalAmount(Math.max(1, Number(e.target.value) || 1))}
-                      className="w-16 px-2 py-1.5 text-xs font-mono text-center rounded-xl border border-[var(--border-paper)] bg-transparent text-ink-primary focus:outline-none"
-                    />
-                    <select
-                      value={newGoalUnit}
-                      onChange={(e) => setNewGoalUnit(e.target.value as GoalUnit)}
-                      className="px-2.5 py-1.5 text-xs font-sans rounded-xl border border-[var(--border-paper)] bg-paper-card text-ink-primary focus:outline-none"
-                    >
-                      <option value="days">Days</option>
-                      <option value="months">Months</option>
-                      <option value="years">Years</option>
-                    </select>
-                    <select
-                      value={newGoalCategory}
-                      onChange={(e) => setNewGoalCategory(e.target.value as CategoryId)}
-                      className="px-2.5 py-1.5 text-xs font-sans rounded-xl border border-[var(--border-paper)] bg-paper-card text-ink-primary focus:outline-none"
-                    >
-                      {CATEGORY_ORDER.map((id) => (
-                        <option key={id} value={id}>
-                          {CATEGORIES[id].name}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="inline-flex p-0.5 rounded-lg bg-stone-200/70 dark:bg-zinc-900 border border-[var(--border-paper)]">
+                      <button
+                        type="button"
+                        onClick={() => setNewGoalMode('duration')}
+                        className={`px-2 py-1 rounded-md text-[11px] font-sans font-semibold transition-all ${
+                          newGoalMode === 'duration'
+                            ? 'bg-paper-card text-ink-primary shadow-sm'
+                            : 'text-ink-secondary'
+                        }`}
+                      >
+                        In Duration
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setNewGoalMode('date')}
+                        className={`px-2 py-1 rounded-md text-[11px] font-sans font-semibold transition-all ${
+                          newGoalMode === 'date'
+                            ? 'bg-paper-card text-ink-primary shadow-sm'
+                            : 'text-ink-secondary'
+                        }`}
+                      >
+                        Pick Date
+                      </button>
+                    </div>
+
+                    {newGoalMode === 'duration' ? (
+                      <>
+                        <input
+                          type="number"
+                          min={1}
+                          max={3650}
+                          value={newGoalAmount}
+                          onChange={(e) => setNewGoalAmount(Math.max(1, Number(e.target.value) || 1))}
+                          className="w-16 px-2 py-1.5 text-xs font-mono text-center rounded-xl border border-[var(--border-paper)] bg-transparent text-ink-primary focus:outline-none"
+                        />
+                        <select
+                          value={newGoalUnit}
+                          onChange={(e) => setNewGoalUnit(e.target.value as GoalUnit)}
+                          className="px-2.5 py-1.5 text-xs font-sans rounded-xl border border-[var(--border-paper)] bg-paper-card text-ink-primary focus:outline-none"
+                        >
+                          <option value="days">Days</option>
+                          <option value="months">Months</option>
+                          <option value="years">Years</option>
+                        </select>
+                      </>
+                    ) : (
+                      <input
+                        type="date"
+                        value={newGoalTargetDate}
+                        onChange={(e) => setNewGoalTargetDate(e.target.value)}
+                        aria-label="Goal target date"
+                        className="px-2.5 py-1.5 text-xs font-mono rounded-xl border border-[var(--border-paper)] bg-transparent text-ink-primary focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+                      />
+                    )}
+
                     <button
                       type="submit"
                       className="ml-auto px-3.5 py-1.5 rounded-xl bg-[var(--ink-primary)] text-[var(--card-paper)] text-xs font-sans font-bold flex items-center gap-1 hover:opacity-90 active:scale-95 transition-all"
@@ -1062,7 +1063,6 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                 ) : (
                   <div className="space-y-2.5 max-h-72 overflow-y-auto pr-0.5">
                     {goals.map((goal) => {
-                      const cat = CATEGORIES[goal.category] || CATEGORIES.prod;
                       const daysLeft = computeDaysRemaining(goal.targetDate, todayStr);
                       const countdownText = goal.completed
                         ? 'Completed'
@@ -1108,11 +1108,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                                   {goal.title}
                                 </p>
                                 <div className="flex items-center flex-wrap gap-1.5 mt-0.5 text-[11px] font-mono text-ink-secondary">
-                                  <span className="inline-flex items-center gap-1">
-                                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: cat.color }} />
-                                    {goal.durationAmount} {goal.durationUnit}
-                                  </span>
-                                  <span>· Due {formatToDDMMYYYY(goal.targetDate)}</span>
+                                  <span>Due {formatToDDMMYYYY(goal.targetDate)}</span>
                                   {goal.loggedMinutes ? (
                                     <span className="text-emerald-600 dark:text-emerald-400">
                                       · Logged {formatDurationShort(goal.loggedMinutes)}
