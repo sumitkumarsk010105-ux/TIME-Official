@@ -934,6 +934,9 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
         </div>
       </div>
 
+      {/* Standalone Consistency Heatmap (easy 2-line remove if ever unwanted) */}
+      <ConsistencyHeatmap currentDate={currentDate} activities={activities} />
+
       {/* ================= SECTION 2: CONSISTENCY TRENDS & SHIFTS ================= */}
       <div className="space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pb-1">
@@ -1179,9 +1182,6 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
           })}
         </div>
       </div>
-
-      {/* Standalone Consistency Heatmap (easy 2-line remove if ever unwanted) */}
-      <ConsistencyHeatmap currentDate={currentDate} activities={activities} />
     </div>
   );
 });
