@@ -13,6 +13,18 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="theme-color" content="#09090b" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <script>
+      (function() {
+        try {
+          if (localStorage.getItem('time_view_mode') === 'desktop') {
+            var vp = document.querySelector('meta[name="viewport"]');
+            if (vp) {
+              vp.setAttribute('content', 'width=1280, initial-scale=0.35, minimum-scale=0.25, maximum-scale=3.0, user-scalable=yes, viewport-fit=cover');
+            }
+          }
+        } catch (e) {}
+      })();
+    </script>
     <title>TIME</title>
     
     <!-- Local Offline Fonts bundled via @fontsource in src/main.tsx (Zero external network dependency) -->

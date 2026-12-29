@@ -19,9 +19,12 @@ import {
   Mail,
   ChevronDown,
   Check,
+  Monitor,
+  Smartphone,
 } from 'lucide-react';
 import type { UserProfile } from '../types';
 import { setSoundMuted, getSoundMuted } from '../utils/sound';
+import { getViewMode, toggleViewMode, type ViewMode } from '../utils/viewMode';
 
 export type ActiveAppMode = 'radial' | 'chrono';
 export type ChronoTab = 'timelog' | 'analytics';
@@ -89,6 +92,13 @@ export const Header: React.FC<HeaderProps> = ({
     if (typeof window === 'undefined') return false;
     return document.documentElement.classList.contains('dark');
   });
+
+  const [viewMode, setViewModeState] = useState<ViewMode>(() => getViewMode());
+
+  const handleToggleViewMode = () => {
+    const next = toggleViewMode();
+    setViewModeState(next);
+  };
 
   const LIGHT_THEMES = [
     { id: 'default', label: 'Default Light', bg: '#EEF2F6', card: '#FFFFFF' },
@@ -503,6 +513,20 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           )}
 
+          <button
+            type="button"
+            onClick={handleToggleViewMode}
+            title={viewMode === 'desktop' ? 'Switch to Mobile View' : 'Switch to Desktop View'}
+            aria-label={viewMode === 'desktop' ? 'Switch to Mobile View' : 'Switch to Desktop View'}
+            className={`p-1.5 xl:p-2 rounded-full border transition-colors ${
+              viewMode === 'desktop'
+                ? 'border-sky-500/50 bg-sky-500/10 text-sky-600 dark:text-sky-400 hover:bg-sky-500/20'
+                : 'border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 text-stone-500 hover:text-stone-900 dark:hover:text-stone-100'
+            }`}
+          >
+            {viewMode === 'desktop' ? <Smartphone className="w-4 h-4" /> : <Monitor className="w-4 h-4" />}
+          </button>
+
           {onOpenSecuritySettings && (
             <button
               type="button"
@@ -703,6 +727,21 @@ export const Header: React.FC<HeaderProps> = ({
                         <span>Monthly Email Reports</span>
                       </button>
                     )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleToggleViewMode();
+                        setIsMobileMenuOpen(false);
+                      }}
+                      className="w-full px-3.5 py-2 text-left text-xs font-sans flex items-center gap-2.5 hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-700 dark:text-stone-300"
+                    >
+                      {viewMode === 'desktop' ? (
+                        <Smartphone className="w-4 h-4 text-sky-500" />
+                      ) : (
+                        <Monitor className="w-4 h-4 text-sky-500" />
+                      )}
+                      <span>{viewMode === 'desktop' ? 'Mobile View' : 'Desktop View'}</span>
+                    </button>
                     {onOpenSecuritySettings && (
                       <button
                         type="button"
