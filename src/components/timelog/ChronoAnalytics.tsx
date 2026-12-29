@@ -168,6 +168,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
   dailyPlans = {},
   goals = [],
 }) => {
+  const [analyticsSubTab, setAnalyticsSubTab] = useState<'overview' | 'trends' | 'plans'>('overview');
   const [selectedPreset, setSelectedPreset] = useState<'today' | 7 | 14 | 30 | 'custom'>(7);
   const [customStartDate, setCustomStartDate] = useState(() => {
     const d = new Date(`${currentDate}T12:00:00`);
@@ -884,6 +885,33 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
         )}
       </div>
 
+      {/* Clean 3-Way Analytics Sub-Tab Switcher */}
+      <div className="inline-flex p-1 rounded-xl bg-stone-200/70 dark:bg-zinc-900 border border-[var(--border-paper)] max-w-full overflow-x-auto">
+        {(
+          [
+            ['overview', 'Overview'],
+            ['trends', 'Trends'],
+            ['plans', 'Plans & Goals'],
+          ] as const
+        ).map(([tabKey, label]) => (
+          <button
+            key={tabKey}
+            type="button"
+            onClick={() => setAnalyticsSubTab(tabKey)}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-sans whitespace-nowrap transition-all ${
+              analyticsSubTab === tabKey
+                ? 'bg-paper-card text-ink-primary shadow-sm font-bold border border-[#D2AF26]/50'
+                : 'text-ink-secondary hover:text-ink-primary font-medium'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {/* ================= TAB 1: OVERVIEW (Distribution + Heatmap) ================= */}
+      {analyticsSubTab === 'overview' && (
+      <div className="space-y-5">
       {/* ================= SECTION 1: TODAY AT A GLANCE ================= */}
       <div className="paper-card rounded-2xl p-4 sm:p-5 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-3.5">
         <div className="flex items-center justify-between flex-wrap gap-2">
@@ -942,11 +970,16 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
 
       {/* Standalone Consistency Heatmap (easy 2-line remove if ever unwanted) */}
       <ConsistencyHeatmap currentDate={currentDate} activities={activities} />
+      </div>
+      )}
 
-      {/* Standalone To-Do & Goals Summary Card (easy 2-line remove if ever unwanted) */}
-      <PlanGoalsSummaryCard dailyPlans={dailyPlans} goals={goals} />
+      {/* ================= TAB 3: PLANS & GOALS SUMMARY ================= */}
+      {analyticsSubTab === 'plans' && (
+        <PlanGoalsSummaryCard dailyPlans={dailyPlans} goals={goals} />
+      )}
 
-      {/* ================= SECTION 2: CONSISTENCY TRENDS & SHIFTS ================= */}
+      {/* ================= TAB 2: TRENDS (4 Trend Curves) ================= */}
+      {analyticsSubTab === 'trends' && (
       <div className="space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pb-1">
           <h3 className="font-serif text-lg sm:text-xl font-bold text-ink-primary flex items-center gap-2 flex-shrink-0">
@@ -1191,6 +1224,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
           })}
         </div>
       </div>
+      )}
     </div>
   );
 });
