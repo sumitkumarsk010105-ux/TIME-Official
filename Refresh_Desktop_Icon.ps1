@@ -42,13 +42,15 @@ if (Test-Path $manifestIconsDir) {
     if (Test-Path $icon512) { Copy-Item -Path $icon512 -Destination (Join-Path $manifestIconsDir '512.png') -Force }
 }
 
-# 3. Update Desktop & Project TIME.lnk shortcuts to launch silently (zero terminal window) with public\desktop_icon.ico
+# 3. Update desktop and Start shortcuts for the local launcher.
 $wscriptExe = "$env:WINDIR\System32\wscript.exe"
 $silentVbs = Join-Path $projectRoot 'Launch_TIME_Silent.vbs'
 $desktopDir = [Environment]::GetFolderPath('Desktop')
+$startMenuDir = [Environment]::GetFolderPath('Programs')
 
 $shortcutPaths = @(
     (Join-Path $desktopDir 'TIME.lnk'),
+    (Join-Path $startMenuDir 'TIME (Local).lnk'),
     (Join-Path $projectRoot 'TIME.lnk')
 ) | Select-Object -Unique
 
@@ -73,7 +75,7 @@ foreach ($lnkPath in $shortcutPaths) {
 $pinnedDir = Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar'
 foreach ($link in (Get-ChildItem -LiteralPath $pinnedDir -Filter 'TIME*.lnk' -File)) {
     $sc = $wsh.CreateShortcut($link.FullName)
-    if ($sc.Arguments -match 'Launch_TIME_Silent\.vbs|bcmoapcalnlobkogngbckdeaabbinlen|cpmmkcgafdopefdacnbejjibhjpobjdo') {
+    if ($sc.Arguments -match 'Launch_TIME_Silent\.vbs|bcmoapcalnlobkogngbckdeaabbinlen|cpmmkcgafdopefdacnbejjibhjpobjdo|127\.0\.0\.1-9BBB1E10_tz517vvf8m8yt!App') {
         $sc.IconLocation = "$sourceIco,0"
         $sc.Save()
         $shortcutPaths += $link.FullName
@@ -113,4 +115,4 @@ if (Test-Path $ie4uinit) {
     Start-Process -FilePath $ie4uinit -ArgumentList '-show' -WindowStyle Hidden
 }
 
-Write-Host "[TIME Icon Sync] Desktop shortcut & Windows icon cache refreshed."
+Write-Host "[TIME Icon Sync] Desktop and Start shortcuts refreshed."
