@@ -1613,6 +1613,8 @@ export const App: React.FC = () => {
               onUpdateGoals={handleUpdateGoals}
               dailyTargets={dailyTargets}
               timeFormat={chronoProfile.timeFormat}
+              quote={activeQuote}
+              onNextQuote={handleNextQuote}
               onLogFocusSession={handleLogFocusSession}
             />
           </React.Suspense>
