@@ -98,7 +98,7 @@ export const PlanGoalsSummaryCard: React.FC<PlanGoalsSummaryCardProps> = React.m
   ];
 
   return (
-    <section className="paper-card w-full min-w-0 overflow-hidden rounded-2xl p-4 sm:p-5 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-4 text-ink-primary">
+    <section className="paper-card w-full min-w-0 overflow-hidden rounded-2xl p-3 sm:p-4 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-3 text-ink-primary">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div className="min-w-0">
           <h3 className="font-serif text-base sm:text-lg font-bold text-ink-primary flex items-center gap-2">
@@ -135,12 +135,12 @@ export const PlanGoalsSummaryCard: React.FC<PlanGoalsSummaryCardProps> = React.m
       </div>
 
       {/* Top KPI strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-        <div className="p-3 rounded-xl border border-[var(--border-paper)] bg-stone-50/50 dark:bg-zinc-900/40">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div className="p-2 sm:p-2.5 rounded-xl border border-[var(--border-paper)] bg-stone-50/50 dark:bg-zinc-900/40">
           <p className="text-[10px] font-mono uppercase tracking-wider text-ink-secondary">
             To-Do Done
           </p>
-          <p className="font-mono text-lg font-bold text-ink-primary mt-0.5">
+          <p className="font-mono text-base sm:text-lg font-bold text-ink-primary mt-0.5">
             {stats.completionPct}%
           </p>
           <p className="text-[10px] font-mono text-ink-secondary">
@@ -148,11 +148,11 @@ export const PlanGoalsSummaryCard: React.FC<PlanGoalsSummaryCardProps> = React.m
           </p>
         </div>
 
-        <div className="p-3 rounded-xl border border-[var(--border-paper)] bg-stone-50/50 dark:bg-zinc-900/40">
+        <div className="p-2 sm:p-2.5 rounded-xl border border-[var(--border-paper)] bg-stone-50/50 dark:bg-zinc-900/40">
           <p className="text-[10px] font-mono uppercase tracking-wider text-ink-secondary">
             Focus Logged
           </p>
-          <p className="font-mono text-lg font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
+          <p className="font-mono text-base sm:text-lg font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
             {fmtDur(stats.loggedMins)}
           </p>
           <p className="text-[10px] font-mono text-ink-secondary">
@@ -160,12 +160,12 @@ export const PlanGoalsSummaryCard: React.FC<PlanGoalsSummaryCardProps> = React.m
           </p>
         </div>
 
-        <div className="p-3 rounded-xl border border-[var(--border-paper)] bg-stone-50/50 dark:bg-zinc-900/40">
+        <div className="p-2 sm:p-2.5 rounded-xl border border-[var(--border-paper)] bg-stone-50/50 dark:bg-zinc-900/40">
           <p className="text-[10px] font-mono uppercase tracking-wider text-ink-secondary flex items-center gap-1">
             <Target className="w-3 h-3 text-[#D2AF26]" />
             <span>Goals</span>
           </p>
-          <p className="font-mono text-lg font-bold text-ink-primary mt-0.5">
+          <p className="font-mono text-base sm:text-lg font-bold text-ink-primary mt-0.5">
             {stats.goalsCompleted}/{stats.goalsTotal}
           </p>
           <p className="text-[10px] font-mono text-ink-secondary">
@@ -173,11 +173,11 @@ export const PlanGoalsSummaryCard: React.FC<PlanGoalsSummaryCardProps> = React.m
           </p>
         </div>
 
-        <div className="p-3 rounded-xl border border-[var(--border-paper)] bg-stone-50/50 dark:bg-zinc-900/40">
+        <div className="p-2 sm:p-2.5 rounded-xl border border-[var(--border-paper)] bg-stone-50/50 dark:bg-zinc-900/40">
           <p className="text-[10px] font-mono uppercase tracking-wider text-ink-secondary">
             Avg Goal %
           </p>
-          <p className="font-mono text-lg font-bold text-ink-primary mt-0.5">
+          <p className="font-mono text-base sm:text-lg font-bold text-ink-primary mt-0.5">
             {stats.goalsAvgProgress}%
           </p>
           <p className="text-[10px] font-mono text-ink-secondary">

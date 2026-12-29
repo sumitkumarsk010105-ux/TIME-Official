@@ -169,7 +169,6 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
   dailyPlans = {},
   goals = [],
 }) => {
-  const [analyticsSubTab, setAnalyticsSubTab] = useState<'overview' | 'trends' | 'plans'>('overview');
   const [selectedPreset, setSelectedPreset] = useState<'today' | 7 | 30 | 'custom'>(7);
   const [customStartDate, setCustomStartDate] = useState(() => {
     const d = new Date(`${currentDate}T12:00:00`);
@@ -901,15 +900,15 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
   };
 
   return (
-    <div className="space-y-6 w-full min-w-0 overflow-x-hidden">
+    <div className="space-y-3.5 sm:space-y-4 w-full min-w-0 overflow-x-hidden">
       {/* Top Header Toolbar */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-3 border-b border-[var(--border-paper)]">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pb-2.5 border-b border-[var(--border-paper)]">
         <div className="flex-shrink-0">
-          <h2 className="font-serif text-xl sm:text-2xl font-bold text-ink-primary flex items-center gap-2">
-            <span>Executive Performance Dashboard</span>
+          <h2 className="font-serif text-lg sm:text-xl font-bold text-ink-primary">
+            Stats
           </h2>
-          <p className="text-xs sm:text-sm text-ink-secondary font-sans mt-0.5">
-            Unified Single-View · Daily Breakdown & Multi-Day Momentum
+          <p className="text-[11px] sm:text-xs text-ink-secondary font-sans">
+            Daily overview, trends, consistency &amp; plans
           </p>
         </div>
 
@@ -922,105 +921,68 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
         )}
       </div>
 
-      {/* Clean 3-Way Analytics Sub-Tab Switcher */}
-      <div className="inline-flex p-1 rounded-xl bg-stone-200/70 dark:bg-zinc-900 border border-[var(--border-paper)] max-w-full overflow-x-auto">
-        {(
-          [
-            ['overview', 'Overview'],
-            ['trends', 'Trends'],
-            ['plans', 'Plans & Goals'],
-          ] as const
-        ).map(([tabKey, label]) => (
-          <button
-            key={tabKey}
-            type="button"
-            onClick={() => setAnalyticsSubTab(tabKey)}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-sans whitespace-nowrap transition-all ${
-              analyticsSubTab === tabKey
-                ? 'bg-paper-card text-ink-primary shadow-sm font-bold border border-[#D2AF26]/50'
-                : 'text-ink-secondary hover:text-ink-primary font-medium'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {/* ================= TAB 1: OVERVIEW (Distribution + Heatmap) ================= */}
-      {analyticsSubTab === 'overview' && (
-      <div className="space-y-5">
-      {/* ================= SECTION 1: TODAY AT A GLANCE ================= */}
-      <div className="paper-card rounded-2xl p-4 sm:p-5 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-3.5">
-        <div className="flex items-center justify-between flex-wrap gap-2">
-          <span className="font-sans text-xs sm:text-sm font-bold uppercase tracking-wider text-ink-secondary flex items-center gap-2">
-            <Calendar className="w-4 h-4" /> Today's Distribution ({formatToDDMMYYYY(currentDate)})
+      {/* ================= 1. DAILY OVERVIEW (Full Width, Compact) ================= */}
+      <section className="paper-card rounded-2xl p-3 sm:p-4 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-2.5">
+        <div className="flex items-center justify-between flex-wrap gap-1.5">
+          <span className="font-sans text-[11px] sm:text-xs font-bold uppercase tracking-wider text-ink-secondary flex items-center gap-1.5">
+            <Calendar className="w-3.5 h-3.5" />
+            <span>Daily Overview · {formatToDDMMYYYY(currentDate)}</span>
           </span>
-          <div className="flex items-center flex-wrap gap-1.5">
-            <span className="font-sans text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-paper-light text-ink-secondary border border-[var(--border-paper)]">
-              Logged: {fmtHours(todayBreakdown.totalLogged)}
+          <div className="flex items-center flex-wrap gap-1.5 text-[10.5px] font-mono">
+            <span className="px-2 py-0.5 rounded-full bg-paper-light text-ink-secondary border border-[var(--border-paper)]">
+              Logged: <strong className="text-ink-primary">{fmtHours(todayBreakdown.totalLogged)}</strong>
             </span>
-            <span className="font-sans text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-paper-light text-ink-muted border border-[var(--border-paper)]">
+            <span className="px-2 py-0.5 rounded-full bg-paper-light text-ink-muted border border-[var(--border-paper)]">
               Unlogged: {fmtHours(todayBreakdown.unlogged)}
             </span>
-            <span className="font-sans text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+            <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 font-bold">
               Efficiency: {todayBreakdown.productivityScore}%
             </span>
           </div>
         </div>
 
-        {/* 4 Clean Metric Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        {/* 4 Compact Inline Category Stats */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {CATEGORY_SPECS.map((spec) => {
             const m = todayBreakdown.totals[spec.key];
             const evaluated = evaluateCategoryStatus(spec.key, m, targets);
             return (
               <div
                 key={spec.key}
-                className={`p-3 rounded-xl border ${spec.cardClass} flex flex-col justify-between gap-1.5`}
+                className={`px-2.5 py-2 rounded-xl border ${spec.cardClass} flex items-center justify-between gap-2 min-w-0`}
               >
-                <div className="flex items-center justify-between gap-1.5">
-                  <p className={`font-sans text-xs font-bold ${spec.titleClass}`}>
-                    {spec.label}
-                  </p>
+                <div className="min-w-0 leading-tight">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${spec.dotClass}`} />
+                    <span className={`font-sans text-[11px] font-semibold truncate ${spec.titleClass}`}>
+                      {spec.label}
+                    </span>
+                  </div>
                   {evaluated && (
-                    <span className={`text-[10px] font-black px-2 py-0.5 rounded-full whitespace-nowrap ${badgeClassesForStatus(evaluated)}`}>
+                    <span className={`inline-block mt-0.5 text-[9px] font-black px-1.5 py-0 rounded-full whitespace-nowrap ${badgeClassesForStatus(evaluated)}`}>
                       {evaluated.cardBadge}
                     </span>
                   )}
                 </div>
-                <div className="flex items-end justify-between">
-                  <p className={`font-mono text-lg sm:text-xl font-black ${spec.valueClass}`}>
+                <div className="text-right flex-shrink-0 leading-tight">
+                  <p className={`font-mono text-xs sm:text-sm font-bold ${spec.valueClass}`}>
                     {fmtHours(m)}
                   </p>
-                  <div className="text-right">
-                    <span className={`font-mono text-xs font-bold ${spec.pctClass}`}>
-                      {Math.round((m / 1440) * 100)}%
-                    </span>
-                    <p className="text-[10px] text-ink-muted">of 24h</p>
-                  </div>
+                  <p className={`font-mono text-[9.5px] ${spec.pctClass}`}>
+                    {Math.round((m / 1440) * 100)}%
+                  </p>
                 </div>
               </div>
             );
           })}
         </div>
-      </div>
+      </section>
 
-      {/* Standalone Consistency Heatmap (easy 2-line remove if ever unwanted) */}
-      <ConsistencyHeatmap currentDate={currentDate} activities={activities} />
-      </div>
-      )}
-
-      {/* ================= TAB 3: PLANS & GOALS SUMMARY ================= */}
-      {analyticsSubTab === 'plans' && (
-        <PlanGoalsSummaryCard dailyPlans={dailyPlans} goals={goals} />
-      )}
-
-      {/* ================= TAB 2: TRENDS (4 Trend Curves) ================= */}
-      {analyticsSubTab === 'trends' && (
-      <div className="space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-0.5">
+      {/* ================= 2. TRENDS (Full Width, Wrapped Multi-Track Bars) ================= */}
+      <div className="space-y-2">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-baseline gap-2 min-w-0">
-            <h3 className="font-serif text-lg sm:text-xl font-bold text-ink-primary flex items-center gap-1.5 flex-shrink-0">
+            <h3 className="font-serif text-base sm:text-lg font-bold text-ink-primary flex items-center gap-1.5 flex-shrink-0">
               <TrendingUp className="w-4 h-4 text-emerald-500" />
               <span>Trends</span>
             </h3>
@@ -1196,7 +1158,12 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
           targets={targets}
         />
       </div>
-      )}
+
+      {/* ================= 3. CONSISTENCY & 4. PLANS & GOALS (Side by Side on Laptop, Stacked on Mobile) ================= */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 items-start">
+        <ConsistencyHeatmap currentDate={currentDate} activities={activities} />
+        <PlanGoalsSummaryCard dailyPlans={dailyPlans} goals={goals} />
+      </div>
     </div>
   );
 });
