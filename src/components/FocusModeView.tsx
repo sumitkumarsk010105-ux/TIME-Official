@@ -1,0 +1,927 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Play,
+  Pause,
+  RotateCcw,
+  CheckCircle2,
+  Circle,
+  Plus,
+  Trash2,
+  ArrowRight,
+  Timer,
+  Watch,
+  Calculator,
+  Calendar,
+  Sparkles,
+} from 'lucide-react';
+import { CATEGORIES, type CategoryId } from '../types';
+import type { Activity } from '../types/timelog';
+import type { DailyTargets } from '../utils/dailyTargets';
+import {
+  type ActiveFocusSession,
+  type DailyPlanTask,
+  type FocusModeType,
+  computeElapsedFocusMs,
+  loadActiveFocusSession,
+  saveActiveFocusSession,
+  shiftDateString,
+} from '../utils/dailyPlanStorage';
+import { formatToDDMMYYYY, getTodayDateString, loadDayActivities } from '../utils/timelogStorage';
+import { playCompleteSound } from '../utils/sound';
+
+interface FocusModeViewProps {
+  dailyPlans: Record<string, DailyPlanTask[]>;
+  onUpdateDailyPlans: (next: Record<string, DailyPlanTask[]>) => void;
+  dailyTargets: DailyTargets;
+  timeFormat: '12h' | '24h';
+  onLogFocusSession: (entry: {
+    date: string;
+    title: string;
+    category: CategoryId;
+    startMinute: number;
+    endMinute: number;
+    notes?: string;
+    linkedTaskId?: string;
+    linkedTaskDate?: string;
+  }) => { saved: boolean; message: string };
+}
+
+const CATEGORY_ORDER: CategoryId[] = ['prod', 'fitness', 'sleep', 'waste'];
+const PRESET_MINUTES = [25, 45, 60];
+
+function formatClockMs(ms: number): string {
+  const totalSec = Math.max(0, Math.floor(ms / 1000));
+  const hrs = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  if (hrs > 0) {
+    return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function formatDurationShort(mins: number): string {
+  const safe = Math.max(0, Math.round(mins));
+  const h = Math.floor(safe / 60);
+  const m = safe % 60;
+  if (h === 0) return `${m}m`;
+  if (m === 0) return `${h}h`;
+  return `${h}h ${m}m`;
+}
+
+function formatClockTime(date: Date, timeFormat: '12h' | '24h'): string {
+  const h24 = date.getHours();
+  const m = String(date.getMinutes()).padStart(2, '0');
+  if (timeFormat === '24h') {
+    return `${String(h24).padStart(2, '0')}:${m}`;
+  }
+  const period = h24 >= 12 ? 'PM' : 'AM';
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${h12}:${m} ${period}`;
+}
+
+export const FocusModeView: React.FC<FocusModeViewProps> = ({
+  dailyPlans,
+  onUpdateDailyPlans,
+  dailyTargets,
+  timeFormat,
+  onLogFocusSession,
+}) => {
+  const todayStr = getTodayDateString();
+  const tomorrowStr = useMemo(() => shiftDateString(todayStr, 1), [todayStr]);
+
+  // --- Card 1: Timer / Stopwatch state ---
+  const [activeSession, setActiveSession] = useState<ActiveFocusSession | null>(() => loadActiveFocusSession());
+  const [mode, setMode] = useState<FocusModeType>(() => activeSession?.mode || 'timer');
+  const [selectedCategory, setSelectedCategory] = useState<CategoryId>(() => activeSession?.category || 'prod');
+  const [label, setLabel] = useState<string>(() => activeSession?.title || '');
+  const [targetMinutes, setTargetMinutes] = useState<number>(() => activeSession?.targetMinutes || 45);
+  const [customMinutesInput, setCustomMinutesInput] = useState<string>(() => String(activeSession?.targetMinutes || 45));
+  const [linkedTask, setLinkedTask] = useState<{ id: string; date: string } | null>(() =>
+    activeSession?.linkedTaskId && activeSession?.linkedTaskDate
+      ? { id: activeSession.linkedTaskId, date: activeSession.linkedTaskDate }
+      : null
+  );
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [statusBanner, setStatusBanner] = useState<string>('');
+  const completionChimeFiredRef = useRef<boolean>(false);
+
+  // --- Card 2: Daily Plan state (Today / Tomorrow / Any Date — never resets at month-end) ---
+  const [planDate, setPlanDate] = useState<string>(todayStr);
+  const [newTaskTitle, setNewTaskTitle] = useState('');
+  const [newTaskCategory, setNewTaskCategory] = useState<CategoryId>('prod');
+  const [newTaskMinutes, setNewTaskMinutes] = useState<number>(45);
+
+  // --- Card 3: Focus Calculator state ---
+  const [calcSessions, setCalcSessions] = useState<number>(2);
+  const [calcSessionMins, setCalcSessionMins] = useState<number>(45);
+
+  // Tick every 500ms while a session is actively running
+  useEffect(() => {
+    if (!activeSession || activeSession.pausedAt !== null) return;
+    const id = window.setInterval(() => setNowMs(Date.now()), 500);
+    return () => window.clearInterval(id);
+  }, [activeSession]);
+
+  // Persist active focus session so closing the app or locking the phone never loses progress
+  useEffect(() => {
+    saveActiveFocusSession(activeSession);
+  }, [activeSession]);
+
+  const elapsedMs = activeSession ? computeElapsedFocusMs(activeSession, nowMs) : 0;
+  const targetMs = targetMinutes * 60 * 1000;
+  const remainingMs = mode === 'timer' ? Math.max(0, targetMs - elapsedMs) : 0;
+  const isRunning = Boolean(activeSession && activeSession.pausedAt === null);
+  const isPaused = Boolean(activeSession && activeSession.pausedAt !== null);
+
+  // Play completion chime once when countdown hits 00:00
+  useEffect(() => {
+    if (!activeSession || activeSession.mode !== 'timer' || activeSession.pausedAt !== null) return;
+    if (remainingMs === 0 && elapsedMs >= targetMs && !completionChimeFiredRef.current) {
+      completionChimeFiredRef.current = true;
+      playCompleteSound();
+      setStatusBanner('Session complete! Tap "Finish & Log" to save it to your 24h Time Diary.');
+    }
+  }, [activeSession, remainingMs, elapsedMs, targetMs]);
+
+  // Compute progress ring geometry
+  const radius = 98;
+  const circumference = 2 * Math.PI * radius;
+  const progressFraction =
+    mode === 'timer'
+      ? Math.min(1, targetMs > 0 ? elapsedMs / targetMs : 0)
+      : Math.min(1, (elapsedMs % (60 * 60 * 1000)) / (60 * 60 * 1000));
+  const strokeDashoffset = circumference * (1 - progressFraction);
+  const activeCatDef = CATEGORIES[selectedCategory] || CATEGORIES.prod;
+
+  // Today's Time Diary activities (refreshes when session finishes)
+  const [diaryRefreshNonce, setDiaryRefreshNonce] = useState(0);
+  const todayActivities: Activity[] = useMemo(() => {
+    void diaryRefreshNonce;
+    return loadDayActivities(todayStr);
+  }, [todayStr, diaryRefreshNonce]);
+
+  const focusedTodayByCategory = useMemo(() => {
+    const totals: Record<CategoryId, number> = { prod: 0, fitness: 0, sleep: 0, waste: 0 };
+    todayActivities.forEach((act) => {
+      const dur = Math.max(0, (act.endMinute || 0) - (act.startMinute || 0));
+      if (act.category in totals) {
+        totals[act.category] += dur;
+      }
+    });
+    return totals;
+  }, [todayActivities]);
+
+  const totalLoggedToday =
+    focusedTodayByCategory.prod +
+    focusedTodayByCategory.fitness +
+    focusedTodayByCategory.sleep +
+    focusedTodayByCategory.waste;
+
+  // Remaining daily target for selected category (if configured in Daily Targets)
+  const selectedTargetMinutes = useMemo(() => {
+    const cfg = dailyTargets[selectedCategory];
+    if (!cfg) return null;
+    if (selectedCategory === 'waste') return null; // waste is a limit, not a focus goal
+    if (cfg.min && cfg.min > 0) return cfg.min;
+    if (cfg.max && cfg.max > 0) return cfg.max;
+    return null;
+  }, [dailyTargets, selectedCategory]);
+
+  const remainingTargetMins =
+    selectedTargetMinutes !== null
+      ? Math.max(0, selectedTargetMinutes - focusedTodayByCategory[selectedCategory])
+      : null;
+
+  const currentPlanTasks = useMemo(() => dailyPlans[planDate] || [], [dailyPlans, planDate]);
+  const pendingPlanMinutes = useMemo(
+    () =>
+      currentPlanTasks
+        .filter((t) => !t.completed)
+        .reduce((acc, t) => acc + (t.estimatedMinutes || 0), 0),
+    [currentPlanTasks]
+  );
+
+  // Finish-time estimator
+  const calcTotalMinutes = Math.max(0, calcSessions * calcSessionMins);
+  const doneByDate = useMemo(() => new Date(nowMs + calcTotalMinutes * 60 * 1000), [nowMs, calcTotalMinutes]);
+
+  // --- Handlers ---
+  const showTempBanner = (msg: string) => {
+    setStatusBanner(msg);
+    window.setTimeout(() => {
+      setStatusBanner((prev) => (prev === msg ? '' : prev));
+    }, 4500);
+  };
+
+  const handleStartOrResume = () => {
+    const now = Date.now();
+    if (!activeSession) {
+      completionChimeFiredRef.current = false;
+      const next: ActiveFocusSession = {
+        mode,
+        category: selectedCategory,
+        title: label.trim(),
+        targetMinutes: Math.max(1, targetMinutes),
+        startedAt: now,
+        pausedAt: null,
+        accumulatedPausedMs: 0,
+        linkedTaskId: linkedTask?.id,
+        linkedTaskDate: linkedTask?.date,
+      };
+      setActiveSession(next);
+      setNowMs(now);
+      setStatusBanner('');
+      return;
+    }
+
+    if (activeSession.pausedAt !== null) {
+      const pauseDelta = Math.max(0, now - activeSession.pausedAt);
+      setActiveSession({
+        ...activeSession,
+        pausedAt: null,
+        accumulatedPausedMs: activeSession.accumulatedPausedMs + pauseDelta,
+      });
+      setNowMs(now);
+    }
+  };
+
+  const handlePause = () => {
+    if (!activeSession || activeSession.pausedAt !== null) return;
+    const now = Date.now();
+    setActiveSession({ ...activeSession, pausedAt: now });
+    setNowMs(now);
+  };
+
+  const handleReset = () => {
+    completionChimeFiredRef.current = false;
+    setActiveSession(null);
+    setStatusBanner('');
+  };
+
+  const handleFinishAndLog = () => {
+    if (!activeSession) return;
+    const now = Date.now();
+    const totalMs = computeElapsedFocusMs(activeSession, now);
+    const rawMins = Math.max(1, Math.round(totalMs / 60000));
+    const endDateObj = new Date(now);
+    const startDateObj = new Date(activeSession.startedAt);
+    const logDate = getTodayDateString(endDateObj);
+
+    let endMin = endDateObj.getHours() * 60 + endDateObj.getMinutes();
+    if (endMin === 0 && rawMins > 0) endMin = 1440;
+    let startMin =
+      getTodayDateString(startDateObj) === logDate
+        ? startDateObj.getHours() * 60 + startDateObj.getMinutes()
+        : 0;
+
+    // Ensure at least a 1-minute valid block, capped at 1440
+    if (endMin <= startMin) {
+      startMin = Math.max(0, Math.min(1439, endMin - rawMins));
+      if (endMin <= startMin) {
+        endMin = Math.min(1440, startMin + Math.max(15, rawMins));
+      }
+    }
+    endMin = Math.min(1440, endMin);
+    startMin = Math.max(0, Math.min(endMin - 1, startMin));
+
+    const finalTitle =
+      activeSession.title.trim() ||
+      label.trim() ||
+      `${(CATEGORIES[activeSession.category] || CATEGORIES.prod).name} Session`;
+
+    const res = onLogFocusSession({
+      date: logDate,
+      title: finalTitle,
+      category: activeSession.category,
+      startMinute: startMin,
+      endMinute: endMin,
+      notes: `Logged from Focus Mode (${formatDurationShort(rawMins)})`,
+      linkedTaskId: activeSession.linkedTaskId || linkedTask?.id,
+      linkedTaskDate: activeSession.linkedTaskDate || linkedTask?.date,
+    });
+
+    // If linked to a Daily Plan task, mark it complete and record logged minutes
+    const tId = activeSession.linkedTaskId || linkedTask?.id;
+    const tDate = activeSession.linkedTaskDate || linkedTask?.date;
+    if (tId && tDate && dailyPlans[tDate]) {
+      const updatedTasks = dailyPlans[tDate].map((t) =>
+        t.id === tId
+          ? {
+              ...t,
+              completed: true,
+              loggedMinutes: (t.loggedMinutes || 0) + rawMins,
+              updatedAt: new Date().toISOString(),
+            }
+          : t
+      );
+      onUpdateDailyPlans({ ...dailyPlans, [tDate]: updatedTasks });
+    }
+
+    playCompleteSound();
+    completionChimeFiredRef.current = false;
+    setActiveSession(null);
+    setLinkedTask(null);
+    setDiaryRefreshNonce((n) => n + 1);
+    showTempBanner(res.message);
+  };
+
+  const handleAddPlanTask = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = newTaskTitle.trim();
+    if (!trimmed) return;
+    const nowIso = new Date().toISOString();
+    const newTask: DailyPlanTask = {
+      id: `plan-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      date: planDate,
+      title: trimmed,
+      category: newTaskCategory,
+      estimatedMinutes: Math.max(5, Math.min(480, newTaskMinutes || 45)),
+      completed: false,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+    const existing = dailyPlans[planDate] || [];
+    onUpdateDailyPlans({
+      ...dailyPlans,
+      [planDate]: [...existing, newTask],
+    });
+    setNewTaskTitle('');
+  };
+
+  const handleTogglePlanTask = (task: DailyPlanTask) => {
+    const existing = dailyPlans[planDate] || [];
+    const updated = existing.map((t) =>
+      t.id === task.id
+        ? { ...t, completed: !t.completed, updatedAt: new Date().toISOString() }
+        : t
+    );
+    onUpdateDailyPlans({ ...dailyPlans, [planDate]: updated });
+  };
+
+  const handleDeletePlanTask = (taskId: string) => {
+    const existing = dailyPlans[planDate] || [];
+    const updated = existing.filter((t) => t.id !== taskId);
+    onUpdateDailyPlans({ ...dailyPlans, [planDate]: updated });
+  };
+
+  const handleMoveToTomorrow = (task: DailyPlanTask) => {
+    const targetDate = shiftDateString(planDate, 1);
+    const sourceList = (dailyPlans[planDate] || []).filter((t) => t.id !== task.id);
+    const targetList = dailyPlans[targetDate] || [];
+    const moved: DailyPlanTask = {
+      ...task,
+      date: targetDate,
+      updatedAt: new Date().toISOString(),
+    };
+    onUpdateDailyPlans({
+      ...dailyPlans,
+      [planDate]: sourceList,
+      [targetDate]: [...targetList, moved],
+    });
+    showTempBanner(`Moved "${task.title}" to ${targetDate === tomorrowStr ? 'Tomorrow' : formatToDDMMYYYY(targetDate)}.`);
+  };
+
+  const handleStartFocusFromTask = (task: DailyPlanTask) => {
+    const now = Date.now();
+    completionChimeFiredRef.current = false;
+    setMode('timer');
+    setSelectedCategory(task.category);
+    setLabel(task.title);
+    const mins = Math.max(5, task.estimatedMinutes || 45);
+    setTargetMinutes(mins);
+    setCustomMinutesInput(String(mins));
+    setLinkedTask({ id: task.id, date: task.date });
+    const next: ActiveFocusSession = {
+      mode: 'timer',
+      category: task.category,
+      title: task.title,
+      targetMinutes: mins,
+      startedAt: now,
+      pausedAt: null,
+      accumulatedPausedMs: 0,
+      linkedTaskId: task.id,
+      linkedTaskDate: task.date,
+    };
+    setActiveSession(next);
+    setNowMs(now);
+    setStatusBanner(`Focus started for "${task.title}" (${mins}m).`);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const displayMs = mode === 'timer' ? remainingMs : elapsedMs;
+
+  return (
+    <div className="space-y-5 w-full min-w-0">
+      {/* Header Title */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[var(--border-paper)]">
+        <div>
+          <h2 className="font-serif text-2xl sm:text-3xl font-bold text-ink-primary">
+            Focus &amp; Daily Plan
+          </h2>
+          <p className="text-xs sm:text-sm text-ink-secondary font-sans mt-0.5">
+            Plan any date, focus distraction-free, and auto-log directly to your 24h Time Diary.
+          </p>
+        </div>
+        {statusBanner && (
+          <div className="px-3.5 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-sans font-medium flex items-center gap-2">
+            <Sparkles className="w-3.5 h-3.5 flex-shrink-0" />
+            <span>{statusBanner}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Main Clean Layout: Card 1 (Timer) + Card 2 (Daily Plan) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* CARD 1: Circular Radial Focus Timer / Stopwatch */}
+        <section className="lg:col-span-5 paper-card rounded-2xl p-5 sm:p-6 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-5 min-w-0">
+          {/* 2 Simple Modes: Timer / Stopwatch */}
+          <div className="grid grid-cols-2 p-1 rounded-xl bg-stone-200/70 dark:bg-zinc-900 border border-[var(--border-paper)]">
+            <button
+              type="button"
+              disabled={Boolean(activeSession)}
+              onClick={() => setMode('timer')}
+              className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-sans transition-all ${
+                mode === 'timer'
+                  ? 'bg-paper-card text-ink-primary shadow-sm font-bold'
+                  : 'text-ink-secondary hover:text-ink-primary'
+              } disabled:opacity-60`}
+            >
+              <Timer className="w-3.5 h-3.5" />
+              <span>Timer</span>
+            </button>
+            <button
+              type="button"
+              disabled={Boolean(activeSession)}
+              onClick={() => setMode('stopwatch')}
+              className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-sans transition-all ${
+                mode === 'stopwatch'
+                  ? 'bg-paper-card text-ink-primary shadow-sm font-bold'
+                  : 'text-ink-secondary hover:text-ink-primary'
+              } disabled:opacity-60`}
+            >
+              <Watch className="w-3.5 h-3.5" />
+              <span>Stopwatch</span>
+            </button>
+          </div>
+
+          {/* Circular Radial Ring */}
+          <div className="flex flex-col items-center justify-center py-1">
+            <div className="relative w-56 h-56 flex items-center justify-center">
+              <svg className="w-full h-full -rotate-90" viewBox="0 0 220 220">
+                <circle
+                  cx="110"
+                  cy="110"
+                  r={radius}
+                  fill="none"
+                  stroke="var(--border-paper)"
+                  strokeWidth="12"
+                />
+                <circle
+                  cx="110"
+                  cy="110"
+                  r={radius}
+                  fill="none"
+                  stroke={activeCatDef.color}
+                  strokeWidth="12"
+                  strokeLinecap="round"
+                  strokeDasharray={circumference}
+                  strokeDashoffset={strokeDashoffset}
+                  className="transition-[stroke-dashoffset] duration-300"
+                />
+              </svg>
+              <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-ink-secondary">
+                  {activeSession
+                    ? isPaused
+                      ? 'Paused'
+                      : mode === 'timer'
+                      ? 'Focusing'
+                      : 'Running'
+                    : activeCatDef.name}
+                </span>
+                <span className="font-mono text-4xl font-bold tracking-tight text-ink-primary mt-1">
+                  {formatClockMs(displayMs)}
+                </span>
+                {activeSession && (
+                  <span className="text-[11px] font-sans text-ink-secondary mt-1 truncate max-w-[150px]">
+                    {activeSession.title || `${activeCatDef.name} Session`}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Timer Presets (only in Timer mode when idle) */}
+          {mode === 'timer' && !activeSession && (
+            <div className="flex items-center justify-center gap-2 flex-wrap">
+              {PRESET_MINUTES.map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => {
+                    setTargetMinutes(m);
+                    setCustomMinutesInput(String(m));
+                  }}
+                  className={`px-3 py-1 rounded-full text-xs font-mono font-semibold border transition-all ${
+                    targetMinutes === m
+                      ? 'bg-[var(--ink-primary)] text-[var(--card-paper)] border-transparent'
+                      : 'border-[var(--border-paper)] text-ink-secondary hover:text-ink-primary'
+                  }`}
+                >
+                  {m}m
+                </button>
+              ))}
+              <div className="flex items-center gap-1">
+                <input
+                  type="number"
+                  min={1}
+                  max={480}
+                  value={customMinutesInput}
+                  onChange={(e) => {
+                    setCustomMinutesInput(e.target.value);
+                    const n = parseInt(e.target.value, 10);
+                    if (!isNaN(n) && n >= 1 && n <= 480) {
+                      setTargetMinutes(n);
+                    }
+                  }}
+                  className="w-16 px-2 py-1 text-xs font-mono rounded-lg border border-[var(--border-paper)] bg-transparent text-ink-primary text-center focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+                  aria-label="Custom focus minutes"
+                />
+                <span className="text-xs font-mono text-ink-secondary">m</span>
+              </div>
+            </div>
+          )}
+
+          {/* Category + Optional Custom Label */}
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-1.5">
+              {CATEGORY_ORDER.map((catId) => {
+                const cat = CATEGORIES[catId];
+                const isSelected = selectedCategory === catId;
+                return (
+                  <button
+                    key={catId}
+                    type="button"
+                    disabled={Boolean(activeSession)}
+                    onClick={() => setSelectedCategory(catId)}
+                    className={`flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs font-sans border transition-all ${
+                      isSelected
+                        ? 'border-[var(--ink-primary)] bg-stone-100 dark:bg-zinc-800/80 font-semibold text-ink-primary'
+                        : 'border-[var(--border-paper)] text-ink-secondary hover:text-ink-primary'
+                    } disabled:opacity-60`}
+                  >
+                    <span
+                      className="w-2.5 h-2.5 rounded-full flex-shrink-0"
+                      style={{ backgroundColor: cat.color }}
+                    />
+                    <span className="truncate">{cat.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <input
+              type="text"
+              value={label}
+              disabled={Boolean(activeSession)}
+              onChange={(e) => {
+                setLabel(e.target.value);
+                if (linkedTask) setLinkedTask(null);
+              }}
+              placeholder="Optional label (e.g. Study, Coding, DSA, Reading)"
+              className="w-full px-3 py-2 text-sm font-sans rounded-xl border border-[var(--border-paper)] bg-transparent text-ink-primary placeholder:text-ink-secondary/60 focus:outline-none focus:ring-2 focus:ring-amber-500/40 disabled:opacity-70"
+            />
+          </div>
+
+          {/* Primary Action Controls */}
+          <div className="flex items-center gap-2">
+            {!activeSession ? (
+              <button
+                type="button"
+                onClick={handleStartOrResume}
+                className="flex-1 py-2.5 px-4 rounded-xl bg-[var(--ink-primary)] text-[var(--card-paper)] text-sm font-sans font-bold flex items-center justify-center gap-2 shadow-sm hover:opacity-90 active:scale-[0.98] transition-all"
+              >
+                <Play className="w-4 h-4 fill-current" />
+                <span>Start Focus</span>
+              </button>
+            ) : (
+              <>
+                {isRunning ? (
+                  <button
+                    type="button"
+                    onClick={handlePause}
+                    className="flex-1 py-2.5 px-3 rounded-xl border border-[var(--border-paper)] text-ink-primary text-sm font-sans font-semibold flex items-center justify-center gap-1.5 hover:bg-stone-100 dark:hover:bg-zinc-800 transition-all"
+                  >
+                    <Pause className="w-4 h-4" />
+                    <span>Pause</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleStartOrResume}
+                    className="flex-1 py-2.5 px-3 rounded-xl bg-[var(--ink-primary)] text-[var(--card-paper)] text-sm font-sans font-bold flex items-center justify-center gap-1.5 hover:opacity-90 transition-all"
+                  >
+                    <Play className="w-4 h-4 fill-current" />
+                    <span>Resume</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleFinishAndLog}
+                  className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-sans font-bold flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.98] transition-all"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>Finish &amp; Log</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleReset}
+                  title="Discard & Reset"
+                  className="p-2.5 rounded-xl border border-[var(--border-paper)] text-ink-secondary hover:text-rose-500 hover:border-rose-500/40 transition-colors"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                </button>
+              </>
+            )}
+          </div>
+        </section>
+
+        {/* Right Column: Card 2 (Daily Plan) + Card 3 (Compact Focus Calculator) */}
+        <div className="lg:col-span-7 space-y-5 min-w-0">
+          {/* CARD 2: Daily Plan (Today / Tomorrow / Any Date — persists across months!) */}
+          <section className="paper-card rounded-2xl p-5 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-4 min-w-0">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div>
+                <h3 className="font-serif text-lg font-bold text-ink-primary flex items-center gap-2">
+                  <Calendar className="w-4 h-4 text-[#D2AF26]" />
+                  <span>Daily Plan &amp; Goals</span>
+                </h3>
+                <p className="text-xs text-ink-secondary font-sans">
+                  {formatToDDMMYYYY(planDate, true)} · Never resets at month-end
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setPlanDate(todayStr)}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-sans font-semibold border transition-colors ${
+                    planDate === todayStr
+                      ? 'bg-[var(--ink-primary)] text-[var(--card-paper)] border-transparent'
+                      : 'border-[var(--border-paper)] text-ink-secondary hover:text-ink-primary'
+                  }`}
+                >
+                  Today
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPlanDate(tomorrowStr)}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-sans font-semibold border transition-colors ${
+                    planDate === tomorrowStr
+                      ? 'bg-[var(--ink-primary)] text-[var(--card-paper)] border-transparent'
+                      : 'border-[var(--border-paper)] text-ink-secondary hover:text-ink-primary'
+                  }`}
+                >
+                  Tomorrow
+                </button>
+                <input
+                  type="date"
+                  value={planDate}
+                  onChange={(e) => {
+                    if (e.target.value) setPlanDate(e.target.value);
+                  }}
+                  aria-label="Select plan date"
+                  className="px-2 py-1 rounded-lg text-xs font-mono border border-[var(--border-paper)] bg-transparent text-ink-primary focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+                />
+              </div>
+            </div>
+
+            {/* Add Task Form */}
+            <form onSubmit={handleAddPlanTask} className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                value={newTaskTitle}
+                onChange={(e) => setNewTaskTitle(e.target.value)}
+                placeholder={
+                  planDate === tomorrowStr
+                    ? 'Plan a task for tomorrow (e.g. DSA Graphs)...'
+                    : 'Add task or goal (e.g. Study DBMS, Gym)...'
+                }
+                className="flex-1 min-w-0 px-3 py-2 text-sm font-sans rounded-xl border border-[var(--border-paper)] bg-transparent text-ink-primary placeholder:text-ink-secondary/60 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+              />
+              <div className="flex items-center gap-2">
+                <select
+                  value={newTaskCategory}
+                  onChange={(e) => setNewTaskCategory(e.target.value as CategoryId)}
+                  className="px-2.5 py-2 text-xs font-sans rounded-xl border border-[var(--border-paper)] bg-paper-card text-ink-primary focus:outline-none"
+                >
+                  {CATEGORY_ORDER.map((id) => (
+                    <option key={id} value={id}>
+                      {CATEGORIES[id].name}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="number"
+                  min={5}
+                  max={480}
+                  value={newTaskMinutes}
+                  onChange={(e) => setNewTaskMinutes(Number(e.target.value) || 45)}
+                  className="w-16 px-2 py-2 text-xs font-mono text-center rounded-xl border border-[var(--border-paper)] bg-transparent text-ink-primary focus:outline-none"
+                  title="Estimated minutes"
+                />
+                <button
+                  type="submit"
+                  className="px-3.5 py-2 rounded-xl bg-[var(--ink-primary)] text-[var(--card-paper)] text-xs font-sans font-bold flex items-center gap-1 hover:opacity-90 active:scale-95 transition-all flex-shrink-0"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Add</span>
+                </button>
+              </div>
+            </form>
+
+            {/* Task List */}
+            {currentPlanTasks.length === 0 ? (
+              <div className="py-7 px-4 text-center rounded-xl border border-dashed border-[var(--border-paper)] text-xs text-ink-secondary font-sans">
+                No tasks planned for {planDate === todayStr ? 'today' : planDate === tomorrowStr ? 'tomorrow' : formatToDDMMYYYY(planDate)} yet.
+              </div>
+            ) : (
+              <div className="space-y-2 max-h-72 overflow-y-auto pr-0.5">
+                {currentPlanTasks.map((task) => {
+                  const cat = CATEGORIES[task.category] || CATEGORIES.prod;
+                  return (
+                    <div
+                      key={task.id}
+                      className={`flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl border transition-all ${
+                        task.completed
+                          ? 'border-[var(--border-paper)] opacity-60 bg-stone-50/50 dark:bg-zinc-900/30'
+                          : 'border-[var(--border-paper)] hover:border-amber-500/40'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleTogglePlanTask(task)}
+                        className="flex items-center gap-2.5 min-w-0 flex-1 text-left"
+                      >
+                        {task.completed ? (
+                          <CheckCircle2 className="w-4 h-4 text-emerald-500 flex-shrink-0" />
+                        ) : (
+                          <Circle className="w-4 h-4 text-ink-secondary flex-shrink-0" />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <p
+                            className={`text-sm font-sans truncate ${
+                              task.completed ? 'line-through text-ink-secondary' : 'font-medium text-ink-primary'
+                            }`}
+                          >
+                            {task.title}
+                          </p>
+                          <div className="flex items-center gap-2 text-[11px] font-mono text-ink-secondary">
+                            <span className="inline-flex items-center gap-1">
+                              <span
+                                className="w-2 h-2 rounded-full"
+                                style={{ backgroundColor: cat.color }}
+                              />
+                              {cat.name}
+                            </span>
+                            <span>· {formatDurationShort(task.estimatedMinutes)}</span>
+                            {task.loggedMinutes ? (
+                              <span className="text-emerald-600 dark:text-emerald-400">
+                                · Logged {formatDurationShort(task.loggedMinutes)}
+                              </span>
+                            ) : null}
+                          </div>
+                        </div>
+                      </button>
+
+                      <div className="flex items-center gap-1 flex-shrink-0">
+                        {!task.completed && (
+                          <button
+                            type="button"
+                            onClick={() => handleStartFocusFromTask(task)}
+                            title="Start Focus for this task"
+                            className="px-2 py-1 rounded-lg bg-[#D2AF26]/15 hover:bg-[#D2AF26]/25 text-[#9A7B0C] dark:text-[#F4B144] text-xs font-sans font-semibold flex items-center gap-1 transition-colors"
+                          >
+                            <Play className="w-3 h-3 fill-current" />
+                            <span className="hidden sm:inline">Focus</span>
+                          </button>
+                        )}
+                        {!task.completed && (
+                          <button
+                            type="button"
+                            onClick={() => handleMoveToTomorrow(task)}
+                            title="Move to next day"
+                            className="p-1.5 rounded-lg text-ink-secondary hover:text-ink-primary hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors"
+                          >
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleDeletePlanTask(task.id)}
+                          title="Delete task"
+                          className="p-1.5 rounded-lg text-ink-secondary hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* CARD 3: Compact Focus Calculator */}
+          <section className="paper-card rounded-2xl p-5 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-4 min-w-0">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <h3 className="font-serif text-lg font-bold text-ink-primary flex items-center gap-2">
+                <Calculator className="w-4 h-4 text-[#D2AF26]" />
+                <span>Focus Calculator</span>
+              </h3>
+              {pendingPlanMinutes > 0 && (
+                <span className="text-[11px] font-mono text-ink-secondary">
+                  Planned left: <strong className="text-ink-primary">{formatDurationShort(pendingPlanMinutes)}</strong>
+                </span>
+              )}
+            </div>
+
+            <div className="grid grid-cols-3 gap-2.5">
+              <div className="p-3 rounded-xl border border-[var(--border-paper)] bg-stone-50/50 dark:bg-zinc-900/40">
+                <p className="text-[10px] font-mono uppercase tracking-wider text-ink-secondary">
+                  Focused Today
+                </p>
+                <p className="font-mono text-lg font-bold text-ink-primary mt-0.5">
+                  {formatDurationShort(totalLoggedToday)}
+                </p>
+                <p className="text-[10px] font-sans text-ink-secondary mt-0.5">
+                  Prod: {formatDurationShort(focusedTodayByCategory.prod)}
+                </p>
+              </div>
+
+              <div className="p-3 rounded-xl border border-[var(--border-paper)] bg-stone-50/50 dark:bg-zinc-900/40">
+                <p className="text-[10px] font-mono uppercase tracking-wider text-ink-secondary">
+                  Target Left
+                </p>
+                <p className="font-mono text-lg font-bold text-ink-primary mt-0.5">
+                  {remainingTargetMins !== null ? formatDurationShort(remainingTargetMins) : '—'}
+                </p>
+                <p className="text-[10px] font-sans text-ink-secondary mt-0.5 truncate">
+                  {selectedTargetMinutes !== null
+                    ? `${activeCatDef.name}`
+                    : 'Set in Targets'}
+                </p>
+              </div>
+
+              <div className="p-3 rounded-xl border border-[var(--border-paper)] bg-stone-50/50 dark:bg-zinc-900/40">
+                <p className="text-[10px] font-mono uppercase tracking-wider text-ink-secondary">
+                  Done By
+                </p>
+                <p className="font-mono text-lg font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
+                  {formatClockTime(doneByDate, timeFormat)}
+                </p>
+                <p className="text-[10px] font-mono text-ink-secondary mt-0.5">
+                  +{formatDurationShort(calcTotalMinutes)}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 flex-wrap text-xs font-sans text-ink-secondary pt-1">
+              <span>Estimate:</span>
+              <input
+                type="number"
+                min={1}
+                max={12}
+                value={calcSessions}
+                onChange={(e) => setCalcSessions(Math.max(1, Math.min(12, Number(e.target.value) || 1)))}
+                className="w-12 px-2 py-1 rounded-lg border border-[var(--border-paper)] bg-transparent text-ink-primary font-mono text-center"
+              />
+              <span>×</span>
+              <input
+                type="number"
+                min={5}
+                max={240}
+                value={calcSessionMins}
+                onChange={(e) => setCalcSessionMins(Math.max(5, Math.min(240, Number(e.target.value) || 25)))}
+                className="w-14 px-2 py-1 rounded-lg border border-[var(--border-paper)] bg-transparent text-ink-primary font-mono text-center"
+              />
+              <span>min sessions</span>
+              {pendingPlanMinutes > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCalcSessions(1);
+                    setCalcSessionMins(Math.min(240, pendingPlanMinutes));
+                  }}
+                  className="ml-auto text-[11px] font-semibold text-[#9A7B0C] dark:text-[#F4B144] hover:underline"
+                >
+                  Use Plan ({formatDurationShort(pendingPlanMinutes)})
+                </button>
+              )}
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+};

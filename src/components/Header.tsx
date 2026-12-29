@@ -19,11 +19,12 @@ import {
   Mail,
   ChevronDown,
   Check,
+  Timer,
 } from 'lucide-react';
 import type { UserProfile } from '../types';
 import { setSoundMuted, getSoundMuted } from '../utils/sound';
 
-export type ActiveAppMode = 'radial' | 'chrono';
+export type ActiveAppMode = 'radial' | 'chrono' | 'focus';
 export type ChronoTab = 'timelog' | 'analytics';
 
 interface HeaderProps {
@@ -266,6 +267,19 @@ export const Header: React.FC<HeaderProps> = ({
               <Clock className={`w-3.5 h-3.5 ${appMode === 'chrono' ? 'text-[#D2AF26]' : 'text-stone-700 dark:text-stone-300'}`} />
               <span>24h Time Diary</span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => onSwitchAppMode('focus')}
+              className={`flex items-center gap-1.5 px-2.5 xl:px-3 py-1 xl:py-1.5 rounded-full text-[11px] xl:text-xs font-sans whitespace-nowrap transition-all ${
+                appMode === 'focus'
+                  ? 'bg-white dark:bg-zinc-800 text-stone-900 dark:text-stone-100 shadow-sm border border-[#D2AF26]/60 font-semibold'
+                  : 'text-stone-500 hover:text-stone-800 dark:hover:text-stone-200 font-medium'
+              }`}
+            >
+              <Timer className={`w-3.5 h-3.5 ${appMode === 'focus' ? 'text-[#D2AF26]' : 'text-stone-700 dark:text-stone-300'}`} />
+              <span>Focus</span>
+            </button>
           </div>
         </div>
 
@@ -328,6 +342,11 @@ export const Header: React.FC<HeaderProps> = ({
               <span className={`w-1.5 h-1.5 rounded-full ${isCurrentMonthNow ? 'bg-sky-500' : 'bg-stone-400'}`} />
               Today
             </button>
+          </div>
+        ) : appMode === 'focus' ? (
+          <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-stone-100/70 dark:bg-stone-900/70 border border-stone-200/80 dark:border-stone-800/80 text-xs font-sans font-semibold text-stone-700 dark:text-stone-300">
+            <Timer className="w-3.5 h-3.5 text-[#D2AF26]" />
+            <span>Focus &amp; Daily Plan</span>
           </div>
         ) : (
           <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-stone-100/70 dark:bg-stone-900/70 border border-stone-200/80 dark:border-stone-800/80">
@@ -781,31 +800,44 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Mobile Middle Bar: Segmented App Switcher (50/50 width) */}
         <div className="px-3 py-2 bg-stone-50/70 dark:bg-stone-900/40 border-b border-stone-200/50 dark:border-stone-800/50">
-          <div className="grid grid-cols-2 p-0.5 rounded-xl bg-stone-200/70 dark:bg-stone-900 border border-stone-200 dark:border-stone-800">
+          <div className="grid grid-cols-3 p-0.5 rounded-xl bg-stone-200/70 dark:bg-stone-900 border border-stone-200 dark:border-stone-800">
             <button
               type="button"
               onClick={() => onSwitchAppMode('radial')}
-              className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-sans transition-all ${
+              className={`flex items-center justify-center gap-1 py-1.5 rounded-lg text-xs font-sans transition-all ${
                 appMode === 'radial'
                   ? 'bg-white dark:bg-stone-800 text-stone-950 dark:text-stone-50 shadow-sm font-bold'
                   : 'text-stone-500 font-medium'
               }`}
             >
               <CircleDot className="w-3.5 h-3.5" />
-              <span>Habit Tracker</span>
+              <span>Habits</span>
             </button>
 
             <button
               type="button"
               onClick={() => onSwitchAppMode('chrono')}
-              className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-sans transition-all ${
+              className={`flex items-center justify-center gap-1 py-1.5 rounded-lg text-xs font-sans transition-all ${
                 appMode === 'chrono'
                   ? 'bg-white dark:bg-stone-800 text-stone-950 dark:text-stone-50 shadow-sm font-bold'
                   : 'text-stone-500 font-medium'
               }`}
             >
               <Clock className="w-3.5 h-3.5" />
-              <span>24h Time Diary</span>
+              <span>Diary</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onSwitchAppMode('focus')}
+              className={`flex items-center justify-center gap-1 py-1.5 rounded-lg text-xs font-sans transition-all ${
+                appMode === 'focus'
+                  ? 'bg-white dark:bg-stone-800 text-stone-950 dark:text-stone-50 shadow-sm font-bold'
+                  : 'text-stone-500 font-medium'
+              }`}
+            >
+              <Timer className="w-3.5 h-3.5" />
+              <span>Focus</span>
             </button>
           </div>
         </div>
@@ -872,7 +904,7 @@ export const Header: React.FC<HeaderProps> = ({
               Today
             </button>
           </div>
-        ) : (
+        ) : appMode === 'focus' ? null : (
           <div className="px-3 py-1.5 grid grid-cols-2 gap-1 bg-stone-100/40 dark:bg-stone-900/20">
             {(
               [
