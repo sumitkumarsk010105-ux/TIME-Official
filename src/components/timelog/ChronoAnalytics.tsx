@@ -170,7 +170,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
   goals = [],
 }) => {
   const [analyticsSubTab, setAnalyticsSubTab] = useState<'overview' | 'trends' | 'plans'>('overview');
-  const [selectedPreset, setSelectedPreset] = useState<'today' | 7 | 30 | 'custom'>(7);
+  const [selectedPreset, setSelectedPreset] = useState<'today' | 7 | 14 | 30 | 'custom'>(7);
   const [customStartDate, setCustomStartDate] = useState(() => {
     const d = new Date(`${currentDate}T12:00:00`);
     d.setDate(d.getDate() - 6);
@@ -982,15 +982,16 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
       {/* ================= TAB 2: TRENDS (4 Trend Curves) ================= */}
       {analyticsSubTab === 'trends' && (
       <div className="space-y-3">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pb-1">
-          <h3 className="font-serif text-lg sm:text-xl font-bold text-ink-primary flex items-center gap-2 flex-shrink-0">
-            <TrendingUp className="w-4 h-4 text-emerald-500" />
-            <span>
-              {selectedPreset === 'today'
-                ? 'Current Day 24-Hour Velocity Curves'
-                : `Consistency & Trend Curves (${trendData.dayCount} Days)`}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-0.5">
+          <div className="flex items-baseline gap-2 min-w-0">
+            <h3 className="font-serif text-lg sm:text-xl font-bold text-ink-primary flex items-center gap-1.5 flex-shrink-0">
+              <TrendingUp className="w-4 h-4 text-emerald-500" />
+              <span>Trends</span>
+            </h3>
+            <span className="text-[11px] font-mono text-ink-secondary whitespace-nowrap">
+              {selectedPreset === 'today' ? 'Last 24 hours' : `Last ${trendData.dayCount} days`}
             </span>
-          </h3>
+          </div>
 
           {/* Preset Buttons & Export PDF */}
           <div className="flex items-center gap-2 py-0.5 flex-wrap sm:flex-nowrap">
@@ -1001,7 +1002,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
                   setSelectedPreset('today');
                   setShowCustomPicker(false);
                 }}
-                className={`px-2.5 sm:px-3 py-1 text-xs font-sans font-medium rounded-full whitespace-nowrap transition-all ${
+                className={`px-2 sm:px-3 py-1 text-[11px] sm:text-xs font-sans font-medium rounded-full whitespace-nowrap transition-all ${
                   selectedPreset === 'today'
                     ? 'bg-[var(--ink-primary)] text-[var(--card-paper)] font-bold shadow-xs'
                     : 'text-ink-secondary hover:text-ink-primary'
@@ -1009,7 +1010,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
               >
                 24h
               </button>
-              {([7, 30] as const).map((d) => (
+              {([7, 14, 30] as const).map((d) => (
                 <button
                   key={d}
                   type="button"
@@ -1017,7 +1018,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
                     setSelectedPreset(d);
                     setShowCustomPicker(false);
                   }}
-                  className={`px-2.5 sm:px-3 py-1 text-xs font-sans font-medium rounded-full whitespace-nowrap transition-all ${
+                  className={`px-2 sm:px-3 py-1 text-[11px] sm:text-xs font-sans font-medium rounded-full whitespace-nowrap transition-all ${
                     selectedPreset === d
                       ? 'bg-[var(--ink-primary)] text-[var(--card-paper)] font-bold shadow-xs'
                       : 'text-ink-secondary hover:text-ink-primary'
@@ -1032,7 +1033,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
                   setSelectedPreset('custom');
                   setShowCustomPicker((prev) => !prev);
                 }}
-                className={`px-2.5 sm:px-3 py-1 text-xs font-sans font-medium rounded-full whitespace-nowrap transition-all flex items-center gap-1 ${
+                className={`px-2 sm:px-3 py-1 text-[11px] sm:text-xs font-sans font-medium rounded-full whitespace-nowrap transition-all flex items-center gap-1 ${
                   selectedPreset === 'custom'
                     ? 'bg-[var(--ink-primary)] text-[var(--card-paper)] font-bold shadow-xs'
                     : 'text-ink-secondary hover:text-ink-primary'
@@ -1042,7 +1043,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
                 <span>
                   {selectedPreset === 'custom'
                     ? `${formatToDDMMYYYY(customStartDate)} - ${formatToDDMMYYYY(customEndDate)}`
-                    : 'Custom Range'}
+                    : 'Custom'}
                 </span>
               </button>
             </div>
