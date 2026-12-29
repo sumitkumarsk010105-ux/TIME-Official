@@ -38,6 +38,37 @@ const SHORT_NAMES: Record<CategoryId, string> = {
   waste: 'Waste',
 };
 
+/** Soft pastel fills + original ChronoAnalytics accents so charts stay calm & readable on all 19 themes */
+const PASTEL_PALETTE: Record<
+  CategoryId,
+  {
+    fill: string; // soft pastel for bars, donut & tints
+    accent: string; // original ChronoAnalytics hex for lines, dots & borders
+    textClass: string; // readable text color on light & dark themes
+  }
+> = {
+  prod: {
+    fill: '#63C79A',
+    accent: '#10B981',
+    textClass: 'text-emerald-800 dark:text-emerald-300',
+  },
+  fitness: {
+    fill: '#B39CF7',
+    accent: '#8B5CF6',
+    textClass: 'text-purple-800 dark:text-purple-300',
+  },
+  sleep: {
+    fill: '#6EBCE8',
+    accent: '#0EA5E9',
+    textClass: 'text-sky-800 dark:text-sky-300',
+  },
+  waste: {
+    fill: '#EA8596',
+    accent: '#E11D48',
+    textClass: 'text-rose-800 dark:text-rose-300',
+  },
+};
+
 /** Compact clock format for matrix cells & totals: 195 -> "3:15", 0 -> "0:00" */
 function fmtClock(mins: number): string {
   const safe = Math.max(0, Math.round(mins));
@@ -82,16 +113,16 @@ function colDayNumber(dayLabel: string, isHourly: boolean, hour: number): string
   return dayLabel.split(' ')[0];
 }
 
-/** Subtle theme-aware background tint scaled by value vs category max */
-function cellBgStyle(val: number, maxCat: number, color: string): React.CSSProperties {
+/** Subtle theme-aware pastel background tint scaled by value vs category max */
+function cellBgStyle(val: number, maxCat: number, fill: string): React.CSSProperties {
   if (val <= 0 || maxCat <= 0) {
     return { backgroundColor: 'transparent' };
   }
   const ratio = Math.min(1, val / maxCat);
-  // Range from 10% to 38% tint so text stays readable in both light & dark themes
-  const pct = Math.round(10 + ratio * 28);
+  // Soft pastel range from 14% to 42% tint
+  const pct = Math.round(14 + ratio * 28);
   return {
-    backgroundColor: `color-mix(in srgb, ${color} ${pct}%, transparent)`,
+    backgroundColor: `color-mix(in srgb, ${fill} ${pct}%, transparent)`,
   };
 }
 
@@ -253,7 +284,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
             All
           </button>
           {CAT_ORDER.map((catId) => {
-            const cat = CATEGORIES[catId];
+            const pal = PASTEL_PALETTE[catId];
             const isActive = selectedCat === catId;
             return (
               <button
@@ -263,16 +294,23 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
                   setSelectedCat(catId);
                   setActiveIdx(null);
                 }}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-sans font-medium border transition-all ${
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-sans border transition-all ${
                   isActive
-                    ? 'text-white border-transparent font-bold'
-                    : 'border-[var(--border-paper)] text-ink-secondary hover:text-ink-primary'
+                    ? `font-bold ${pal.textClass}`
+                    : 'border-[var(--border-paper)] text-ink-secondary hover:text-ink-primary font-medium'
                 }`}
-                style={isActive ? { backgroundColor: cat.color } : undefined}
+                style={
+                  isActive
+                    ? {
+                        backgroundColor: `color-mix(in srgb, ${pal.fill} 28%, transparent)`,
+                        borderColor: `color-mix(in srgb, ${pal.accent} 45%, transparent)`,
+                      }
+                    : undefined
+                }
               >
                 <span
                   className="w-2 h-2 rounded-full flex-shrink-0"
-                  style={{ backgroundColor: isActive ? '#FFFFFF' : cat.color }}
+                  style={{ backgroundColor: pal.fill }}
                 />
                 <span>{SHORT_NAMES[catId]}</span>
               </button>
@@ -330,6 +368,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
               <tbody>
                 {CAT_ORDER.map((catId) => {
                   const cat = CATEGORIES[catId];
+                  const pal = PASTEL_PALETTE[catId];
                   return (
                     <tr key={catId}>
                       <td className="sticky left-0 z-10 bg-paper-card pr-2 py-0.5">
@@ -339,8 +378,11 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
                             setSelectedCat(catId);
                             setActiveIdx(null);
                           }}
-                          className="w-full px-2 py-1 rounded-md text-[10px] font-sans font-bold text-white text-left whitespace-nowrap hover:opacity-90 transition-opacity"
-                          style={{ backgroundColor: cat.color }}
+                          className={`w-full px-2 py-1 rounded-md text-[10px] font-sans font-bold text-left whitespace-nowrap border hover:opacity-90 transition-opacity ${pal.textClass}`}
+                          style={{
+                            backgroundColor: `color-mix(in srgb, ${pal.fill} 24%, transparent)`,
+                            borderColor: `color-mix(in srgb, ${pal.accent} 32%, transparent)`,
+                          }}
                           title={`View ${cat.name} bar chart`}
                         >
                           {SHORT_NAMES[catId]}
@@ -358,7 +400,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
                                 ? 'border-[var(--ink-primary)]/40'
                                 : 'border-[var(--border-paper)]/50'
                             } ${val > 0 ? 'text-ink-primary font-semibold' : 'text-ink-secondary/45'}`}
-                            style={cellBgStyle(val, catMax[catId], cat.color)}
+                            style={cellBgStyle(val, catMax[catId], pal.fill)}
                           >
                             {val > 0 ? fmtClock(val) : '—'}
                           </td>
@@ -383,8 +425,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
                     {CAT_ORDER.map((catId) => (
                       <th
                         key={`mh-${catId}`}
-                        className="py-1.5 px-1 text-center font-sans font-bold text-[10px]"
-                        style={{ color: CATEGORIES[catId].color }}
+                        className={`py-1.5 px-1 text-center font-sans font-bold text-[10px] ${PASTEL_PALETTE[catId].textClass}`}
                       >
                         {SHORT_NAMES[catId]}
                       </th>
@@ -409,7 +450,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
                             className={`py-1 px-1 text-center whitespace-nowrap text-[10.5px] ${
                               val > 0 ? 'text-ink-primary font-semibold' : 'text-ink-secondary/40'
                             }`}
-                            style={cellBgStyle(val, catMax[catId], CATEGORIES[catId].color)}
+                            style={cellBgStyle(val, catMax[catId], PASTEL_PALETTE[catId].fill)}
                           >
                             {val > 0 ? fmtClock(val) : '—'}
                           </td>
@@ -424,8 +465,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
                     {CAT_ORDER.map((catId) => (
                       <td
                         key={`mt-${catId}`}
-                        className="py-1.5 px-1 text-center font-mono font-bold text-[10.5px]"
-                        style={{ color: CATEGORIES[catId].color }}
+                        className={`py-1.5 px-1 text-center font-mono font-bold text-[10.5px] ${PASTEL_PALETTE[catId].textClass}`}
                       >
                         {fmtClock(totals[catId])}
                       </td>
@@ -441,7 +481,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
             {/* 4 Compact Sparklines (Desktop / Tablet) */}
             <div className="hidden md:flex lg:col-span-8 flex-col gap-2 min-w-0">
               {CAT_ORDER.map((catId) => {
-                const cat = CATEGORIES[catId];
+                const pal = PASTEL_PALETTE[catId];
                 const sp = buildSparkline(catId);
                 return (
                   <button
@@ -454,8 +494,11 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
                     className="flex items-center gap-3 w-full text-left group hover:opacity-95 transition-opacity"
                   >
                     <span
-                      className="w-12 py-1 rounded-md text-[10px] font-sans font-bold text-white text-center flex-shrink-0"
-                      style={{ backgroundColor: cat.color }}
+                      className={`w-12 py-1 rounded-md text-[10px] font-sans font-bold text-center flex-shrink-0 border ${pal.textClass}`}
+                      style={{
+                        backgroundColor: `color-mix(in srgb, ${pal.fill} 24%, transparent)`,
+                        borderColor: `color-mix(in srgb, ${pal.accent} 32%, transparent)`,
+                      }}
                     >
                       {SHORT_NAMES[catId]}
                     </span>
@@ -472,14 +515,14 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
                         {sp.areaPath && (
                           <path
                             d={sp.areaPath}
-                            fill={`color-mix(in srgb, ${cat.color} 16%, transparent)`}
+                            fill={`color-mix(in srgb, ${pal.fill} 24%, transparent)`}
                           />
                         )}
                         {sp.linePath && (
                           <path
                             d={sp.linePath}
                             fill="none"
-                            stroke={cat.color}
+                            stroke={pal.accent}
                             strokeWidth="1.8"
                             vectorEffect="non-scaling-stroke"
                           />
@@ -490,7 +533,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
                             cx={p.x}
                             cy={p.y}
                             r={activeIdx === i ? 3.2 : 1.9}
-                            fill={cat.color}
+                            fill={pal.accent}
                             vectorEffect="non-scaling-stroke"
                           />
                         ))}
@@ -515,7 +558,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
                           cy="50"
                           r={donutRadius}
                           fill="none"
-                          stroke={CATEGORIES[seg.catId].color}
+                          stroke={PASTEL_PALETTE[seg.catId].fill}
                           strokeWidth="11"
                           strokeDasharray={`${seg.len} ${donutCirc}`}
                           strokeDashoffset={-seg.offset}
@@ -545,7 +588,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
                     <span className="inline-flex items-center gap-1.5 text-ink-secondary min-w-0">
                       <span
                         className="w-2.5 h-2.5 rounded-full flex-shrink-0"
-                        style={{ backgroundColor: CATEGORIES[seg.catId].color }}
+                        style={{ backgroundColor: PASTEL_PALETTE[seg.catId].fill }}
                       />
                       <span className="truncate font-sans">{SHORT_NAMES[seg.catId]}</span>
                     </span>
@@ -589,12 +632,15 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
                       className="absolute inset-x-0 border-t-2 border-dashed pointer-events-none z-10"
                       style={{
                         bottom: `${Math.min(100, (targetLineMins / singleBarMax) * 100)}%`,
-                        borderColor: CATEGORIES[selectedCat].color,
+                        borderColor: PASTEL_PALETTE[selectedCat].accent,
                       }}
                     >
                       <span
-                        className="absolute right-0 -top-4 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold text-white"
-                        style={{ backgroundColor: CATEGORIES[selectedCat].color }}
+                        className={`absolute right-0 -top-4 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold border ${PASTEL_PALETTE[selectedCat].textClass}`}
+                        style={{
+                          backgroundColor: `color-mix(in srgb, ${PASTEL_PALETTE[selectedCat].fill} 26%, var(--card-paper))`,
+                          borderColor: `color-mix(in srgb, ${PASTEL_PALETTE[selectedCat].accent} 40%, transparent)`,
+                        }}
                       >
                         Target {fmtShort(targetLineMins)}
                       </span>
@@ -628,7 +674,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
                           }`}
                           style={{
                             height: `${val > 0 ? Math.max(pct, 3) : 0}%`,
-                            backgroundColor: CATEGORIES[selectedCat].color,
+                            backgroundColor: PASTEL_PALETTE[selectedCat].fill,
                           }}
                         />
                       </button>
