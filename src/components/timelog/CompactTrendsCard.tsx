@@ -44,30 +44,30 @@ const CATEGORY_META: Record<
   prod: {
     name: 'Productive',
     short: 'Prod',
-    fill: 'var(--category-prod-mark)',
+    fill: 'var(--category-prod-fill)',
     ink: 'var(--category-prod-ink)',
-    tileBg: 'color-mix(in srgb, var(--category-prod-mark) 12%, var(--card-paper))',
+    tileBg: 'color-mix(in srgb, var(--category-prod-fill) 17%, var(--card-paper))',
   },
   fitness: {
     name: 'Fitness',
     short: 'Fit',
-    fill: 'var(--category-fitness-mark)',
+    fill: 'var(--category-fitness-fill)',
     ink: 'var(--category-fitness-ink)',
-    tileBg: 'color-mix(in srgb, var(--category-fitness-mark) 12%, var(--card-paper))',
+    tileBg: 'color-mix(in srgb, var(--category-fitness-fill) 17%, var(--card-paper))',
   },
   sleep: {
     name: 'Sleep',
     short: 'Sleep',
-    fill: 'var(--category-sleep-mark)',
+    fill: 'var(--category-sleep-fill)',
     ink: 'var(--category-sleep-ink)',
-    tileBg: 'color-mix(in srgb, var(--category-sleep-mark) 12%, var(--card-paper))',
+    tileBg: 'color-mix(in srgb, var(--category-sleep-fill) 17%, var(--card-paper))',
   },
   waste: {
     name: 'Waste',
     short: 'Waste',
-    fill: 'var(--category-waste-mark)',
+    fill: 'var(--category-waste-fill)',
     ink: 'var(--category-waste-ink)',
-    tileBg: 'color-mix(in srgb, var(--category-waste-mark) 12%, var(--card-paper))',
+    tileBg: 'color-mix(in srgb, var(--category-waste-fill) 17%, var(--card-paper))',
   },
 };
 

@@ -247,7 +247,7 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => onSwitchAppMode('radial')}
               className={`flex items-center gap-1.5 px-2.5 xl:px-3 py-1 xl:py-1.5 rounded-full text-[11px] xl:text-xs font-sans whitespace-nowrap transition-all ${
                 appMode === 'radial'
-                  ? 'bg-paper-card text-ink-primary shadow-sm border border-[var(--gold-border)] font-semibold'
+                  ? 'bg-[var(--gold-paper)] text-ink-primary shadow-sm border border-[var(--gold-border)] font-semibold'
                   : 'text-ink-secondary hover:text-ink-primary font-medium'
               }`}
             >
@@ -260,7 +260,7 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => onSwitchAppMode('chrono')}
               className={`flex items-center gap-1.5 px-2.5 xl:px-3 py-1 xl:py-1.5 rounded-full text-[11px] xl:text-xs font-sans whitespace-nowrap transition-all ${
                 appMode === 'chrono'
-                  ? 'bg-paper-card text-ink-primary shadow-sm border border-[var(--gold-border)] font-semibold'
+                  ? 'bg-[var(--gold-paper)] text-ink-primary shadow-sm border border-[var(--gold-border)] font-semibold'
                   : 'text-ink-muted hover:text-ink-primary font-medium'
               }`}
             >
@@ -273,7 +273,7 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => onSwitchAppMode('focus')}
               className={`flex items-center gap-1.5 px-2.5 xl:px-3 py-1 xl:py-1.5 rounded-full text-[11px] xl:text-xs font-sans whitespace-nowrap transition-all ${
                 appMode === 'focus'
-                  ? 'bg-paper-card text-ink-primary shadow-sm border border-[var(--gold-border)] font-semibold'
+                  ? 'bg-[var(--gold-paper)] text-ink-primary shadow-sm border border-[var(--gold-border)] font-semibold'
                   : 'text-ink-muted hover:text-ink-primary font-medium'
               }`}
             >
@@ -286,7 +286,7 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => onSwitchAppMode('analytics')}
               className={`flex items-center gap-1.5 px-2.5 xl:px-3 py-1 xl:py-1.5 rounded-full text-[11px] xl:text-xs font-sans whitespace-nowrap transition-all ${
                 appMode === 'analytics'
-                  ? 'bg-paper-card text-ink-primary shadow-sm border border-[var(--gold-border)] font-semibold'
+                  ? 'bg-[var(--gold-paper)] text-ink-primary shadow-sm border border-[var(--gold-border)] font-semibold'
                   : 'text-ink-muted hover:text-ink-primary font-medium'
               }`}
             >
@@ -806,7 +806,7 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => onSwitchAppMode('radial')}
               className={`flex items-center justify-center gap-1 py-1.5 rounded-lg text-[11px] font-sans transition-all ${
                 appMode === 'radial'
-                  ? 'bg-paper-card text-ink-primary shadow-sm font-bold'
+                  ? 'bg-[var(--gold-paper)] text-ink-primary shadow-sm font-bold'
                   : 'text-ink-muted font-medium'
               }`}
             >
@@ -819,7 +819,7 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => onSwitchAppMode('chrono')}
               className={`flex items-center justify-center gap-1 py-1.5 rounded-lg text-[11px] font-sans transition-all ${
                 appMode === 'chrono'
-                  ? 'bg-paper-card text-ink-primary shadow-sm font-bold'
+                  ? 'bg-[var(--gold-paper)] text-ink-primary shadow-sm font-bold'
                   : 'text-ink-muted font-medium'
               }`}
             >
@@ -832,7 +832,7 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => onSwitchAppMode('focus')}
               className={`flex items-center justify-center gap-1 py-1.5 rounded-lg text-[11px] font-sans transition-all ${
                 appMode === 'focus'
-                  ? 'bg-paper-card text-ink-primary shadow-sm font-bold'
+                  ? 'bg-[var(--gold-paper)] text-ink-primary shadow-sm font-bold'
                   : 'text-ink-muted font-medium'
               }`}
             >
@@ -845,7 +845,7 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => onSwitchAppMode('analytics')}
               className={`flex items-center justify-center gap-1 py-1.5 rounded-lg text-[11px] font-sans transition-all ${
                 appMode === 'analytics'
-                  ? 'bg-paper-card text-ink-primary shadow-sm font-bold'
+                  ? 'bg-[var(--gold-paper)] text-ink-primary shadow-sm font-bold'
                   : 'text-ink-muted font-medium'
               }`}
             >

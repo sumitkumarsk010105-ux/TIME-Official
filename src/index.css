@@ -25,23 +25,28 @@
     --paper-action: color-mix(in srgb, var(--ink-primary) 92%, var(--card-paper));
     --paper-action-hover: color-mix(in srgb, var(--ink-primary) 83%, var(--card-paper));
     --gold-ink: #745315;
-    --gold-logo-end: #775617;
-    --gold-paper: color-mix(in srgb, #D2AF26 11%, var(--card-paper));
-    --gold-border: color-mix(in srgb, var(--gold-ink) 47%, transparent);
+    --gold-logo-mid: #B38624;
+    --gold-logo-end: #906515;
+    --gold-paper: color-mix(in srgb, #EBC565 19%, var(--card-paper));
+    --gold-border: color-mix(in srgb, #C39129 64%, transparent);
     --category-prod-ink: #286448;
     --category-fitness-ink: #634692;
     --category-sleep-ink: #226381;
     --category-waste-ink: #963951;
-    --category-prod-mark: #598C73;
-    --category-fitness-mark: #8C75B3;
-    --category-sleep-mark: #5386A0;
-    --category-waste-mark: #B16C7D;
+    --category-prod-mark: #309775;
+    --category-fitness-mark: #956AC4;
+    --category-sleep-mark: #418DB6;
+    --category-waste-mark: #CB6782;
+    --category-prod-fill: #63C79A;
+    --category-fitness-fill: #B39CF7;
+    --category-sleep-fill: #6EBCE8;
+    --category-waste-fill: #EA8596;
     --chart-grid: var(--ruled-line);
     --heatmap-0: var(--paper-hover);
-    --heatmap-1: color-mix(in srgb, #36795D 29%, var(--card-paper));
-    --heatmap-2: color-mix(in srgb, #36795D 48%, var(--card-paper));
-    --heatmap-3: color-mix(in srgb, #36795D 68%, var(--card-paper));
-    --heatmap-4: color-mix(in srgb, #36795D 89%, var(--card-paper));
+    --heatmap-1: color-mix(in srgb, #8FDDB4 60%, var(--card-paper));
+    --heatmap-2: #8DD4AC;
+    --heatmap-3: #57B88D;
+    --heatmap-4: #328B68;
     --ruled-line: rgba(100, 116, 139, 0.14);
     --gilt-accent: #0D9488; /* Deep Teal */
     --horo-lapis: #2563EB; /* Royal Blue */
@@ -129,19 +134,24 @@
     --paper-action: color-mix(in srgb, var(--ink-primary) 81%, var(--card-paper));
     --paper-action-hover: color-mix(in srgb, var(--ink-primary) 88%, var(--card-paper));
     --gold-ink: #DCC17C;
-    --gold-logo-end: #D5B36B;
+    --gold-logo-mid: #E6BC51;
+    --gold-logo-end: #DCA34B;
     --category-prod-ink: #A6CDB8;
     --category-fitness-ink: #C8B5E7;
     --category-sleep-ink: #A8CBDF;
     --category-waste-ink: #E4A8B5;
-    --category-prod-mark: #79AB92;
-    --category-fitness-mark: #A691C9;
-    --category-sleep-mark: #7EAAC1;
-    --category-waste-mark: #C68594;
-    --heatmap-1: color-mix(in srgb, #89BCA2 32%, var(--card-paper));
-    --heatmap-2: color-mix(in srgb, #89BCA2 49%, var(--card-paper));
-    --heatmap-3: color-mix(in srgb, #89BCA2 66%, var(--card-paper));
-    --heatmap-4: color-mix(in srgb, #89BCA2 84%, var(--card-paper));
+    --category-prod-mark: #70BE9B;
+    --category-fitness-mark: #B395DC;
+    --category-sleep-mark: #78B7DB;
+    --category-waste-mark: #D98399;
+    --category-prod-fill: #61BB95;
+    --category-fitness-fill: #AA92DB;
+    --category-sleep-fill: #72B1D6;
+    --category-waste-fill: #D78095;
+    --heatmap-1: color-mix(in srgb, #72C09D 34%, var(--card-paper));
+    --heatmap-2: color-mix(in srgb, #72C09D 53%, var(--card-paper));
+    --heatmap-3: color-mix(in srgb, #72C09D 72%, var(--card-paper));
+    --heatmap-4: #72C09D;
     --ruled-line: rgba(255, 255, 255, 0.14);
     --gilt-accent: #D2AF26;
     --horo-lapis: #38BDF8;
@@ -285,7 +295,7 @@
 }
 
 .brand-wordmark {
-  background-image: linear-gradient(to right, var(--gold-ink), var(--gold-logo-end));
+  background-image: linear-gradient(to right, var(--gold-ink), var(--gold-logo-mid), var(--gold-logo-end));
   background-clip: text;
   color: transparent;
 }

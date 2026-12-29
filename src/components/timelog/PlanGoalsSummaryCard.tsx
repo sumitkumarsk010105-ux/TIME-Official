@@ -93,7 +93,7 @@ export const PlanGoalsSummaryCard: React.FC<PlanGoalsSummaryCardProps> = React.m
 
   const priorityRows: { key: TaskPriority; label: string; dotClass: string; barClass: string }[] = [
     { key: 'high', label: 'High (Most Important)', dotClass: 'bg-[var(--category-waste-mark)]', barClass: 'bg-[var(--category-waste-mark)]' },
-    { key: 'medium', label: 'Normal', dotClass: 'bg-[var(--gold-ink)]', barClass: 'bg-[var(--gold-ink)]' },
+    { key: 'medium', label: 'Normal', dotClass: 'bg-[var(--gold-logo-mid)]', barClass: 'bg-[var(--gold-logo-mid)]' },
     { key: 'low', label: 'Low (Least Important)', dotClass: 'bg-[var(--category-sleep-mark)]', barClass: 'bg-[var(--category-sleep-mark)]' },
   ];
 
