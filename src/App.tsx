@@ -3,6 +3,7 @@ import { triggerConfetti } from './utils/confetti';
 import { Plus, Search, X } from 'lucide-react';
 import { CURATED_QUOTES, getDailyQuoteIndex } from './data/quotes';
 import { QuoteBanner } from './components/QuoteBanner';
+import { CATEGORIES } from './types';
 import type {
   Habit,
   HabitLog,
@@ -35,6 +36,12 @@ import {
   clearDayActivityCache,
 } from './utils/timelogStorage';
 import { clearWorkspaceIndexedDb } from './utils/indexedDbStorage';
+import {
+  clearDailyPlansStorage,
+  loadAllDailyPlans,
+  saveAllDailyPlans,
+  type DailyPlanTask,
+} from './utils/dailyPlanStorage';
 import { SvgPatterns } from './components/SvgPatterns';
 import { TimeLogo } from './components/TimeLogo';
 import { Header, ActiveAppMode, ChronoTab } from './components/Header';
@@ -103,6 +110,9 @@ const loadChronoAnalytics = () =>
 
 const TimelineView = React.lazy(loadTimelineView);
 const ChronoAnalytics = React.lazy(loadChronoAnalytics);
+const FocusModeView = React.lazy(() =>
+  import('./components/FocusModeView').then((m) => ({ default: m.FocusModeView }))
+);
 const ActivityEditorModal = React.lazy(() =>
   import('./components/timelog/ActivityEditorModal').then((m) => ({ default: m.ActivityEditorModal }))
 );
@@ -810,6 +820,56 @@ export const App: React.FC = () => {
     }
   }, [appMode, chronoTab]);
   const [chronoActivities, setChronoActivities] = useState<Activity[]>([]);
+  const [dailyPlans, setDailyPlans] = useState<Record<string, DailyPlanTask[]>>(() => loadAllDailyPlans());
+
+  const handleUpdateDailyPlans = useCallback((next: Record<string, DailyPlanTask[]>) => {
+    setDailyPlans(next);
+    saveAllDailyPlans(next);
+  }, []);
+
+  const handleLogFocusSession = useCallback(
+    (entry: {
+      date: string;
+      title: string;
+      category: CategoryId;
+      startMinute: number;
+      endMinute: number;
+      notes?: string;
+    }): { saved: boolean; message: string } => {
+      const catColor = CATEGORIES[entry.category]?.color || CATEGORIES.prod.color;
+      const nowIso = new Date().toISOString();
+      const newActivity: Activity = {
+        id: `focus-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        userId: user.id || 'local-user',
+        date: entry.date,
+        title: entry.title,
+        category: entry.category,
+        startMinute: entry.startMinute,
+        endMinute: entry.endMinute,
+        color: catColor,
+        notes: entry.notes,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      const existing = loadDayActivities(entry.date);
+      const hasOverlap = existing.some(
+        (a) => entry.startMinute < a.endMinute && entry.endMinute > a.startMinute
+      );
+      const updated = [...existing, newActivity].sort((a, b) => a.startMinute - b.startMinute);
+      saveDayActivities(entry.date, updated);
+      if (entry.date === chronoDate) {
+        setChronoActivities(updated);
+      }
+      setMonthSyncNonce((n) => n + 1);
+      return {
+        saved: true,
+        message: hasOverlap
+          ? `Logged "${entry.title}" to 24h Time Diary (note: overlaps an existing block).`
+          : `Logged "${entry.title}" to your 24h Time Diary!`,
+      };
+    },
+    [user.id, chronoDate]
+  );
   const [customSubjects, setCustomSubjects] = useState<CustomSubject[]>(() => loadCustomSubjects());
   const [chronoProfile, setChronoProfile] = useState<TimeDiaryProfile>(() => loadTimeDiaryProfile());
 
@@ -972,6 +1032,7 @@ export const App: React.FC = () => {
     }
     clearMonthMemoryCache();
     clearDayActivityCache();
+    clearDailyPlansStorage();
     void clearWorkspaceIndexedDb();
     lastSyncTimestampRef.current = 0;
     setHabits([]);
@@ -980,6 +1041,7 @@ export const App: React.FC = () => {
     setWeeklyTasks([]);
     setChronoActivities([]);
     setCustomSubjects([]);
+    setDailyPlans({});
   }, []);
 
   const handleSignOut = () => {
@@ -1034,9 +1096,10 @@ export const App: React.FC = () => {
       customSubjects,
       profile: chronoProfile,
       dailyTargets,
+      dailyPlans,
       targetsPrompted: hasCompletedTargetSetup(targetScope),
     };
-  }, [targetScope, dailyTargets, monthKey, habits, logs, deadlines, weeklyTasks, chronoDate, chronoActivities, customSubjects, chronoProfile]);
+  }, [targetScope, dailyTargets, dailyPlans, monthKey, habits, logs, deadlines, weeklyTasks, chronoDate, chronoActivities, customSubjects, chronoProfile]);
 
   const applyWorkspacePayload = useCallback(
     (sData: any, scopeOverride?: string) => {
@@ -1072,6 +1135,10 @@ export const App: React.FC = () => {
       }
       if (sData.profile) {
         setChronoProfile(sData.profile);
+      }
+      if (sData.dailyPlans && typeof sData.dailyPlans === 'object') {
+        setDailyPlans(sData.dailyPlans);
+        saveAllDailyPlans(sData.dailyPlans);
       }
       if (sData.dailyTargets) {
         const syncedTargets = saveDailyTargets(sData.dailyTargets, effectiveScope);
@@ -1214,7 +1281,7 @@ export const App: React.FC = () => {
       syncToLocalDb();
     }, delayMs);
     return () => clearTimeout(timer);
-  }, [habits, logs, deadlines, weeklyTasks, monthSyncNonce, chronoActivities, customSubjects, chronoProfile, dailyTargets, syncToLocalDb, user.isGuest, user.isCloud]);
+  }, [habits, logs, deadlines, weeklyTasks, monthSyncNonce, chronoActivities, customSubjects, chronoProfile, dailyTargets, dailyPlans, syncToLocalDb, user.isGuest, user.isCloud]);
 
   // Automated End-of-Month & Smart Catch-Up Email Report Scheduler
   useEffect(() => {
@@ -1497,6 +1564,29 @@ export const App: React.FC = () => {
                 targets={dailyTargets}
               />
             )}
+          </React.Suspense>
+        </main>
+      )}
+
+      {/* ========================================================= */}
+      {/* MODE 3: FOCUS & DAILY PLAN                                */}
+      {/* ========================================================= */}
+      {appMode === 'focus' && (
+        <main className="no-print flex-1 max-w-5xl xl:max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
+          <React.Suspense
+            fallback={
+              <div role="status" aria-label="Loading Focus Mode" className="flex justify-center py-6">
+                <TimeLogo className="h-10 w-10 text-[var(--ink-primary)]" decorative />
+              </div>
+            }
+          >
+            <FocusModeView
+              dailyPlans={dailyPlans}
+              onUpdateDailyPlans={handleUpdateDailyPlans}
+              dailyTargets={dailyTargets}
+              timeFormat={chronoProfile.timeFormat}
+              onLogFocusSession={handleLogFocusSession}
+            />
           </React.Suspense>
         </main>
       )}
