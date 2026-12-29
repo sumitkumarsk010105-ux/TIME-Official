@@ -1533,54 +1533,63 @@ export const App: React.FC = () => {
               <TimeLogo className="h-10 w-10 text-[var(--ink-primary)]" decorative />
             </div>
           }>
-            {chronoTab === 'timelog' && (
-              <>
-                <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-                  <div className="space-y-1">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-stone-500 dark:text-[#8E8E93]">
-                      DAILY REGISTER
-                    </p>
-                    <h1 className="font-serif text-3xl sm:text-4xl font-semibold tracking-tight text-stone-900 dark:text-[#F5F2EB]">
-                      Time <span className="italic text-stone-600 dark:text-[#D4AF37]">Diary</span>
-                    </h1>
-                  </div>
-                  <QuoteBanner
-                    quote={activeQuote}
-                    onNext={handleNextQuote}
-                    className="w-full lg:max-w-xl"
-                  />
-                </div>
-                <TimelineView
-                  currentDate={chronoDate}
-                  onChangeDate={setChronoDate}
-                  activities={chronoActivities}
-                  timeFormat={chronoProfile.timeFormat}
-                  onChangeTimeFormat={(fmt) => {
-                    const updated = { ...chronoProfile, timeFormat: fmt };
-                    setChronoProfile(updated);
-                    saveTimeDiaryProfile(updated);
-                  }}
-                  onOpenCreate={handleOpenCreateActivity}
-                  onOpenEdit={handleOpenEditActivity}
-                  onUpdateActivityTimes={handleUpdateActivityTimes}
-                  onClearDay={handleClearDay}
-                />
-              </>
-            )}
-
-            {chronoTab === 'analytics' && (
-              <ChronoAnalytics
-                currentDate={chronoDate}
-                activities={chronoActivities}
-                timeFormat={chronoProfile.timeFormat}
-                userName={user.username}
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+              <div className="space-y-1">
+                <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-stone-500 dark:text-[#8E8E93]">
+                  DAILY REGISTER
+                </p>
+                <h1 className="font-serif text-3xl sm:text-4xl font-semibold tracking-tight text-stone-900 dark:text-[#F5F2EB]">
+                  Time <span className="italic text-stone-600 dark:text-[#D4AF37]">Diary</span>
+                </h1>
+              </div>
+              <QuoteBanner
                 quote={activeQuote}
-                onNextQuote={handleNextQuote}
-                targets={dailyTargets}
-                dailyPlans={dailyPlans}
-                goals={goals}
+                onNext={handleNextQuote}
+                className="w-full lg:max-w-xl"
               />
-            )}
+            </div>
+            <TimelineView
+              currentDate={chronoDate}
+              onChangeDate={setChronoDate}
+              activities={chronoActivities}
+              timeFormat={chronoProfile.timeFormat}
+              onChangeTimeFormat={(fmt) => {
+                const updated = { ...chronoProfile, timeFormat: fmt };
+                setChronoProfile(updated);
+                saveTimeDiaryProfile(updated);
+              }}
+              onOpenCreate={handleOpenCreateActivity}
+              onOpenEdit={handleOpenEditActivity}
+              onUpdateActivityTimes={handleUpdateActivityTimes}
+              onClearDay={handleClearDay}
+            />
+          </React.Suspense>
+        </main>
+      )}
+
+      {/* ========================================================= */}
+      {/* MODE 4: UNIFIED ANALYTICS                                 */}
+      {/* ========================================================= */}
+      {appMode === 'analytics' && (
+        <main className="no-print flex-1 max-w-5xl xl:max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
+          <React.Suspense
+            fallback={
+              <div role="status" aria-label="Loading Analytics" className="flex justify-center py-6">
+                <TimeLogo className="h-10 w-10 text-[var(--ink-primary)]" decorative />
+              </div>
+            }
+          >
+            <ChronoAnalytics
+              currentDate={chronoDate}
+              activities={chronoActivities}
+              timeFormat={chronoProfile.timeFormat}
+              userName={user.username}
+              quote={activeQuote}
+              onNextQuote={handleNextQuote}
+              targets={dailyTargets}
+              dailyPlans={dailyPlans}
+              goals={goals}
+            />
           </React.Suspense>
         </main>
       )}

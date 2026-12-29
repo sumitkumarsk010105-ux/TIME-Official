@@ -24,7 +24,7 @@ import {
 import type { UserProfile } from '../types';
 import { setSoundMuted, getSoundMuted } from '../utils/sound';
 
-export type ActiveAppMode = 'radial' | 'chrono' | 'focus';
+export type ActiveAppMode = 'radial' | 'chrono' | 'focus' | 'analytics';
 export type ChronoTab = 'timelog' | 'analytics';
 
 interface HeaderProps {
@@ -280,6 +280,19 @@ export const Header: React.FC<HeaderProps> = ({
               <Timer className={`w-3.5 h-3.5 ${appMode === 'focus' ? 'text-[#D2AF26]' : 'text-stone-700 dark:text-stone-300'}`} />
               <span>Focus</span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => onSwitchAppMode('analytics')}
+              className={`flex items-center gap-1.5 px-2.5 xl:px-3 py-1 xl:py-1.5 rounded-full text-[11px] xl:text-xs font-sans whitespace-nowrap transition-all ${
+                appMode === 'analytics'
+                  ? 'bg-white dark:bg-zinc-800 text-stone-900 dark:text-stone-100 shadow-sm border border-[#D2AF26]/60 font-semibold'
+                  : 'text-stone-500 hover:text-stone-800 dark:hover:text-stone-200 font-medium'
+              }`}
+            >
+              <BarChart2 className={`w-3.5 h-3.5 ${appMode === 'analytics' ? 'text-[#D2AF26]' : 'text-stone-700 dark:text-stone-300'}`} />
+              <span>Analytics</span>
+            </button>
           </div>
         </div>
 
@@ -348,28 +361,15 @@ export const Header: React.FC<HeaderProps> = ({
             <Timer className="w-3.5 h-3.5 text-[#D2AF26]" />
             <span>Focus &amp; Daily Plan</span>
           </div>
+        ) : appMode === 'analytics' ? (
+          <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-stone-100/70 dark:bg-stone-900/70 border border-stone-200/80 dark:border-stone-800/80 text-xs font-sans font-semibold text-stone-700 dark:text-stone-300">
+            <BarChart2 className="w-3.5 h-3.5 text-[#D2AF26]" />
+            <span>Unified Analytics</span>
+          </div>
         ) : (
-          <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-stone-100/70 dark:bg-stone-900/70 border border-stone-200/80 dark:border-stone-800/80">
-            {(
-              [
-                ['timelog', 'Timeline', Clock],
-                ['analytics', 'Analytics', BarChart2],
-              ] as const
-            ).map(([tabKey, label, IconComponent]) => (
-              <button
-                key={tabKey}
-                type="button"
-                onClick={() => onChangeChronoTab(tabKey)}
-                className={`flex items-center gap-1.5 px-3 py-1 text-xs font-sans rounded-full transition-all ${
-                  chronoTab === tabKey
-                    ? 'bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100 shadow-sm font-semibold border border-[#D2AF26]/60'
-                    : 'text-stone-500 hover:text-stone-900 dark:hover:text-stone-100 font-medium'
-                }`}
-              >
-                <IconComponent className={`w-3.5 h-3.5 ${chronoTab === tabKey ? 'text-[#D2AF26]' : ''}`} />
-                <span>{label}</span>
-              </button>
-            ))}
+          <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-stone-100/70 dark:bg-stone-900/70 border border-stone-200/80 dark:border-stone-800/80 text-xs font-sans font-semibold text-stone-700 dark:text-stone-300">
+            <Clock className="w-3.5 h-3.5 text-[#D2AF26]" />
+            <span>24h Timeline</span>
           </div>
         )}
 
@@ -800,11 +800,11 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Mobile Middle Bar: Segmented App Switcher (50/50 width) */}
         <div className="px-3 py-2 bg-stone-50/70 dark:bg-stone-900/40 border-b border-stone-200/50 dark:border-stone-800/50">
-          <div className="grid grid-cols-3 p-0.5 rounded-xl bg-stone-200/70 dark:bg-stone-900 border border-stone-200 dark:border-stone-800">
+          <div className="grid grid-cols-4 p-0.5 rounded-xl bg-stone-200/70 dark:bg-stone-900 border border-stone-200 dark:border-stone-800">
             <button
               type="button"
               onClick={() => onSwitchAppMode('radial')}
-              className={`flex items-center justify-center gap-1 py-1.5 rounded-lg text-xs font-sans transition-all ${
+              className={`flex items-center justify-center gap-1 py-1.5 rounded-lg text-[11px] font-sans transition-all ${
                 appMode === 'radial'
                   ? 'bg-white dark:bg-stone-800 text-stone-950 dark:text-stone-50 shadow-sm font-bold'
                   : 'text-stone-500 font-medium'
@@ -817,7 +817,7 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={() => onSwitchAppMode('chrono')}
-              className={`flex items-center justify-center gap-1 py-1.5 rounded-lg text-xs font-sans transition-all ${
+              className={`flex items-center justify-center gap-1 py-1.5 rounded-lg text-[11px] font-sans transition-all ${
                 appMode === 'chrono'
                   ? 'bg-white dark:bg-stone-800 text-stone-950 dark:text-stone-50 shadow-sm font-bold'
                   : 'text-stone-500 font-medium'
@@ -830,7 +830,7 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={() => onSwitchAppMode('focus')}
-              className={`flex items-center justify-center gap-1 py-1.5 rounded-lg text-xs font-sans transition-all ${
+              className={`flex items-center justify-center gap-1 py-1.5 rounded-lg text-[11px] font-sans transition-all ${
                 appMode === 'focus'
                   ? 'bg-white dark:bg-stone-800 text-stone-950 dark:text-stone-50 shadow-sm font-bold'
                   : 'text-stone-500 font-medium'
@@ -838,6 +838,19 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <Timer className="w-3.5 h-3.5" />
               <span>Focus</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onSwitchAppMode('analytics')}
+              className={`flex items-center justify-center gap-1 py-1.5 rounded-lg text-[11px] font-sans transition-all ${
+                appMode === 'analytics'
+                  ? 'bg-white dark:bg-stone-800 text-stone-950 dark:text-stone-50 shadow-sm font-bold'
+                  : 'text-stone-500 font-medium'
+              }`}
+            >
+              <BarChart2 className="w-3.5 h-3.5" />
+              <span>Stats</span>
             </button>
           </div>
         </div>
@@ -904,30 +917,7 @@ export const Header: React.FC<HeaderProps> = ({
               Today
             </button>
           </div>
-        ) : appMode === 'focus' ? null : (
-          <div className="px-3 py-1.5 grid grid-cols-2 gap-1 bg-stone-100/40 dark:bg-stone-900/20">
-            {(
-              [
-                ['timelog', 'Timeline', Clock],
-                ['analytics', 'Analytics', BarChart2],
-              ] as const
-            ).map(([tabKey, label, IconComponent]) => (
-              <button
-                key={tabKey}
-                type="button"
-                onClick={() => onChangeChronoTab(tabKey)}
-                className={`flex items-center justify-center gap-1 py-1 text-xs font-mono font-semibold rounded-lg transition-all ${
-                  chronoTab === tabKey
-                    ? 'bg-white dark:bg-stone-800 text-sky-600 dark:text-sky-400 shadow-sm border border-stone-200 dark:border-stone-700'
-                    : 'text-stone-500'
-                }`}
-              >
-                <IconComponent className="w-3.5 h-3.5" />
-                <span>{label}</span>
-              </button>
-            ))}
-          </div>
-        )}
+        ) : null}
       </div>
       {/* ================= HIGH-SECURITY LOGOUT CONFIRMATION MODAL ================= */}
       {isLogoutModalOpen && (
