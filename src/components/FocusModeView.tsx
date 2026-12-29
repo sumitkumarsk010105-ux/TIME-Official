@@ -214,6 +214,8 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
       : null;
 
   const currentPlanTasks = useMemo(() => dailyPlans[planDate] || [], [dailyPlans, planDate]);
+  const prevDateStr = useMemo(() => shiftDateString(planDate, -1), [planDate]);
+  const prevPlanTasks = useMemo(() => dailyPlans[prevDateStr] || [], [dailyPlans, prevDateStr]);
   const pendingPlanMinutes = useMemo(
     () =>
       currentPlanTasks
@@ -401,6 +403,38 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
     const existing = dailyPlans[planDate] || [];
     const updated = existing.filter((t) => t.id !== taskId);
     onUpdateDailyPlans({ ...dailyPlans, [planDate]: updated });
+  };
+
+  const handleCopyPreviousDay = () => {
+    if (prevPlanTasks.length === 0) return;
+    const existingTitles = new Set(currentPlanTasks.map((t) => t.title.trim().toLowerCase()));
+    const nowIso = new Date().toISOString();
+    const copied: DailyPlanTask[] = prevPlanTasks
+      .filter((t) => !existingTitles.has(t.title.trim().toLowerCase()))
+      .map((t, idx) => ({
+        id: `plan-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+        date: planDate,
+        title: t.title,
+        category: t.category,
+        priority: t.priority,
+        estimatedMinutes: t.estimatedMinutes || 0,
+        completed: false,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      }));
+    if (copied.length === 0) {
+      showTempBanner('All tasks from the previous day are already on this list.');
+      return;
+    }
+    onUpdateDailyPlans({
+      ...dailyPlans,
+      [planDate]: [...currentPlanTasks, ...copied],
+    });
+    showTempBanner(
+      `Copied ${copied.length} task${copied.length > 1 ? 's' : ''} from ${
+        planDate === todayStr ? 'yesterday' : formatToDDMMYYYY(prevDateStr)
+      }.`
+    );
   };
 
   const handleMoveToTomorrow = (task: DailyPlanTask) => {
@@ -842,12 +876,23 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
 
             {rightTab === 'todo' ? (
               <>
-                <p className="text-xs text-ink-secondary font-sans flex items-center gap-1.5 -mt-1">
-                  <Calendar className="w-3.5 h-3.5 text-[#D2AF26]" />
-                  <span>
-                    {formatToDDMMYYYY(planDate, true)} · {currentPlanTasks.filter((t) => t.completed).length}/{currentPlanTasks.length} done
-                  </span>
-                </p>
+                <div className="flex items-center justify-between gap-2 -mt-1 flex-wrap">
+                  <p className="text-xs text-ink-secondary font-sans flex items-center gap-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-[#D2AF26]" />
+                    <span>
+                      {formatToDDMMYYYY(planDate, true)} · {currentPlanTasks.filter((t) => t.completed).length}/{currentPlanTasks.length} done
+                    </span>
+                  </p>
+                  {prevPlanTasks.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleCopyPreviousDay}
+                      className="text-[11px] font-sans font-semibold text-[#9A7B0C] dark:text-[#F4B144] hover:underline whitespace-nowrap"
+                    >
+                      {planDate === todayStr ? 'Copy Yesterday' : 'Copy Previous Day'} ({prevPlanTasks.length})
+                    </button>
+                  )}
+                </div>
 
                 {/* Add Daily To-Do Form */}
                 <form onSubmit={handleAddPlanTask} className="flex flex-col sm:flex-row gap-2">
