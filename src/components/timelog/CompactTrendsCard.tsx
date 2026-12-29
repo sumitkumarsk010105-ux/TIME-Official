@@ -1,5 +1,4 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronUp, PieChart, Table2 } from 'lucide-react';
 import type { CategoryId } from '../../types';
 import type { DailyTargets } from '../../utils/dailyTargets';
 
@@ -29,8 +28,6 @@ interface CompactTrendsCardProps {
   dayCount: number;
   targets?: DailyTargets;
 }
-
-type VizMode = 'bars' | 'curves' | 'heatmap';
 
 const CAT_ORDER: CategoryId[] = ['prod', 'fitness', 'sleep', 'waste'];
 
@@ -81,26 +78,19 @@ function fmtHM(mins: number): string {
   return `${h}h ${String(m).padStart(2, '0')}m`;
 }
 
-function fmtClock(mins: number): string {
-  const safe = Math.max(0, Math.round(mins));
-  const h = Math.floor(safe / 60);
-  const m = safe % 60;
-  return `${h}:${String(m).padStart(2, '0')}`;
-}
-
 function fmtScaleMax(mins: number, isHourly: boolean): string {
   if (isHourly) return `${Math.round(mins)}m`;
   const hrs = mins / 60;
   return Number.isInteger(hrs) ? `${hrs}h` : `${hrs.toFixed(1)}h`;
 }
 
-/** Compute exact horizontal center % for column index i out of total columns */
+/** Exact horizontal center % for column index i out of total columns */
 function colCenterPct(index: number, total: number): number {
   if (total <= 0) return 50;
   return ((index + 0.5) / total) * 100;
 }
 
-/** Pick evenly spaced non-overlapping tick indices (always includes first & last) */
+/** Evenly spaced non-overlapping tick indices (always includes first & last) */
 function pickTickIndices(total: number, isHourly: boolean): Set<number> {
   const ticks = new Set<number>();
   if (total <= 0) return ticks;
@@ -114,7 +104,7 @@ function pickTickIndices(total: number, isHourly: boolean): Set<number> {
     for (let i = 0; i < total; i++) ticks.add(i);
     return ticks;
   }
-  const desired = total <= 14 ? 5 : 5;
+  const desired = 5;
   const step = Math.max(2, Math.floor((total - 1) / (desired - 1)));
   ticks.add(0);
   ticks.add(total - 1);
@@ -134,10 +124,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
   dayCount,
   targets,
 }) => {
-  const [vizMode, setVizMode] = useState<VizMode>('bars');
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
-  const [showDonut, setShowDonut] = useState(false);
-  const [showTable, setShowTable] = useState(false);
   const draggingRef = useRef(false);
 
   const rows = useMemo(() => {
@@ -175,7 +162,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
     });
   }, [isHourly, dailyRows, hourlyRows]);
 
-  // Select the latest recorded date/hour by default (or last slot if none recorded)
+  // Select latest recorded date/hour by default
   const defaultIdx = useMemo(() => {
     for (let i = rows.length - 1; i >= 0; i--) {
       if (rows[i].hasData) return i;
@@ -190,7 +177,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
 
   const activeRow = rows[activeIdx] || null;
 
-  // Per-category targets & averages + ONE COMMON Y-AXIS SCALE across all 4 categories
+  // One common Y-axis scale across all four bar charts
   const { sharedMax, catMetaStats } = useMemo(() => {
     const stats: Record<CategoryId, { target: number | null; avg: number }> = {
       prod: { target: null, avg: 0 },
@@ -231,24 +218,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
   }, [rows, isHourly, dayCount, targets, totals]);
 
   const tickIndices = useMemo(() => pickTickIndices(rows.length, isHourly), [rows.length, isHourly]);
-  const grandTotal = totals.prod + totals.fitness + totals.sleep + totals.waste;
 
-  // Donut segments (rendered only when optional Summary is expanded)
-  const donutRadius = 36;
-  const donutCirc = 2 * Math.PI * donutRadius;
-  const donutSegments = useMemo(() => {
-    let offset = 0;
-    return CAT_ORDER.map((catId) => {
-      const val = totals[catId];
-      const frac = grandTotal > 0 ? val / grandTotal : 0;
-      const len = frac * donutCirc;
-      const seg = { catId, val, pct: grandTotal > 0 ? (frac * 100).toFixed(1) : '0.0', len, offset };
-      offset += len;
-      return seg;
-    });
-  }, [totals, grandTotal, donutCirc]);
-
-  // Direct hover / tap / drag scrubbing across the shared chart width
   const updateIndexFromPointer = (clientX: number, el: HTMLDivElement) => {
     if (rows.length <= 0) return;
     const rect = el.getBoundingClientRect();
@@ -257,120 +227,18 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
     setSelectedIdx(Math.floor(frac * rows.length));
   };
 
-  // Build aligned SVG curve using exact slot centers: x = (i + 0.5) * 10 inside viewBox 0..N*10
-  const buildCurve = (catId: CategoryId) => {
-    const unit = 10;
-    const w = Math.max(unit, rows.length * unit);
-    const h = 44;
-    const padY = 4;
-    const max = Math.max(1, sharedMax);
-
-    const pts = rows.map((r, i) => ({
-      x: (i + 0.5) * unit,
-      y: h - padY - (r[catId] / max) * (h - padY * 2),
-      val: r[catId],
-      hasData: r.hasData,
-      idx: i,
-    }));
-
-    // Connect ONLY consecutive recorded data points; break path cleanly on missing dates
-    const segments: string[] = [];
-    let current: typeof pts = [];
-    const flush = () => {
-      if (current.length >= 2) {
-        segments.push(
-          current.map((p, k) => `${k === 0 ? 'M' : 'L'}${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ')
-        );
-      }
-      current = [];
-    };
-    pts.forEach((p) => {
-      if (p.hasData) current.push(p);
-      else flush();
-    });
-    flush();
-
-    return { w, h, pts, segments };
-  };
-
   const trackLabelWidth = 'w-[78px] sm:w-[116px]';
   const indicatorLeftPct = colCenterPct(activeIdx, rows.length);
 
   return (
     <section className="paper-card w-full min-w-0 rounded-2xl p-3 sm:p-5 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-3 text-ink-primary">
-      {/* Shared Top Toolbar: Visualization Switcher (Bars | Curves | Heatmap) + Optional Summary & Table */}
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div
-          className="inline-flex p-0.5 rounded-full bg-paper-light border border-[var(--border-paper)]"
-          role="tablist"
-          aria-label="Visualization mode"
-        >
-          {(
-            [
-              ['bars', 'Bars'],
-              ['curves', 'Curves'],
-              ['heatmap', 'Heatmap'],
-            ] as const
-          ).map(([mode, label]) => (
-            <button
-              key={mode}
-              type="button"
-              role="tab"
-              aria-selected={vizMode === mode}
-              onClick={() => setVizMode(mode)}
-              className={`px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-sans transition-all whitespace-nowrap ${
-                vizMode === mode
-                  ? 'bg-[var(--ink-primary)] text-[var(--card-paper)] font-bold shadow-xs'
-                  : 'text-ink-secondary hover:text-ink-primary font-medium'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setShowDonut((v) => !v)}
-            aria-expanded={showDonut}
-            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-sans border transition-all whitespace-nowrap ${
-              showDonut
-                ? 'bg-paper-light border-[var(--ink-primary)]/40 text-ink-primary font-semibold'
-                : 'border-[var(--border-paper)] text-ink-secondary hover:text-ink-primary'
-            }`}
-          >
-            <PieChart className="w-3 h-3" />
-            <span>Summary</span>
-            {showDonut ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowTable((v) => !v)}
-            aria-expanded={showTable}
-            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-sans border transition-all whitespace-nowrap ${
-              showTable
-                ? 'bg-paper-light border-[var(--ink-primary)]/40 text-ink-primary font-semibold'
-                : 'border-[var(--border-paper)] text-ink-secondary hover:text-ink-primary'
-            }`}
-          >
-            <Table2 className="w-3 h-3" />
-            <span>Table</span>
-            {showTable ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-          </button>
-        </div>
+      {/* Common Y-Axis Ceiling Indicator */}
+      <div className="flex items-center justify-between text-[9.5px] sm:text-[10px] font-mono text-ink-secondary">
+        <span>Shared scale: 0 – {fmtScaleMax(sharedMax, isHourly)}</span>
+        <span className="font-sans">Hover, tap, or drag to inspect</span>
       </div>
 
-      {/* Common Y-Axis Ceiling Indicator (for Bars & Curves) */}
-      {(vizMode === 'bars' || vizMode === 'curves') && (
-        <div className="flex items-center justify-between text-[9.5px] sm:text-[10px] font-mono text-ink-secondary">
-          <span>Shared scale: 0 – {fmtScaleMax(sharedMax, isHourly)}</span>
-          <span className="font-sans">Hover, tap, or drag to inspect</span>
-        </div>
-      )}
-
-      {/* ================= SINGLE SHARED RESPONSIVE MULTI-TRACK CHART ================= */}
+      {/* Four Vertically Aligned Compact Bar Tracks (single shared responsive layout) */}
       <div className="space-y-1.5 sm:space-y-2 select-none">
         {CAT_ORDER.map((catId) => {
           const meta = CATEGORY_META[catId];
@@ -382,7 +250,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
 
           return (
             <div key={catId} className="flex items-center gap-2 sm:gap-3 min-w-0">
-              {/* Left Category Name + Average (same structure on desktop & mobile) */}
+              {/* Left Category Name + Daily Average */}
               <div className={`${trackLabelWidth} flex-shrink-0 leading-tight min-w-0`}>
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span
@@ -398,7 +266,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
                 </div>
               </div>
 
-              {/* Right Interactive Track Area — 100% identical horizontal geometry across all modes */}
+              {/* Right Interactive Bar Track */}
               <div
                 className="relative flex-1 min-w-0 touch-none cursor-crosshair"
                 onPointerDown={(e) => {
@@ -418,7 +286,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
                   draggingRef.current = false;
                 }}
               >
-                {/* Thin Vertical Selection Indicator Hairline (aligned to exact slot center) */}
+                {/* Thin Vertical Selection Indicator Hairline */}
                 {rows.length > 0 && (
                   <div
                     className="absolute inset-y-0 w-[1px] bg-[var(--ink-primary)]/50 pointer-events-none z-20"
@@ -429,142 +297,50 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
                   />
                 )}
 
-                {vizMode === 'bars' && (
-                  <div className="relative h-10 sm:h-12 w-full border-b border-[var(--border-paper)]/80 flex items-end z-10">
-                    {/* Optional Target Dashed Line */}
-                    {targetPct !== null && (
+                <div className="relative h-10 sm:h-12 w-full border-b border-[var(--border-paper)]/80 flex items-end z-10">
+                  {/* Optional Target Dashed Line */}
+                  {targetPct !== null && (
+                    <div
+                      className="absolute inset-x-0 border-t border-dashed pointer-events-none z-10"
+                      style={{
+                        bottom: `${targetPct}%`,
+                        borderColor: `color-mix(in srgb, ${meta.accent} 55%, transparent)`,
+                      }}
+                    />
+                  )}
+                  {rows.map((r, idx) => {
+                    const val = r[catId];
+                    const isActive = idx === activeIdx;
+                    const heightPct = val > 0 ? Math.max(2, Math.min(100, (val / sharedMax) * 100)) : 0;
+                    return (
                       <div
-                        className="absolute inset-x-0 border-t border-dashed pointer-events-none z-10"
-                        style={{
-                          bottom: `${targetPct}%`,
-                          borderColor: `color-mix(in srgb, ${meta.accent} 55%, transparent)`,
-                        }}
-                      />
-                    )}
-                    {rows.map((r, idx) => {
-                      const val = r[catId];
-                      const isActive = idx === activeIdx;
-                      const heightPct = val > 0 ? Math.max(2, Math.min(100, (val / sharedMax) * 100)) : 0;
-                      return (
-                        <div
-                          key={r.key}
-                          className="flex-1 h-full flex flex-col justify-end items-center px-[0.5px] sm:px-[1px] min-w-0"
-                        >
-                          {val > 0 ? (
-                            <div
-                              className={`w-full rounded-t-[2px] ${
-                                isActive ? 'opacity-100' : 'opacity-85'
-                              }`}
-                              style={{
-                                height: `${heightPct}%`,
-                                backgroundColor: meta.fill,
-                              }}
-                            />
-                          ) : r.hasData ? (
-                            /* Recorded zero only (day has real tracked entries) */
-                            <div className="w-full h-[1.5px] bg-[var(--ink-secondary)]/45" />
-                          ) : null /* Missing data: render nothing */}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {vizMode === 'curves' && (() => {
-                  const curve = buildCurve(catId);
-                  return (
-                    <div className="relative h-10 sm:h-12 w-full border-b border-[var(--border-paper)]/80 z-10">
-                      {targetPct !== null && (
-                        <div
-                          className="absolute inset-x-0 border-t border-dashed pointer-events-none z-10"
-                          style={{
-                            bottom: `${targetPct}%`,
-                            borderColor: `color-mix(in srgb, ${meta.accent} 55%, transparent)`,
-                          }}
-                        />
-                      )}
-                      <svg
-                        viewBox={`0 0 ${curve.w} ${curve.h}`}
-                        preserveAspectRatio="none"
-                        className="w-full h-full overflow-visible"
+                        key={r.key}
+                        className="flex-1 h-full flex flex-col justify-end items-center px-[0.5px] sm:px-[1px] min-w-0"
                       >
-                        {curve.segments.map((d, si) => (
-                          <path
-                            key={si}
-                            d={d}
-                            fill="none"
-                            stroke={meta.accent}
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            vectorEffect="non-scaling-stroke"
-                          />
-                        ))}
-                        {/* Real recorded data markers only — never render fake markers on missing dates */}
-                        {curve.pts.map((p) => {
-                          if (!p.hasData) return null;
-                          const isActive = p.idx === activeIdx;
-                          if (!isActive && rows.length > 14 && p.val === 0) return null;
-                          return (
-                            <circle
-                              key={p.idx}
-                              cx={p.x}
-                              cy={p.y}
-                              r={isActive ? 3.5 : rows.length <= 14 ? 2.1 : 1.5}
-                              fill={isActive ? meta.accent : meta.fill}
-                              stroke={meta.accent}
-                              strokeWidth="1.2"
-                              vectorEffect="non-scaling-stroke"
-                            />
-                          );
-                        })}
-                      </svg>
-                    </div>
-                  );
-                })()}
-
-                {vizMode === 'heatmap' && (
-                  <div className="relative h-7 sm:h-8 w-full flex items-stretch z-10">
-                    {rows.map((r, idx) => {
-                      const val = r[catId];
-                      const isActive = idx === activeIdx;
-                      const ratio = sharedMax > 0 ? Math.min(1, val / sharedMax) : 0;
-                      const tintPct = val > 0 ? Math.round(22 + ratio * 68) : 0;
-                      return (
-                        <div
-                          key={r.key}
-                          className="flex-1 min-w-0 px-[0.5px] sm:px-[1px] flex items-stretch"
-                        >
+                        {val > 0 ? (
                           <div
-                            className={`w-full rounded-[2px] flex items-center justify-center overflow-hidden ${
-                              isActive ? 'ring-1 ring-[var(--ink-primary)]/70' : ''
+                            className={`w-full rounded-t-[2px] ${
+                              isActive ? 'opacity-100' : 'opacity-85'
                             }`}
-                            style={
-                              val > 0
-                                ? { backgroundColor: `color-mix(in srgb, ${meta.fill} ${tintPct}%, var(--card-paper))` }
-                                : r.hasData
-                                  ? { backgroundColor: 'color-mix(in srgb, var(--ink-secondary) 10%, transparent)' }
-                                  : { backgroundColor: 'transparent' }
-                            }
-                            title={r.hasData ? `${r.label} · ${meta.name}: ${fmtHM(val)}` : `${r.label}: No data`}
-                          >
-                            {val > 0 && (
-                              <span className="font-mono font-semibold text-ink-primary leading-none tracking-tighter text-[6.5px] sm:text-[8px] lg:text-[9px] whitespace-nowrap">
-                                {fmtClock(val)}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
+                            style={{
+                              height: `${heightPct}%`,
+                              backgroundColor: meta.fill,
+                            }}
+                          />
+                        ) : r.hasData ? (
+                          /* Recorded zero only */
+                          <div className="w-full h-[1.5px] bg-[var(--ink-secondary)]/45" />
+                        ) : null /* Missing data: render nothing */}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           );
         })}
 
-        {/* Single Shared Non-Overlapping Date Axis aligned to exact column centers */}
+        {/* Shared Non-Overlapping Date/Hour Axis */}
         <div className="flex items-center gap-2 sm:gap-3 pt-0.5">
           <div className={`${trackLabelWidth} flex-shrink-0`} />
           <div className="relative flex-1 min-w-0 h-4 text-[9px] sm:text-[10px] font-mono text-ink-secondary">
@@ -594,7 +370,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
         </div>
       </div>
 
-      {/* ================= INTERACTIVE BREAKDOWN (4 Compact Tiles — no redundant slider) ================= */}
+      {/* Interactive Breakdown (4 Compact Tiles) */}
       {activeRow && (
         <div className="pt-2.5 border-t border-[var(--border-paper)] space-y-2">
           <div className="flex items-baseline justify-between gap-2 flex-wrap">
@@ -634,133 +410,6 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
                 </div>
               );
             })}
-          </div>
-        </div>
-      )}
-
-      {/* ================= OPTIONAL COLLAPSIBLE DONUT SUMMARY ================= */}
-      {showDonut && (
-        <div className="pt-3 border-t border-[var(--border-paper)] flex flex-col sm:flex-row items-center gap-4">
-          <div className="relative w-24 h-24 flex-shrink-0">
-            <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
-              <circle cx="50" cy="50" r={donutRadius} fill="none" stroke="var(--border-paper)" strokeWidth="10" />
-              {grandTotal > 0 &&
-                donutSegments.map((seg) =>
-                  seg.len > 0 ? (
-                    <circle
-                      key={seg.catId}
-                      cx="50"
-                      cy="50"
-                      r={donutRadius}
-                      fill="none"
-                      stroke={CATEGORY_META[seg.catId].fill}
-                      strokeWidth="10"
-                      strokeDasharray={`${seg.len} ${donutCirc}`}
-                      strokeDashoffset={-seg.offset}
-                    />
-                  ) : null
-                )}
-            </svg>
-            <div className="absolute inset-0 flex flex-col items-center justify-center leading-tight">
-              <span className="text-[9px] font-sans text-ink-secondary">Total</span>
-              <span className="text-xs font-mono font-bold text-ink-primary">{fmtClock(grandTotal)}</span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 flex-1 w-full text-xs font-mono">
-            {donutSegments.map((seg) => (
-              <div key={`sum-${seg.catId}`} className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-ink-secondary min-w-0">
-                  <span
-                    className="w-2.5 h-2.5 rounded-full flex-shrink-0"
-                    style={{ backgroundColor: CATEGORY_META[seg.catId].fill }}
-                  />
-                  <span className="font-sans truncate">{CATEGORY_META[seg.catId].name}</span>
-                </span>
-                <span className="whitespace-nowrap">
-                  <strong className="text-ink-primary">{fmtClock(seg.val)}</strong>
-                  <span className="text-ink-secondary text-[10.5px] ml-1.5">{seg.pct}%</span>
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* ================= OPTIONAL COLLAPSIBLE NUMERICAL TABLE ================= */}
-      {showTable && (
-        <div className="pt-3 border-t border-[var(--border-paper)]">
-          <div className="w-full rounded-xl border border-[var(--border-paper)] overflow-hidden">
-            <table className="w-full border-collapse text-[10px] sm:text-[11px] font-mono">
-              <thead className="bg-paper-light border-b border-[var(--border-paper)]">
-                <tr>
-                  <th className="py-1.5 px-1.5 sm:px-2.5 text-left font-sans font-semibold text-[9.5px] sm:text-[10px] text-ink-secondary">
-                    {isHourly ? 'Hour' : 'Date'}
-                  </th>
-                  {CAT_ORDER.map((catId) => (
-                    <th
-                      key={`th-${catId}`}
-                      className={`py-1.5 px-1 sm:px-2 text-center font-sans font-semibold text-[9.5px] sm:text-[10px] ${CATEGORY_META[catId].textClass}`}
-                    >
-                      {CATEGORY_META[catId].name}
-                    </th>
-                  ))}
-                  <th className="py-1.5 px-1.5 sm:px-2.5 text-right font-sans font-semibold text-[9.5px] sm:text-[10px] text-ink-secondary">
-                    Total
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border-paper)]/60">
-                {rows.map((r, idx) => (
-                  <tr
-                    key={`tr-${r.key}`}
-                    onClick={() => setSelectedIdx(idx)}
-                    className={`cursor-pointer transition-colors ${
-                      idx === activeIdx ? 'bg-paper-light/90 font-semibold' : 'hover:bg-paper-light/50'
-                    }`}
-                  >
-                    <td className="py-1 px-1.5 sm:px-2.5 text-left whitespace-nowrap text-ink-secondary">
-                      {r.label}
-                    </td>
-                    {CAT_ORDER.map((catId) => (
-                      <td
-                        key={`td-${catId}-${r.key}`}
-                        className={`py-1 px-1 sm:px-2 text-center whitespace-nowrap ${
-                          !r.hasData
-                            ? 'text-ink-secondary/40'
-                            : r[catId] > 0
-                              ? 'text-ink-primary font-semibold'
-                              : 'text-ink-secondary/60'
-                        }`}
-                      >
-                        {!r.hasData ? '—' : fmtClock(r[catId])}
-                      </td>
-                    ))}
-                    <td className="py-1 px-1.5 sm:px-2.5 text-right whitespace-nowrap text-ink-primary font-semibold">
-                      {r.hasData ? fmtClock(r.total) : '—'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot className="bg-paper-light border-t border-[var(--border-paper)]">
-                <tr>
-                  <td className="py-1.5 px-1.5 sm:px-2.5 font-sans font-bold text-[9.5px] sm:text-[10px] text-ink-primary">
-                    Total
-                  </td>
-                  {CAT_ORDER.map((catId) => (
-                    <td
-                      key={`tf-${catId}`}
-                      className={`py-1.5 px-1 sm:px-2 text-center font-bold ${CATEGORY_META[catId].textClass}`}
-                    >
-                      {fmtClock(totals[catId])}
-                    </td>
-                  ))}
-                  <td className="py-1.5 px-1.5 sm:px-2.5 text-right font-bold text-ink-primary">
-                    {fmtClock(grandTotal)}
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
           </div>
         </div>
       )}
