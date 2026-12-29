@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   MoreVertical,
   Plus,
@@ -107,6 +107,13 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
     x: number;
     y: number;
   } | null>(null);
+
+  // Auto-dismiss cell tooltip after 2.2s so it never gets stuck on mobile touchscreens
+  useEffect(() => {
+    if (!hoveredCell) return;
+    const timer = window.setTimeout(() => setHoveredCell(null), 2200);
+    return () => window.clearTimeout(timer);
+  }, [hoveredCell]);
 
   // Month & Day calculations
   const { year, monthIndex } = parseMonthKey(monthKey);

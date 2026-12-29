@@ -160,21 +160,26 @@ export function HabitReorderGrid({ habits, onReorder, children }: HabitReorderGr
     } catch {
       // ignore if pointer was already released
     }
+    if (drag.pointerType !== 'mouse' && typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      try {
+        navigator.vibrate(15);
+      } catch {
+        // ignore vibration permission errors
+      }
+    }
     setDraggedHabit(drag.habit);
     updateTarget(drag);
     scrollFrame.current = requestAnimationFrame(scrollNearEdge);
   }
 
   function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
-    // Desktop mouse only — disabled on mobile/touch per user request
+    // Mouse-only reorder (disabled on mobile/touch per user request)
     if (pointer.current || event.pointerType !== 'mouse' || event.button !== 0) return;
     suppressClick.current = false;
     const handle = (event.target as Element).closest<SVGGElement>('[data-habit-drag-id]');
     const habit = handle && habits.find(({ id }) => id === handle.dataset.habitDragId);
     if (!handle || !habit) return;
 
-    // IMPORTANT: Do NOT call setPointerCapture on pointerdown — that retargets normal clicks away from day cells!
-    // Pointer capture is now acquired strictly inside activateDrag() once the mouse drags >= 5px.
     pointer.current = {
       pointerId: event.pointerId,
       pointerType: event.pointerType,
@@ -187,6 +192,7 @@ export function HabitReorderGrid({ habits, onReorder, children }: HabitReorderGr
       active: false,
       cancelled: false,
     };
+    // Do NOT call setPointerCapture here — wait until actual drag (>= 5px) so normal clicks hit the day cell <path>!
   }
 
   function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
