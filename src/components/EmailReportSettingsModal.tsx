@@ -173,11 +173,11 @@ export const EmailReportSettingsModal: React.FC<EmailReportSettingsModalProps> =
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-md max-h-[92vh] flex flex-col bg-paper-card dark:bg-paper-darkcard rounded-2xl shadow-2xl border border-zinc-200 dark:border-zinc-800 text-ink-primary dark:text-ink-darkprimary overflow-hidden"
+        className="relative w-full max-w-md max-h-[92vh] flex flex-col bg-paper-card dark:bg-paper-darkcard rounded-2xl shadow-2xl border border-[var(--border-paper)] text-ink-primary dark:text-ink-darkprimary overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 bg-stone-50/50 dark:bg-zinc-900/40 flex-shrink-0">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--border-paper)] bg-paper-inset flex-shrink-0">
           <div className="flex items-center gap-2">
             <Mail className="w-4 h-4 text-[#D2AF26]" />
             <h3 className="font-serif font-bold text-base">Monthly Email Reports</h3>
@@ -185,7 +185,7 @@ export const EmailReportSettingsModal: React.FC<EmailReportSettingsModalProps> =
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded-lg text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 transition-colors"
+            className="p-1 rounded-lg text-ink-muted hover:text-ink-primary transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -199,13 +199,13 @@ export const EmailReportSettingsModal: React.FC<EmailReportSettingsModalProps> =
             </div>
           )}
           {/* Main Toggle */}
-          <div className="flex items-center justify-between p-3 rounded-xl bg-stone-100/60 dark:bg-zinc-900/60 border border-stone-200/80 dark:border-zinc-800">
+          <div className="flex items-center justify-between p-3 rounded-xl bg-paper-inset border border-[var(--border-paper)]">
             <div className="space-y-0.5 pr-3">
-              <span className="font-semibold text-stone-900 dark:text-stone-100 flex items-center gap-1.5">
+              <span className="font-semibold text-ink-primary flex items-center gap-1.5">
                 <CalendarClock className={`w-3.5 h-3.5 ${enabled ? 'text-[#D2AF26]' : 'text-stone-400'}`} />
                 Auto-Send Monthly PDFs
               </span>
-              <p className="text-[11px] text-stone-500 dark:text-stone-400">
+              <p className="text-[11px] text-ink-muted">
                 {enabled
                   ? `Scheduled for last day of month (${nextScheduleLabel}) with catch-up.`
                   : 'Disabled by default. Turn ON to enable automated monthly emails.'}
@@ -222,14 +222,14 @@ export const EmailReportSettingsModal: React.FC<EmailReportSettingsModalProps> =
                 }}
                 className="sr-only peer"
               />
-              <div className="w-10 h-5 bg-stone-300 peer-focus:outline-none rounded-full peer dark:bg-zinc-800 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-stone-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#D2AF26]"></div>
+              <div className="w-10 h-5 bg-paper-track peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-[var(--border-paper-inner)] after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-paper-card after:border-[var(--border-paper)] after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#D2AF26]"></div>
             </label>
           </div>
 
           {/* Gmail Credentials */}
           <div className="space-y-3">
             <div className="space-y-1">
-              <label className="font-semibold text-stone-700 dark:text-stone-300 block">
+              <label className="font-semibold text-ink-secondary block">
                 Gmail Address
               </label>
               <input
@@ -246,13 +246,13 @@ export const EmailReportSettingsModal: React.FC<EmailReportSettingsModalProps> =
                   }
                 }}
                 placeholder="yourname@gmail.com"
-                className="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 focus:outline-none focus:ring-1 focus:ring-[#D2AF26]"
+                className="w-full px-3 py-2 text-xs rounded-lg border border-[var(--border-paper)] bg-paper-card focus:outline-none focus:ring-1 focus:ring-[#D2AF26]"
               />
             </div>
 
             <div className="space-y-1">
               <div className="flex items-center justify-between">
-                <label className="font-semibold text-stone-700 dark:text-stone-300">
+                <label className="font-semibold text-ink-secondary">
                   Gmail App Password
                 </label>
                 <a
@@ -274,18 +274,18 @@ export const EmailReportSettingsModal: React.FC<EmailReportSettingsModalProps> =
                     setError(null);
                   }}
                   placeholder="xxxx xxxx xxxx xxxx"
-                  className="w-full px-3 py-2 pr-9 text-xs font-mono tracking-wider rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 focus:outline-none focus:ring-1 focus:ring-[#D2AF26]"
+                  className="w-full px-3 py-2 pr-9 text-xs font-mono tracking-wider rounded-lg border border-[var(--border-paper)] bg-paper-card focus:outline-none focus:ring-1 focus:ring-[#D2AF26]"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600 dark:hover:text-stone-200"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink-primary"
                   title={showPassword ? 'Hide App Password' : 'Show App Password'}
                 >
                   {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                 </button>
               </div>
-              <p className="text-[10px] text-stone-400 leading-relaxed">
+              <p className="text-[10px] text-ink-muted leading-relaxed">
                 Stored locally on this device. Spaces are stripped automatically.{' '}
                 <a
                   href="https://myaccount.google.com/security"
@@ -301,12 +301,12 @@ export const EmailReportSettingsModal: React.FC<EmailReportSettingsModalProps> =
 
           {/* Individual Report Attachment Toggles */}
           <div className="space-y-2 pt-1">
-            <span className="font-semibold text-stone-700 dark:text-stone-300 block">
+            <span className="font-semibold text-ink-secondary block">
               Included PDF Attachments
             </span>
 
             {/* Attachment 1: Habit Tracker */}
-            <label className="flex items-start gap-2.5 p-2.5 rounded-xl border border-stone-200/80 dark:border-zinc-800 bg-stone-50/50 dark:bg-zinc-900/40 cursor-pointer hover:border-[#D2AF26]/40 transition-colors">
+            <label className="flex items-start gap-2.5 p-2.5 rounded-xl border border-[var(--border-paper)] bg-paper-inset cursor-pointer hover:border-[#D2AF26]/40 transition-colors">
               <input
                 type="checkbox"
                 checked={includeHabitPdf}
@@ -314,21 +314,21 @@ export const EmailReportSettingsModal: React.FC<EmailReportSettingsModalProps> =
                   setIncludeHabitPdf(e.target.checked);
                   setError(null);
                 }}
-                className="mt-0.5 rounded border-stone-300 text-[#D2AF26] focus:ring-[#D2AF26]"
+                className="mt-0.5 rounded border-[var(--border-paper)] text-[#D2AF26] focus:ring-[#D2AF26]"
               />
               <div className="flex-1 min-w-0">
-                <div className="font-semibold text-stone-900 dark:text-stone-100 flex items-center gap-1.5">
+                <div className="font-semibold text-ink-primary flex items-center gap-1.5">
                   <FileText className="w-3.5 h-3.5 text-sky-500 flex-shrink-0" />
                   <span>Habit Tracker Circular Chart PDF</span>
                 </div>
-                <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
+                <p className="text-[11px] text-ink-muted mt-0.5">
                   Exact PrintableReport dials + daily completion matrix for the month.
                 </p>
               </div>
             </label>
 
             {/* Attachment 2: 24h Time Diary */}
-            <label className="flex items-start gap-2.5 p-2.5 rounded-xl border border-stone-200/80 dark:border-zinc-800 bg-stone-50/50 dark:bg-zinc-900/40 cursor-pointer hover:border-[#D2AF26]/40 transition-colors">
+            <label className="flex items-start gap-2.5 p-2.5 rounded-xl border border-[var(--border-paper)] bg-paper-inset cursor-pointer hover:border-[#D2AF26]/40 transition-colors">
               <input
                 type="checkbox"
                 checked={includeDiaryPdf}
@@ -336,14 +336,14 @@ export const EmailReportSettingsModal: React.FC<EmailReportSettingsModalProps> =
                   setIncludeDiaryPdf(e.target.checked);
                   setError(null);
                 }}
-                className="mt-0.5 rounded border-stone-300 text-[#D2AF26] focus:ring-[#D2AF26]"
+                className="mt-0.5 rounded border-[var(--border-paper)] text-[#D2AF26] focus:ring-[#D2AF26]"
               />
               <div className="flex-1 min-w-0">
-                <div className="font-semibold text-stone-900 dark:text-stone-100 flex items-center gap-1.5">
+                <div className="font-semibold text-ink-primary flex items-center gap-1.5">
                   <FileText className="w-3.5 h-3.5 text-emerald-500 flex-shrink-0" />
                   <span>24h Time Diary Monthly Report PDF</span>
                 </div>
-                <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
+                <p className="text-[11px] text-ink-muted mt-0.5">
                   Full-month category totals, multi-day ledger matrix & timeline entries.
                 </p>
               </div>
@@ -351,13 +351,13 @@ export const EmailReportSettingsModal: React.FC<EmailReportSettingsModalProps> =
           </div>
 
           {/* Delivery Tracking Info */}
-          <div className="p-2.5 rounded-xl bg-stone-100/50 dark:bg-zinc-900/40 border border-stone-200/70 dark:border-zinc-800 space-y-1.5">
+          <div className="p-2.5 rounded-xl bg-paper-inset border border-[var(--border-paper)] space-y-1.5">
             <div className="flex items-center justify-between text-[11px]">
-              <span className="text-stone-500 dark:text-stone-400 flex items-center gap-1">
+              <span className="text-ink-muted flex items-center gap-1">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
                 Sent History (Duplicate-Protected)
               </span>
-              <span className="font-mono text-stone-600 dark:text-stone-300 font-semibold">
+              <span className="font-mono text-ink-secondary font-semibold">
                 {sentKeys.length > 0 ? sentKeys.slice(0, 3).join(', ') : 'None yet'}
               </span>
             </div>
@@ -408,7 +408,7 @@ export const EmailReportSettingsModal: React.FC<EmailReportSettingsModalProps> =
               <button
                 type="button"
                 onClick={onClose}
-                className="flex-1 py-2.5 rounded-xl border border-stone-200 dark:border-zinc-800 hover:bg-stone-100 dark:hover:bg-zinc-800 font-semibold transition-colors"
+                className="flex-1 py-2.5 rounded-xl border border-[var(--border-paper)] hover:bg-paper-hover font-semibold transition-colors"
               >
                 Cancel
               </button>

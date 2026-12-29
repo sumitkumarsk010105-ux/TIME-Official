@@ -54,11 +54,11 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-lg max-h-[90vh] flex flex-col bg-paper-card dark:bg-paper-darkcard rounded-2xl shadow-2xl border border-zinc-200 dark:border-zinc-800 text-ink-primary dark:text-ink-darkprimary overflow-hidden"
+        className="relative w-full max-w-lg max-h-[90vh] flex flex-col bg-paper-card dark:bg-paper-darkcard rounded-2xl shadow-2xl border border-[var(--border-paper)] text-ink-primary dark:text-ink-darkprimary overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-zinc-200 dark:border-zinc-800 flex-shrink-0 bg-stone-50/50 dark:bg-zinc-900/40">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border-paper)] flex-shrink-0 bg-paper-inset">
           <div>
             <div className="flex items-center gap-2">
               <span className="font-mono text-xs px-2 py-0.5 rounded bg-[#D2AF26]/15 text-[#8A6D0B] dark:text-[#D2AF26] font-semibold border border-[#D2AF26]/35">
@@ -75,14 +75,14 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+            className="p-1.5 rounded-lg text-ink-muted hover:text-ink-primary hover:bg-paper-hover transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Batch Actions Bar */}
-        <div className="px-6 py-3 bg-stone-100/60 dark:bg-zinc-900/60 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2 flex-wrap flex-shrink-0">
+        <div className="px-6 py-3 bg-paper-inset border-b border-[var(--border-paper)] flex items-center justify-between gap-2 flex-wrap flex-shrink-0">
           <span className="text-xs font-semibold uppercase tracking-wider text-ink-secondary dark:text-ink-darksecondary">
             Quick Actions:
           </span>
@@ -106,9 +106,9 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
             <button
               type="button"
               onClick={handleResetAll}
-              className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg bg-zinc-200/80 dark:bg-zinc-800 hover:bg-zinc-300 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 border border-zinc-300 dark:border-zinc-700 transition-all active:scale-95 shadow-sm"
+              className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg bg-paper-track hover:bg-paper-hover text-ink-secondary border border-[var(--border-paper)] transition-all active:scale-95 shadow-sm"
             >
-              <RotateCcw className="w-3.5 h-3.5 text-zinc-500" />
+              <RotateCcw className="w-3.5 h-3.5 text-ink-muted" />
               Reset
             </button>
           </div>
@@ -117,7 +117,7 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
         {/* Form Body - Scrollable */}
         <div className="flex-1 overflow-y-auto px-6 py-4 space-y-3">
           {habits.length === 0 ? (
-            <p className="text-sm text-zinc-400 py-6 text-center italic">
+            <p className="text-sm text-ink-muted py-6 text-center italic">
               No habits created for this month yet.
             </p>
           ) : (
@@ -134,10 +134,10 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
               return (
                 <div
                   key={habit.id}
-                  className="flex items-center justify-between p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors shadow-sm"
+                  className="flex items-center justify-between p-3 rounded-xl border border-[var(--border-paper)] bg-paper-card hover:border-[var(--border-paper)] transition-colors shadow-sm"
                 >
                   <div className="flex items-center gap-3 min-w-0 pr-2">
-                    <span className="font-mono text-xs w-6 h-6 flex items-center justify-center rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 flex-shrink-0 font-medium">
+                    <span className="font-mono text-xs w-6 h-6 flex items-center justify-center rounded-full bg-paper-inset text-ink-secondary flex-shrink-0 font-medium">
                       #{idx + 1}
                     </span>
                     <div className="min-w-0">
@@ -166,8 +166,8 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
                       }}
                       className={`px-2.5 py-1 text-xs font-semibold rounded-md border transition-all ${
                         currentState === 'completed'
-                          ? 'bg-[#00CFE8] text-slate-950 border-[#00CFE8] shadow-halo-cyan'
-                          : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 hover:text-cyan-500 border-zinc-200 dark:border-zinc-700'
+                          ? 'bg-[var(--category-sleep-ink)] text-[var(--card-paper)] border-transparent'
+                          : 'bg-paper-inset text-ink-muted hover:text-cyan-500 border-[var(--border-paper)]'
                       }`}
                     >
                       Done
@@ -182,8 +182,8 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
                       }}
                       className={`px-2.5 py-1 text-xs font-semibold rounded-md border transition-all ${
                         currentState === 'missed'
-                          ? 'bg-[#FF0000] text-white border-[#FF0000] shadow-halo-red'
-                          : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 hover:text-red-500 border-zinc-200 dark:border-zinc-700'
+                          ? 'bg-[var(--category-waste-ink)] text-[var(--card-paper)] border-transparent'
+                          : 'bg-paper-inset text-ink-muted hover:text-red-500 border-[var(--border-paper)]'
                       }`}
                     >
                       Missed
@@ -196,11 +196,11 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
         </div>
 
         {/* Modal Sticky Footer */}
-        <div className="px-6 py-3 border-t border-zinc-200 dark:border-zinc-800 bg-stone-50 dark:bg-zinc-900/60 flex items-center justify-end flex-shrink-0">
+        <div className="px-6 py-3 border-t border-[var(--border-paper)] bg-paper-inset flex items-center justify-end flex-shrink-0">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-xs font-semibold uppercase tracking-wider bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 rounded-xl transition-colors shadow-sm"
+            className="px-4 py-2 text-xs font-semibold uppercase tracking-wider bg-paper-action hover:bg-paper-action-hover text-[var(--card-paper)] rounded-xl transition-colors shadow-sm"
           >
             Done
           </button>

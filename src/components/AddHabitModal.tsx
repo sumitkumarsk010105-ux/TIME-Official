@@ -55,11 +55,11 @@ export const AddHabitModal: React.FC<AddHabitModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-md max-h-[90vh] flex flex-col bg-paper-card dark:bg-paper-darkcard rounded-2xl shadow-2xl border border-zinc-200 dark:border-zinc-800 text-ink-primary dark:text-ink-darkprimary overflow-hidden"
+        className="relative w-full max-w-md max-h-[90vh] flex flex-col bg-paper-card dark:bg-paper-darkcard rounded-2xl shadow-2xl border border-[var(--border-paper)] text-ink-primary dark:text-ink-darkprimary overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-stone-200 dark:border-zinc-800 flex-shrink-0">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--border-paper)] flex-shrink-0">
           <div className="flex items-center gap-2">
             <h2 className="font-serif text-lg font-bold">
               Add New Habit Ring
@@ -68,7 +68,7 @@ export const AddHabitModal: React.FC<AddHabitModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-zinc-800"
+            className="p-1 rounded-lg text-ink-muted hover:text-ink-primary hover:bg-paper-hover"
           >
             <X className="w-4 h-4" />
           </button>
@@ -80,7 +80,7 @@ export const AddHabitModal: React.FC<AddHabitModalProps> = ({
             {/* Target Dial Selection */}
             {totalCharts > 1 && (
               <div>
-                <label className="block text-xs font-sans font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-1.5">
+                <label className="block text-xs font-sans font-semibold uppercase tracking-wider text-ink-secondary mb-1.5">
                   Target Dial / Month
                 </label>
                 <div className="grid grid-cols-2 gap-2">
@@ -91,8 +91,8 @@ export const AddHabitModal: React.FC<AddHabitModalProps> = ({
                       onClick={() => setChartIdx(idx)}
                       className={`p-2.5 rounded-xl border text-left transition-all ${
                         chartIdx === idx
-                          ? 'border-stone-900 dark:border-stone-100 bg-stone-900/5 dark:bg-stone-100/10 font-bold'
-                          : 'border-stone-200 dark:border-zinc-800 hover:border-stone-300 dark:hover:border-zinc-700'
+                          ? 'border-[var(--border-paper)] bg-paper-inset font-bold'
+                          : 'border-[var(--border-paper)] hover:border-[var(--border-paper)]'
                       }`}
                     >
                       <p className="font-sans text-xs">
@@ -106,7 +106,7 @@ export const AddHabitModal: React.FC<AddHabitModalProps> = ({
 
             {/* Habit Title */}
             <div>
-              <label className="block text-xs font-sans font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-1.5">
+              <label className="block text-xs font-sans font-semibold uppercase tracking-wider text-ink-secondary mb-1.5">
                 Habit Title
               </label>
               <input
@@ -120,28 +120,28 @@ export const AddHabitModal: React.FC<AddHabitModalProps> = ({
                   }
                 }}
                 placeholder="e.g. Coding DSA, Meditation, Running, Reading..."
-                className="w-full px-3.5 py-2 text-sm rounded-xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-ink-primary dark:text-ink-darkprimary focus:outline-none focus:ring-1 focus:ring-stone-400 font-sans"
+                className="w-full px-3.5 py-2 text-sm rounded-xl border border-[var(--border-paper)] bg-paper-card text-ink-primary dark:text-ink-darkprimary focus:outline-none focus:ring-1 focus:ring-[var(--horo-lapis)] font-sans"
                 required
                 autoFocus
               />
             </div>
 
             {/* Start tracking day (defaults to today) */}
-            <div className="p-3 rounded-xl border border-stone-200 dark:border-zinc-700/80 bg-stone-50 dark:bg-zinc-800/50 space-y-1.5">
+            <div className="p-3 rounded-xl border border-[var(--border-paper)] bg-paper-inset space-y-1.5">
               <div className="flex items-center justify-between">
                 <label className="text-xs font-sans font-medium text-ink-primary dark:text-ink-darkprimary flex items-center gap-1.5">
                   <Calendar className="w-3.5 h-3.5 text-[#D2AF26]" />
                   <span>Track Starting From</span>
                 </label>
                 <div className="flex items-center gap-1.5">
-                  <span className="font-sans text-sm text-stone-500 dark:text-stone-400">{monthName} Day:</span>
+                  <span className="font-sans text-sm text-ink-muted">{monthName} Day:</span>
                   <input
                     type="number"
                     min={1}
                     max={daysInMonth}
                     value={startDay}
                     onChange={(e) => setStartDay(parseInt(e.target.value, 10) || 1)}
-                    className="w-16 px-2 py-0.5 text-xs font-sans font-semibold text-center rounded border border-stone-300 dark:border-zinc-600 bg-white dark:bg-zinc-800 text-ink-primary dark:text-ink-darkprimary focus:outline-none focus:ring-1 focus:ring-sky-500"
+                    className="w-16 px-2 py-0.5 text-xs font-sans font-semibold text-center rounded border border-[var(--border-paper)] bg-paper-card text-ink-primary dark:text-ink-darkprimary focus:outline-none focus:ring-1 focus:ring-sky-500"
                   />
                   {currentDay > 0 && startDay === currentDay && (
                     <span className="text-xs font-sans font-bold px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/30">
@@ -150,25 +150,25 @@ export const AddHabitModal: React.FC<AddHabitModalProps> = ({
                   )}
                 </div>
               </div>
-              <p className="text-sm text-stone-500 dark:text-stone-400 font-sans leading-tight">
-                Dates before Day {startDay} will show as <strong className="text-stone-700 dark:text-stone-300 font-semibold">Pre-Creation Period (Not counted)</strong> with zero penalty on habit percentage.
+              <p className="text-sm text-ink-muted font-sans leading-tight">
+                Dates before Day {startDay} will show as <strong className="text-ink-secondary font-semibold">Pre-Creation Period (Not counted)</strong> with zero penalty on habit percentage.
               </p>
             </div>
           </div>
 
           {/* Sticky Footer with Submit Button */}
-          <div className="px-5 py-3.5 border-t border-stone-200 dark:border-zinc-800 bg-stone-50/70 dark:bg-zinc-900/60 flex items-center justify-end gap-2 flex-shrink-0">
+          <div className="px-5 py-3.5 border-t border-[var(--border-paper)] bg-paper-inset flex items-center justify-end gap-2 flex-shrink-0">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-1.5 text-xs font-sans font-medium text-stone-500 hover:text-stone-800 dark:hover:text-stone-200"
+              className="px-4 py-1.5 text-xs font-sans font-medium text-ink-muted hover:text-ink-primary"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={!name.trim()}
-              className="px-4 py-1.5 text-xs font-sans font-medium tracking-wide bg-stone-900 hover:bg-stone-800 text-stone-50 dark:bg-stone-100 dark:hover:bg-white dark:text-stone-900 rounded-xl transition-all shadow-sm active:scale-95 disabled:opacity-50"
+              className="px-4 py-1.5 text-xs font-sans font-medium tracking-wide bg-paper-action hover:bg-paper-action-hover text-[var(--card-paper)] rounded-xl transition-all shadow-sm active:scale-95 disabled:opacity-50"
             >
               Add Habit Ring
             </button>

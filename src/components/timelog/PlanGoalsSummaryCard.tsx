@@ -92,17 +92,17 @@ export const PlanGoalsSummaryCard: React.FC<PlanGoalsSummaryCardProps> = React.m
   }, [dailyPlans, goals, range]);
 
   const priorityRows: { key: TaskPriority; label: string; dotClass: string; barClass: string }[] = [
-    { key: 'high', label: 'High (Most Important)', dotClass: 'bg-rose-500', barClass: 'bg-rose-500' },
-    { key: 'medium', label: 'Normal', dotClass: 'bg-amber-500', barClass: 'bg-amber-500' },
-    { key: 'low', label: 'Low (Least Important)', dotClass: 'bg-sky-500', barClass: 'bg-sky-500' },
+    { key: 'high', label: 'High (Most Important)', dotClass: 'bg-[var(--category-waste-mark)]', barClass: 'bg-[var(--category-waste-mark)]' },
+    { key: 'medium', label: 'Normal', dotClass: 'bg-[var(--gold-ink)]', barClass: 'bg-[var(--gold-ink)]' },
+    { key: 'low', label: 'Low (Least Important)', dotClass: 'bg-[var(--category-sleep-mark)]', barClass: 'bg-[var(--category-sleep-mark)]' },
   ];
 
   return (
     <section className="paper-card w-full min-w-0 overflow-hidden rounded-2xl p-3 sm:p-4 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-3 text-ink-primary">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div className="min-w-0">
-          <h3 className="font-serif text-base sm:text-lg font-bold text-ink-primary flex items-center gap-2">
-            <ListChecks className="w-4 h-4 text-[#D2AF26] flex-shrink-0" />
+          <h3 className="font-serif text-lg sm:text-xl font-bold tabular-nums text-ink-primary flex items-center gap-2">
+            <ListChecks className="w-4 h-4 text-[var(--gold-ink)] flex-shrink-0" />
             <span>To-Do &amp; Goals Summary</span>
           </h3>
           <p className="text-[11px] font-mono text-ink-secondary mt-0.5">
@@ -110,7 +110,7 @@ export const PlanGoalsSummaryCard: React.FC<PlanGoalsSummaryCardProps> = React.m
           </p>
         </div>
 
-        <div className="inline-flex p-0.5 rounded-xl bg-stone-200/70 dark:bg-zinc-900 border border-[var(--border-paper)] self-start">
+        <div className="inline-flex p-0.5 rounded-xl bg-paper-track border border-[var(--border-paper)] self-start">
           {(
             [
               ['7', '7D'],
@@ -136,11 +136,11 @@ export const PlanGoalsSummaryCard: React.FC<PlanGoalsSummaryCardProps> = React.m
 
       {/* Top KPI strip */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        <div className="p-2 sm:p-2.5 rounded-xl border border-[var(--border-paper)] bg-stone-50/50 dark:bg-zinc-900/40">
+        <div className="p-2 sm:p-2.5 rounded-xl border border-[var(--border-paper)] bg-paper-inset">
           <p className="text-[10px] font-mono uppercase tracking-wider text-ink-secondary">
             To-Do Done
           </p>
-          <p className="font-mono text-base sm:text-lg font-bold text-ink-primary mt-0.5">
+          <p className="font-mono text-lg sm:text-xl font-bold tabular-nums text-ink-primary mt-0.5">
             {stats.completionPct}%
           </p>
           <p className="text-[10px] font-mono text-ink-secondary">
@@ -148,11 +148,11 @@ export const PlanGoalsSummaryCard: React.FC<PlanGoalsSummaryCardProps> = React.m
           </p>
         </div>
 
-        <div className="p-2 sm:p-2.5 rounded-xl border border-[var(--border-paper)] bg-stone-50/50 dark:bg-zinc-900/40">
+        <div className="p-2 sm:p-2.5 rounded-xl border border-[var(--border-paper)] bg-paper-inset">
           <p className="text-[10px] font-mono uppercase tracking-wider text-ink-secondary">
             Focus Logged
           </p>
-          <p className="font-mono text-base sm:text-lg font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
+          <p className="font-mono text-lg sm:text-xl font-bold tabular-nums text-[var(--category-prod-ink)] mt-0.5">
             {fmtDur(stats.loggedMins)}
           </p>
           <p className="text-[10px] font-mono text-ink-secondary">
@@ -160,12 +160,12 @@ export const PlanGoalsSummaryCard: React.FC<PlanGoalsSummaryCardProps> = React.m
           </p>
         </div>
 
-        <div className="p-2 sm:p-2.5 rounded-xl border border-[var(--border-paper)] bg-stone-50/50 dark:bg-zinc-900/40">
+        <div className="p-2 sm:p-2.5 rounded-xl border border-[var(--border-paper)] bg-paper-inset">
           <p className="text-[10px] font-mono uppercase tracking-wider text-ink-secondary flex items-center gap-1">
-            <Target className="w-3 h-3 text-[#D2AF26]" />
+            <Target className="w-3 h-3 text-[var(--gold-ink)]" />
             <span>Goals</span>
           </p>
-          <p className="font-mono text-base sm:text-lg font-bold text-ink-primary mt-0.5">
+          <p className="font-mono text-lg sm:text-xl font-bold tabular-nums text-ink-primary mt-0.5">
             {stats.goalsCompleted}/{stats.goalsTotal}
           </p>
           <p className="text-[10px] font-mono text-ink-secondary">
@@ -173,11 +173,11 @@ export const PlanGoalsSummaryCard: React.FC<PlanGoalsSummaryCardProps> = React.m
           </p>
         </div>
 
-        <div className="p-2 sm:p-2.5 rounded-xl border border-[var(--border-paper)] bg-stone-50/50 dark:bg-zinc-900/40">
+        <div className="p-2 sm:p-2.5 rounded-xl border border-[var(--border-paper)] bg-paper-inset">
           <p className="text-[10px] font-mono uppercase tracking-wider text-ink-secondary">
             Avg Goal %
           </p>
-          <p className="font-mono text-base sm:text-lg font-bold text-ink-primary mt-0.5">
+          <p className="font-mono text-lg sm:text-xl font-bold tabular-nums text-ink-primary mt-0.5">
             {stats.goalsAvgProgress}%
           </p>
           <p className="text-[10px] font-mono text-ink-secondary">
@@ -205,7 +205,7 @@ export const PlanGoalsSummaryCard: React.FC<PlanGoalsSummaryCardProps> = React.m
                   {item.done}/{item.total} ({pct}%)
                 </span>
               </div>
-              <div className="h-1.5 w-full rounded-full bg-stone-200/80 dark:bg-zinc-800 overflow-hidden">
+              <div className="h-2 w-full rounded-full bg-paper-track overflow-hidden">
                 <div
                   className={`h-full rounded-full transition-all duration-300 ${row.barClass}`}
                   style={{ width: `${pct}%` }}

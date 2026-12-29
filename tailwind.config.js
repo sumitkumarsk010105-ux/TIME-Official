@@ -20,6 +20,11 @@ export default {
           card: 'var(--card-paper)',
           darkcard: 'var(--card-paper)',
           darksub: 'var(--card-paper)',
+          inset: 'var(--paper-inset)',
+          hover: 'var(--paper-hover)',
+          track: 'var(--paper-track)',
+          action: 'var(--paper-action)',
+          'action-hover': 'var(--paper-action-hover)',
         },
         ink: {
           primary: 'var(--ink-primary)',

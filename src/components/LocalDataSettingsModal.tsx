@@ -20,7 +20,7 @@ import { DailyTargetsEditor } from './DailyTargetsEditor';
 import { useModalKeyboard } from '../utils/useModalKeyboard';
 
 const field = 'w-full min-w-0 rounded-lg border border-[var(--border-paper)] bg-paper-card px-2.5 py-2 text-sm text-ink-primary';
-const button = 'rounded-lg border border-[var(--border-paper)] px-3 py-2 text-xs font-semibold text-ink-primary hover:bg-paper-light disabled:opacity-50';
+const button = 'rounded-lg border border-[var(--border-paper)] px-3 py-2 text-xs font-semibold text-ink-primary hover:bg-paper-hover disabled:opacity-50';
 const primary = 'rounded-lg bg-[var(--ink-primary)] px-3 py-2 text-xs font-semibold text-[var(--card-paper)] hover:opacity-80 disabled:opacity-50';
 
 export function LocalDataSettingsModal({

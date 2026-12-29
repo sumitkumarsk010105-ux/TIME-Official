@@ -37,42 +37,37 @@ const CATEGORY_META: Record<
     name: string;
     short: string;
     fill: string;
-    accent: string;
-    textClass: string;
+    ink: string;
     tileBg: string;
   }
 > = {
   prod: {
     name: 'Productive',
     short: 'Prod',
-    fill: '#63C79A',
-    accent: '#10B981',
-    textClass: 'text-emerald-800 dark:text-emerald-300',
-    tileBg: 'color-mix(in srgb, #63C79A 16%, var(--card-paper))',
+    fill: 'var(--category-prod-mark)',
+    ink: 'var(--category-prod-ink)',
+    tileBg: 'color-mix(in srgb, var(--category-prod-mark) 12%, var(--card-paper))',
   },
   fitness: {
     name: 'Fitness',
     short: 'Fit',
-    fill: '#B39CF7',
-    accent: '#8B5CF6',
-    textClass: 'text-purple-800 dark:text-purple-300',
-    tileBg: 'color-mix(in srgb, #B39CF7 18%, var(--card-paper))',
+    fill: 'var(--category-fitness-mark)',
+    ink: 'var(--category-fitness-ink)',
+    tileBg: 'color-mix(in srgb, var(--category-fitness-mark) 12%, var(--card-paper))',
   },
   sleep: {
     name: 'Sleep',
     short: 'Sleep',
-    fill: '#6EBCE8',
-    accent: '#0EA5E9',
-    textClass: 'text-sky-800 dark:text-sky-300',
-    tileBg: 'color-mix(in srgb, #6EBCE8 16%, var(--card-paper))',
+    fill: 'var(--category-sleep-mark)',
+    ink: 'var(--category-sleep-ink)',
+    tileBg: 'color-mix(in srgb, var(--category-sleep-mark) 12%, var(--card-paper))',
   },
   waste: {
     name: 'Waste',
     short: 'Waste',
-    fill: '#EA8596',
-    accent: '#E11D48',
-    textClass: 'text-rose-800 dark:text-rose-300',
-    tileBg: 'color-mix(in srgb, #EA8596 16%, var(--card-paper))',
+    fill: 'var(--category-waste-mark)',
+    ink: 'var(--category-waste-ink)',
+    tileBg: 'color-mix(in srgb, var(--category-waste-mark) 12%, var(--card-paper))',
   },
 };
 
@@ -348,7 +343,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
               {blocks.length > 1 && (
                 <div className="flex items-center gap-1.5 sm:gap-2">
                   <div className={`${trackLabelWidth} flex-shrink-0`} />
-                  <div className="text-[9px] sm:text-[9.5px] font-mono font-semibold text-ink-secondary/90 leading-none">
+                  <div className="text-[9px] sm:text-[9.5px] font-mono font-semibold text-ink-secondary leading-none">
                     {block.rangeLabel}
                   </div>
                 </div>
@@ -477,7 +472,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
                   {/* Shared Thin Vertical Selection Indicator across all 4 tracks & axis */}
                   {indicatorLeftPct !== null && (
                     <div
-                      className="absolute top-0 bottom-4 w-[1px] bg-[var(--ink-primary)]/50 pointer-events-none z-20"
+                      className="absolute top-0 bottom-4 w-[1px] bg-[var(--border-paper-strong)] pointer-events-none z-20"
                       style={{
                         left: `${indicatorLeftPct}%`,
                         transform: 'translateX(-50%)',
@@ -498,7 +493,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
                       return (
                         <div
                           key={`trk-${bIdx}-${catId}`}
-                          className="relative h-7 sm:h-8 w-full border-b border-[var(--border-paper)]/80 grid items-end z-10"
+                          className="relative h-7 sm:h-8 w-full border-b border-[var(--chart-grid)] grid items-end z-10"
                           style={{ gridTemplateColumns: gridTemplate }}
                         >
                           {/* Optional Target Dashed Line */}
@@ -507,7 +502,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
                               className="absolute inset-x-0 border-t border-dashed pointer-events-none z-10"
                               style={{
                                 bottom: `${targetPct}%`,
-                                borderColor: `color-mix(in srgb, ${meta.accent} 55%, transparent)`,
+                                borderColor: `color-mix(in srgb, ${meta.ink} 62%, transparent)`,
                               }}
                             />
                           )}
@@ -525,7 +520,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
                                 {val > 0 ? (
                                   <div
                                     className={`w-full rounded-t-[2px] ${
-                                      isActive ? 'opacity-100' : 'opacity-85'
+                                      isActive ? 'opacity-100' : 'opacity-90'
                                     }`}
                                     style={{
                                       height: `${heightPct}%`,
@@ -534,7 +529,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
                                   />
                                 ) : r.hasData ? (
                                   /* Recorded zero only */
-                                  <div className="w-full h-[1.5px] bg-[var(--ink-secondary)]/45" />
+                                  <div className="w-full h-[1.5px] bg-[var(--border-paper-strong)]" />
                                 ) : null /* Missing data: render nothing */}
                               </div>
                             );
@@ -563,7 +558,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
                               isActive
                                 ? 'font-bold text-ink-primary'
                                 : r.isToday
-                                  ? 'font-semibold text-ink-primary/80'
+                                  ? 'font-semibold text-ink-primary'
                                   : 'text-ink-secondary'
                             }`}
                           >
@@ -596,7 +591,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
                 {activeRow.hasData ? `${fmtHM(activeRow.total)} total` : 'No data recorded'}
               </span>
             </div>
-            <span className="text-[10px] font-sans text-ink-secondary/80">
+            <span className="text-[10px] font-sans text-ink-secondary">
               {activeRow.hasData ? 'Recorded' : 'Missing'}
             </span>
           </div>
@@ -608,15 +603,15 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
               return (
                 <div
                   key={`tile-${catId}`}
-                  className="px-2.5 py-1.5 rounded-xl border border-[var(--border-paper)]/70 flex items-center justify-between gap-1.5 min-w-0"
+                  className="px-2.5 py-1.5 rounded-xl border border-[var(--border-paper)] flex items-center justify-between gap-1.5 min-w-0"
                   style={{ backgroundColor: meta.tileBg }}
                 >
-                  <span className={`text-[10.5px] sm:text-[11px] font-sans font-semibold truncate ${meta.textClass}`}>
+                  <span className="text-[10.5px] sm:text-[11px] font-sans font-semibold truncate" style={{ color: meta.ink }}>
                     {meta.short}
                   </span>
                   <span
                     className={`text-[11px] sm:text-xs font-mono font-bold whitespace-nowrap ${
-                      activeRow.hasData ? 'text-ink-primary' : 'text-ink-secondary/60'
+                      activeRow.hasData ? 'text-ink-primary' : 'text-ink-muted'
                     }`}
                   >
                     {activeRow.hasData ? fmtHM(val) : '—'}

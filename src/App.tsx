@@ -1379,14 +1379,14 @@ export const App: React.FC = () => {
       {appMode === 'radial' && (
         <main className="no-print flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
           {/* Month Masthead */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-stone-300 dark:border-stone-800/80 pb-5">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[var(--border-paper)] pb-5">
             <div className="flex-shrink-0">
               <div className="flex items-center gap-2 mb-1">
                 <span className="font-sans text-xs text-sky-700 dark:text-sky-300 uppercase tracking-[0.2em] font-bold">
                   Observation Cycle · {monthKey}
                 </span>
-                <span className="text-stone-300 dark:text-stone-700">•</span>
-                <span className="font-sans text-xs text-stone-600 dark:text-stone-400 font-medium tracking-wide">
+                <span className="text-ink-muted">•</span>
+                <span className="font-sans text-xs text-ink-secondary font-medium tracking-wide">
                   {daysInMonth} Days in Horizon
                 </span>
               </div>
@@ -1405,19 +1405,19 @@ export const App: React.FC = () => {
             <div className="flex items-stretch sm:items-center gap-2 w-full lg:w-auto flex-shrink-0">
               {/* Compact Minimalist Habit Search */}
               <div className="relative flex-1 sm:flex-initial flex items-center">
-                <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 pointer-events-none" />
+                <Search className="w-3.5 h-3.5 text-ink-muted absolute left-3 pointer-events-none" />
                 <input
                   type="text"
                   value={habitSearchQuery}
                   onChange={(e) => setHabitSearchQuery(e.target.value)}
                   placeholder="Search habits..."
-                  className="w-full sm:w-52 pl-8 pr-8 py-1.5 text-xs font-sans font-medium rounded-full border border-stone-200 dark:border-stone-800 bg-white/80 dark:bg-stone-900/80 text-stone-800 dark:text-stone-200 focus:outline-none focus:sm:w-64 transition-all shadow-sm"
+                  className="w-full sm:w-52 pl-8 pr-8 py-1.5 text-xs font-sans font-medium rounded-full border border-[var(--border-paper)] bg-paper-card text-ink-primary focus:outline-none focus:sm:w-64 transition-all shadow-sm"
                 />
                 {habitSearchQuery && (
                   <button
                     type="button"
                     onClick={() => setHabitSearchQuery('')}
-                    className="absolute right-2.5 text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 p-0.5"
+                    className="absolute right-2.5 text-ink-muted hover:text-ink-primary p-0.5"
                     title="Clear search"
                   >
                     <X className="w-3.5 h-3.5" />
@@ -1428,7 +1428,7 @@ export const App: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handleOpenAddHabitModal(chartsData.length - 1)}
-                className="flex items-center justify-center gap-1.5 px-3.5 py-1.5 text-xs font-sans font-semibold tracking-wide bg-stone-900 hover:bg-stone-800 text-stone-50 dark:bg-stone-100 dark:hover:bg-white dark:text-stone-900 rounded-full border border-stone-800 dark:border-stone-200 shadow-sm transition-all active:scale-95 whitespace-nowrap flex-shrink-0"
+                className="flex items-center justify-center gap-1.5 px-3.5 py-1.5 text-xs font-sans font-semibold tracking-wide bg-paper-action hover:bg-paper-action-hover text-[var(--card-paper)] rounded-full border border-[var(--border-paper)] shadow-sm transition-all active:scale-95 whitespace-nowrap flex-shrink-0"
               >
                 <Plus className="w-3.5 h-3.5 text-sky-400" />
                 <span>Add Ring</span>
@@ -1439,10 +1439,10 @@ export const App: React.FC = () => {
           {/* 1. TOP: Radial Charts Stack */}
           <div>
             <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
-              <span className="text-xs sm:text-sm font-sans font-semibold uppercase tracking-[0.14em] text-stone-600 dark:text-stone-400">
+              <span className="text-xs sm:text-sm font-sans font-semibold uppercase tracking-[0.14em] text-ink-secondary">
                 Horological Complication Dials · 5 Concentric Registers
               </span>
-              <span className="text-xs sm:text-sm font-sans tracking-wide text-stone-500 dark:text-stone-400 font-medium">
+              <span className="text-xs sm:text-sm font-sans tracking-wide text-ink-muted font-medium">
                 {chartsData.length} Active {chartsData.length > 1 ? 'Dials' : 'Dial'}
               </span>
             </div>
@@ -1538,11 +1538,11 @@ export const App: React.FC = () => {
           }>
             <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
               <div className="space-y-1">
-                <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-stone-500 dark:text-[#8E8E93]">
+                <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-muted dark:text-[#8E8E93]">
                   DAILY REGISTER
                 </p>
-                <h1 className="font-serif text-3xl sm:text-4xl font-semibold tracking-tight text-stone-900 dark:text-[#F5F2EB]">
-                  Time <span className="italic text-stone-600 dark:text-[#D4AF37]">Diary</span>
+                <h1 className="font-serif text-3xl sm:text-4xl font-semibold tracking-tight text-ink-primary dark:text-[#F5F2EB]">
+                  Time <span className="italic text-ink-secondary dark:text-[#D4AF37]">Diary</span>
                 </h1>
               </div>
               <QuoteBanner

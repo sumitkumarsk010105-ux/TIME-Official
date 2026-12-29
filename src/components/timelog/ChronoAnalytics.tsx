@@ -134,14 +134,14 @@ function badgeClassesForStatus(evaluated: EvaluatedTargetStatus): string {
     case 'emerald':
       return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30';
     case 'amber':
-      return 'bg-[#D2AF26]/15 text-[#9A7408] dark:text-[#D2AF26] border border-[#D2AF26]/35';
+      return 'bg-[#D2AF26]/15 text-[var(--gold-ink)] border border-[#D2AF26]/35';
     case 'orange':
       return 'bg-orange-500/15 text-orange-700 dark:text-orange-400 border border-orange-500/30';
     case 'rose':
       return `bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-500/40${evaluated.tier === 'zombie' ? ' animate-pulse' : ''}`;
     case 'neutral':
     default:
-      return 'bg-stone-500/10 text-stone-700 dark:text-stone-300 border border-stone-400/25';
+      return 'bg-paper-inset text-ink-secondary border border-[var(--border-paper)]';
   }
 }
 
@@ -554,7 +554,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
                       Select Custom Date Range
                     </h4>
                     <p className="text-[11px] font-sans text-ink-secondary">
-                      Analyze curves for any timeline up to 60 days
+                      Analyze trends for any timeline up to 60 days
                     </p>
                   </div>
                 </div>
@@ -582,7 +582,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
                         setSelectedPreset('custom');
                       }
                     }}
-                    className="w-full px-3 py-2 text-sm font-mono rounded-xl border border-[var(--border-paper)] bg-paper-light text-ink-primary focus:outline-none focus:ring-2 focus:ring-emerald-500 [color-scheme:light] dark:[color-scheme:dark]"
+                    className="w-full px-3 py-2 text-sm font-mono rounded-xl border border-[var(--border-paper)] bg-paper-light text-ink-primary focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
 
@@ -600,7 +600,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
                         setSelectedPreset('custom');
                       }
                     }}
-                    className="w-full px-3 py-2 text-sm font-mono rounded-xl border border-[var(--border-paper)] bg-paper-light text-ink-primary focus:outline-none focus:ring-2 focus:ring-emerald-500 [color-scheme:light] dark:[color-scheme:dark]"
+                    className="w-full px-3 py-2 text-sm font-mono rounded-xl border border-[var(--border-paper)] bg-paper-light text-ink-primary focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
               </div>

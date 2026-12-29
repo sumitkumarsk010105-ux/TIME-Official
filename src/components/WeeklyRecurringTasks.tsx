@@ -47,9 +47,9 @@ export const WeeklyRecurringTasks: React.FC<WeeklyRecurringTasksProps> = ({
   };
 
   return (
-    <div className="paper-card bg-paper-card dark:bg-paper-darkcard rounded-2xl p-4 sm:p-5 border border-stone-300 dark:border-zinc-700/80 shadow-luxury-card dark:shadow-luxury-dark flex flex-col">
+    <div className="paper-card bg-paper-card dark:bg-paper-darkcard rounded-2xl p-4 sm:p-5 border border-[var(--border-paper)] shadow-luxury-card dark:shadow-luxury-dark flex flex-col">
       {/* Header */}
-      <div className="flex items-center justify-between pb-2.5 border-b border-stone-200 dark:border-zinc-700 mb-2.5">
+      <div className="flex items-center justify-between pb-2.5 border-b border-[var(--border-paper)] mb-2.5">
         <div className="flex items-center gap-2.5">
           <div className="p-2 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
             <RefreshCw className="w-4.5 h-4.5" />
@@ -83,11 +83,11 @@ export const WeeklyRecurringTasks: React.FC<WeeklyRecurringTasksProps> = ({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. Strength Training Routine"
-            className="w-full px-3 py-1.5 text-xs sm:text-sm rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-ink-primary dark:text-ink-darkprimary focus:outline-none focus:ring-2 focus:ring-purple-500/50"
+            className="w-full px-3 py-1.5 text-xs sm:text-sm rounded-lg border border-[var(--border-paper)] bg-paper-card text-ink-primary dark:text-ink-darkprimary focus:outline-none focus:ring-2 focus:ring-purple-500/50"
           />
 
           <div>
-            <span className="text-[11px] text-zinc-500 font-mono font-medium block mb-1">
+            <span className="text-[11px] text-ink-muted font-mono font-medium block mb-1">
               Active Schedule Days (Only these can be checked):
             </span>
             <div className="flex gap-1.5">
@@ -101,7 +101,7 @@ export const WeeklyRecurringTasks: React.FC<WeeklyRecurringTasksProps> = ({
                     className={`flex-1 py-1 text-xs font-mono font-bold rounded-lg border transition-colors ${
                       isSelected
                         ? 'bg-purple-600 text-white border-purple-600'
-                        : 'bg-white dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700'
+                        : 'bg-paper-card text-ink-secondary border-[var(--border-paper)]'
                     }`}
                   >
                     {label}
@@ -113,14 +113,14 @@ export const WeeklyRecurringTasks: React.FC<WeeklyRecurringTasksProps> = ({
 
           <div className="flex items-center gap-3">
             <div className="flex-1 flex items-center gap-2">
-              <span className="text-xs font-semibold text-zinc-500 font-mono">Target/wk:</span>
+              <span className="text-xs font-semibold text-ink-muted font-mono">Target/wk:</span>
               <input
                 type="number"
                 min={1}
                 max={7}
                 value={targetValue}
                 onChange={(e) => setTargetValue(parseInt(e.target.value, 10) || 1)}
-                className="w-16 px-2 py-1 text-xs sm:text-sm font-bold rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 font-mono text-ink-primary dark:text-ink-darkprimary"
+                className="w-16 px-2 py-1 text-xs sm:text-sm font-bold rounded-lg border border-[var(--border-paper)] bg-paper-card font-mono text-ink-primary dark:text-ink-darkprimary"
               />
             </div>
           </div>
@@ -129,7 +129,7 @@ export const WeeklyRecurringTasks: React.FC<WeeklyRecurringTasksProps> = ({
             <button
               type="button"
               onClick={() => setIsAdding(false)}
-              className="px-2.5 py-1 text-xs font-semibold text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300"
+              className="px-2.5 py-1 text-xs font-semibold text-ink-muted hover:text-ink-primary"
             >
               Cancel
             </button>
@@ -146,7 +146,7 @@ export const WeeklyRecurringTasks: React.FC<WeeklyRecurringTasksProps> = ({
       {/* List */}
       <div className="space-y-2.5 max-h-[300px] overflow-y-auto pr-1">
         {weeklyTasks.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-[var(--border-paper)] bg-paper-light/40 px-4 py-6 text-center space-y-1">
+          <div className="rounded-xl border border-dashed border-[var(--border-paper)] bg-paper-inset px-4 py-6 text-center space-y-1">
             <p className="font-serif text-sm font-semibold text-ink-primary">No weekly routines yet</p>
             <p className="text-xs text-ink-muted">Add a recurring schedule to lock target days per week.</p>
           </div>
@@ -159,7 +159,7 @@ export const WeeklyRecurringTasks: React.FC<WeeklyRecurringTasksProps> = ({
             return (
               <div
                 key={task.id}
-                className="p-2.5 rounded-xl border border-stone-200 dark:border-zinc-700/80 bg-stone-50 dark:bg-zinc-800/50 hover:border-stone-300 dark:hover:border-zinc-600 hover:dark:bg-zinc-800/80 space-y-2 group shadow-[0_1px_3px_rgba(0,0,0,0.03)] transition-all"
+                className="p-2.5 rounded-xl border border-[var(--border-paper)] bg-paper-inset hover:border-[var(--border-paper-strong)] hover:bg-paper-hover space-y-2 group shadow-[0_1px_3px_rgba(0,0,0,0.03)] transition-all"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0 flex-1">
@@ -175,7 +175,7 @@ export const WeeklyRecurringTasks: React.FC<WeeklyRecurringTasksProps> = ({
                       className={`font-sans text-xs px-2 py-0.5 rounded-md font-bold ${
                         isMet
                           ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30'
-                          : 'bg-stone-100 dark:bg-zinc-800 text-stone-600 dark:text-stone-300'
+                          : 'bg-paper-inset text-ink-secondary'
                       }`}
                     >
                       {completedCount}/{task.targetValue} Target
@@ -184,7 +184,7 @@ export const WeeklyRecurringTasks: React.FC<WeeklyRecurringTasksProps> = ({
                       type="button"
                       onClick={() => onDeleteWeeklyTask(task.id)}
                       title="Delete routine"
-                      className="p-1 text-stone-400 hover:text-red-500 rounded-md transition-colors opacity-0 group-hover:opacity-100"
+                      className="p-1 text-ink-muted hover:text-red-500 rounded-md transition-colors"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -219,15 +219,15 @@ export const WeeklyRecurringTasks: React.FC<WeeklyRecurringTasksProps> = ({
                           isDone
                             ? 'bg-[#0284C7] text-white border-[#0284C7] shadow-sm font-bold cursor-pointer'
                             : isTargetDay
-                            ? 'bg-white dark:bg-zinc-800 text-stone-800 dark:text-stone-200 border-stone-300 dark:border-zinc-600 hover:border-stone-500 cursor-pointer'
-                            : 'bg-stone-100/70 dark:bg-zinc-900/60 text-stone-400 dark:text-stone-500 border border-dashed border-stone-200 dark:border-zinc-700/60 cursor-not-allowed'
+                            ? 'bg-paper-card text-ink-primary border-[var(--border-paper)] hover:border-[var(--border-paper-strong)] cursor-pointer'
+                            : 'bg-paper-inset text-ink-muted border border-dashed border-[var(--border-paper)] cursor-not-allowed'
                         }`}
                       >
                         <span>{dayLabel}</span>
                         {isDone ? (
                           <Check className="w-3 h-3 stroke-[3]" />
                         ) : !isTargetDay ? (
-                          <Lock className="w-2.5 h-2.5 text-stone-400 dark:text-stone-500" />
+                          <Lock className="w-2.5 h-2.5 text-ink-muted" />
                         ) : (
                           <span className="w-3 h-3" />
                         )}

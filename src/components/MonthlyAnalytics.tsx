@@ -83,7 +83,7 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
       {/* Scrollable Habit Rows */}
       <div className="space-y-2.5 max-h-[300px] overflow-y-auto pr-1">
         {habitStats.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-[var(--border-paper)] bg-paper-light/40 px-4 py-6 text-center space-y-1">
+          <div className="rounded-xl border border-dashed border-[var(--border-paper)] bg-paper-inset px-4 py-6 text-center space-y-1">
             <p className="font-serif text-sm font-semibold text-ink-primary">No habit data yet</p>
             <p className="text-xs sm:text-[13px] text-ink-secondary">Add a habit ring above to track completion percentages and streaks.</p>
           </div>
@@ -92,7 +92,7 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
             return (
               <div
                 key={habit.id}
-                className="p-3 rounded-xl border border-[var(--border-paper)] bg-paper-light/50 space-y-2"
+                className="p-3 rounded-xl border border-[var(--border-paper)] bg-paper-inset space-y-2"
               >
                 {/* Row Header */}
                 <div className="flex items-center justify-between gap-2.5">

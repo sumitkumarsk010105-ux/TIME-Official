@@ -92,7 +92,7 @@ export const CopyMonthDialog: React.FC<CopyMonthDialogProps> = ({
         className="relative w-full max-w-sm max-h-[90vh] flex flex-col bg-paper-card dark:bg-paper-darkcard rounded-2xl shadow-2xl border border-[var(--border-paper)] text-ink-primary dark:text-ink-darkprimary overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--border-paper)] bg-paper-light/60">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--border-paper)] bg-paper-inset">
           <div className="flex items-center gap-2">
             <Copy className="w-4 h-4 text-[var(--gilt-accent)]" />
             <h3 id="copy-month-title" className="font-serif font-bold text-base">
@@ -124,7 +124,7 @@ export const CopyMonthDialog: React.FC<CopyMonthDialogProps> = ({
                 id="copy-target-month"
                 value={targetMonthIndex}
                 onChange={(e) => setTargetMonthIndex(parseInt(e.target.value, 10))}
-                className="w-full px-3 py-2 text-sm rounded-xl border border-[var(--border-paper)] bg-paper-light text-ink-primary focus:outline-none focus:ring-2 focus:ring-[var(--horo-lapis)]/40"
+                className="w-full px-3 py-2 text-sm rounded-xl border border-[var(--border-paper)] bg-paper-light text-ink-primary focus:outline-none focus:ring-2 focus:ring-[var(--border-paper-strong)]"
               >
                 {MONTH_NAMES.map((m, idx) => (
                   <option key={m} value={idx}>
@@ -142,7 +142,7 @@ export const CopyMonthDialog: React.FC<CopyMonthDialogProps> = ({
                 id="copy-target-year"
                 value={targetYear}
                 onChange={(e) => setTargetYear(parseInt(e.target.value, 10))}
-                className="w-full px-3 py-2 text-sm rounded-xl border border-[var(--border-paper)] bg-paper-light text-ink-primary focus:outline-none focus:ring-2 focus:ring-[var(--horo-lapis)]/40"
+                className="w-full px-3 py-2 text-sm rounded-xl border border-[var(--border-paper)] bg-paper-light text-ink-primary focus:outline-none focus:ring-2 focus:ring-[var(--border-paper-strong)]"
               >
                 {yearOptions.map((y) => (
                   <option key={y} value={y}>

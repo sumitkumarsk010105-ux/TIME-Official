@@ -33,12 +33,20 @@ function toIsoDate(d: Date): string {
   return `${yy}-${mm}-${dd}`;
 }
 
-function cellBgClass(prodMins: number): string {
-  if (prodMins <= 0) return 'bg-stone-200/70 dark:bg-zinc-800/80';
-  if (prodMins < 60) return 'bg-emerald-200 dark:bg-emerald-950/90';
-  if (prodMins < 180) return 'bg-emerald-400 dark:bg-emerald-700';
-  if (prodMins < 360) return 'bg-emerald-600 dark:bg-emerald-500';
-  return 'bg-emerald-800 dark:bg-emerald-400';
+const HEATMAP_COLORS = [
+  'var(--heatmap-0)',
+  'var(--heatmap-1)',
+  'var(--heatmap-2)',
+  'var(--heatmap-3)',
+  'var(--heatmap-4)',
+];
+
+function cellColor(prodMins: number): string {
+  if (prodMins <= 0) return HEATMAP_COLORS[0];
+  if (prodMins < 60) return HEATMAP_COLORS[1];
+  if (prodMins < 180) return HEATMAP_COLORS[2];
+  if (prodMins < 360) return HEATMAP_COLORS[3];
+  return HEATMAP_COLORS[4];
 }
 
 export const ConsistencyHeatmap: React.FC<ConsistencyHeatmapProps> = React.memo(({
@@ -137,7 +145,7 @@ export const ConsistencyHeatmap: React.FC<ConsistencyHeatmapProps> = React.memo(
           </p>
         </div>
 
-        <div className="inline-flex p-0.5 rounded-xl bg-stone-200/70 dark:bg-zinc-900 border border-[var(--border-paper)] self-start">
+        <div className="inline-flex p-0.5 rounded-xl bg-paper-track border border-[var(--border-paper)] self-start">
           <button
             type="button"
             onClick={() => setRangeDays(90)}
@@ -198,8 +206,9 @@ export const ConsistencyHeatmap: React.FC<ConsistencyHeatmapProps> = React.memo(
                       onMouseEnter={() => setSelectedCell(cell)}
                       title={`${formatToDDMMYYYY(cell.date)} · Prod: ${fmtHoursShort(cell.prodMins)} · Logged: ${fmtHoursShort(cell.totalMins)}`}
                       aria-label={`${formatToDDMMYYYY(cell.date)}: ${fmtHoursShort(cell.prodMins)} productive`}
-                      className={`w-3 h-3 rounded-[3px] transition-transform hover:scale-125 focus:outline-none ${cellBgClass(cell.prodMins)} ${
-                        selectedCell?.date === cell.date ? 'ring-1 ring-[#D2AF26]' : ''
+                      style={{ backgroundColor: cellColor(cell.prodMins) }}
+                      className={`w-3 h-3 rounded-[3px] border border-[var(--border-paper-inner)] transition-transform hover:scale-125 ${
+                        selectedCell?.date === cell.date ? 'ring-2 ring-[var(--gold-ink)]' : ''
                       }`}
                     />
                   ) : (
@@ -216,11 +225,9 @@ export const ConsistencyHeatmap: React.FC<ConsistencyHeatmapProps> = React.memo(
       <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-ink-secondary pt-0.5">
         <div className="flex items-center gap-1">
           <span>Less</span>
-          <span className="w-2.5 h-2.5 rounded-[2px] bg-stone-200/70 dark:bg-zinc-800/80" />
-          <span className="w-2.5 h-2.5 rounded-[2px] bg-emerald-200 dark:bg-emerald-950/90" />
-          <span className="w-2.5 h-2.5 rounded-[2px] bg-emerald-400 dark:bg-emerald-700" />
-          <span className="w-2.5 h-2.5 rounded-[2px] bg-emerald-600 dark:bg-emerald-500" />
-          <span className="w-2.5 h-2.5 rounded-[2px] bg-emerald-800 dark:bg-emerald-400" />
+          {HEATMAP_COLORS.map((color) => (
+            <span key={color} className="w-2.5 h-2.5 rounded-[2px] border border-[var(--border-paper-inner)]" style={{ backgroundColor: color }} />
+          ))}
           <span>More</span>
         </div>
 

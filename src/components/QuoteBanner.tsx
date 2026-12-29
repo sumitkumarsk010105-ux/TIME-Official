@@ -184,19 +184,19 @@ export const QuoteBanner: React.FC<QuoteBannerProps> = ({
         }
       }}
       title="Click for next quote"
-      className={`group relative text-left cursor-pointer rounded-xl px-4 py-2.5 bg-gradient-to-r from-[#F2E6CE]/85 via-[#F6EFE0]/80 to-[#FAF7F0]/80 dark:from-[#FAD591]/[0.10] dark:via-[#FAD591]/[0.03] dark:to-white/[0.02] border border-amber-700/25 dark:border-[#FAD591]/25 border-l-2 border-l-amber-700 dark:border-l-[#FAD591] hover:border-amber-700/50 dark:hover:border-[#FAD591]/50 shadow-sm hover:shadow-md transition-all focus:outline-none ${className}`}
+      className={`group relative text-left cursor-pointer rounded-xl px-4 py-2.5 quote-paper border border-[var(--gold-border)] border-l-2 border-l-[var(--gold-ink)] hover:border-[var(--gold-ink)] shadow-sm hover:shadow-md transition-all focus:outline-none ${className}`}
     >
       <div className="flex items-start justify-between gap-3">
-        <p className="font-serif italic font-medium text-sm sm:text-[15px] text-stone-900 dark:text-[#F5F2EB] leading-snug">
-          <span className="text-amber-600 dark:text-[#FAD591] font-bold mr-1">“</span>
+        <p className="font-serif italic font-medium text-sm sm:text-[15px] text-ink-primary leading-snug">
+          <span className="text-[var(--gold-ink)] font-bold mr-1">“</span>
           {quote.text}
-          <span className="text-amber-600 dark:text-[#FAD591] font-bold ml-0.5">”</span>
+          <span className="text-[var(--gold-ink)] font-bold ml-0.5">”</span>
         </p>
-        <RefreshCw className="w-3.5 h-3.5 mt-0.5 flex-shrink-0 text-amber-600/60 dark:text-[#FAD591]/60 group-hover:text-amber-600 dark:group-hover:text-[#FAD591] group-hover:rotate-90 transition-all duration-300" />
+        <RefreshCw className="w-3.5 h-3.5 mt-0.5 flex-shrink-0 text-[var(--gold-ink)] group-hover:rotate-90 transition-all duration-300" />
       </div>
 
       <div className="mt-1.5 flex items-center justify-between gap-2">
-        <span className="text-xs font-sans font-semibold tracking-wide text-amber-700 dark:text-[#FAD591]">
+        <span className="text-xs font-sans font-semibold tracking-wide text-[var(--gold-ink)]">
           — {quote.author}
         </span>
 
@@ -210,13 +210,13 @@ export const QuoteBanner: React.FC<QuoteBannerProps> = ({
             onChange={handleVoiceChange}
             title="Select reader voice"
             aria-label="Select reader voice"
-            className="text-[11px] font-sans font-medium bg-amber-900/10 dark:bg-white/10 text-amber-900 dark:text-[#FAD591] border border-amber-700/20 dark:border-[#FAD591]/20 rounded-md px-1.5 py-0.5 focus:outline-none cursor-pointer max-w-[110px] truncate"
+            className="text-[11px] font-sans font-medium bg-paper-inset text-[var(--gold-ink)] border border-[var(--gold-border)] rounded-md px-1.5 py-0.5 focus:outline-none cursor-pointer max-w-[110px] truncate"
           >
             {voiceOptions.map((opt) => (
               <option
                 key={opt.id}
                 value={opt.id}
-                className="bg-white dark:bg-zinc-900 text-stone-900 dark:text-stone-100"
+                className="bg-paper-card text-ink-primary"
               >
                 {opt.label}
               </option>
@@ -230,8 +230,8 @@ export const QuoteBanner: React.FC<QuoteBannerProps> = ({
             aria-label={isSpeaking ? 'Stop reading' : 'Read quote aloud'}
             className={`p-1 rounded-md border transition-all ${
               isSpeaking
-                ? 'bg-amber-600 text-white border-amber-600 dark:bg-[#FAD591] dark:text-zinc-900 dark:border-[#FAD591] animate-pulse'
-                : 'bg-amber-900/10 dark:bg-white/10 text-amber-800 dark:text-[#FAD591] border-amber-700/20 dark:border-[#FAD591]/20 hover:bg-amber-900/20 dark:hover:bg-white/20'
+                ? 'bg-[var(--gold-ink)] text-[var(--card-paper)] border-transparent animate-pulse'
+                : 'bg-paper-inset text-[var(--gold-ink)] border-[var(--gold-border)] hover:bg-paper-hover'
             }`}
           >
             {isSpeaking ? (
