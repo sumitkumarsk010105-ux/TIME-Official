@@ -45,6 +45,19 @@ export const TimelineView = React.memo<TimelineViewProps>(({
   const amContainerRef = useRef<HTMLDivElement>(null);
   const pmContainerRef = useRef<HTMLDivElement>(null);
   const didDragRef = useRef(false);
+  const holdCreateRef = useRef<{
+    timer: number | null;
+    pointerId: number;
+    startX: number;
+    startY: number;
+    halfStart: number;
+  } | null>(null);
+  const clearHoldCreate = useCallback(() => {
+    if (holdCreateRef.current?.timer !== null && holdCreateRef.current?.timer !== undefined) {
+      window.clearTimeout(holdCreateRef.current.timer);
+    }
+    holdCreateRef.current = null;
+  }, []);
   const [dragState, setDragState] = useState<{
     type: 'create' | 'move' | 'resize-top' | 'resize-bottom';
     activityId?: string;
@@ -92,12 +105,42 @@ export const TimelineView = React.memo<TimelineViewProps>(({
   };
 
   // Pointer (mouse + touch + pen) drag create on empty space
+  // Mouse: instant drag. Touch: hold 260ms to start creating (quick swipe still scrolls normally!)
   const handleTimelinePointerDown = (e: React.PointerEvent, halfStart: number) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     if ((e.target as HTMLElement).closest('.activity-block')) return;
-    // On touch devices, avoid hijacking vertical page scroll on empty background taps
-    if (e.pointerType === 'touch') return;
     didDragRef.current = false;
+
+    if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+      clearHoldCreate();
+      const pointerId = e.pointerId;
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const timer = window.setTimeout(() => {
+        if (!holdCreateRef.current || holdCreateRef.current.pointerId !== pointerId) return;
+        holdCreateRef.current = null;
+        if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+          try {
+            navigator.vibrate(15);
+          } catch {
+            // ignore
+          }
+        }
+        const min = getMinuteFromY(startY, halfStart);
+        setDragState({
+          type: 'create',
+          halfStart,
+          startY,
+          initialStart: min,
+          initialEnd: Math.min(1440, min + 30),
+          currentStart: min,
+          currentEnd: Math.min(1440, min + 30),
+        });
+      }, 260);
+      holdCreateRef.current = { timer, pointerId, startX, startY, halfStart };
+      return;
+    }
+
     const min = getMinuteFromY(e.clientY, halfStart);
     setDragState({
       type: 'create',
@@ -111,6 +154,15 @@ export const TimelineView = React.memo<TimelineViewProps>(({
   };
 
   const handlePointerMove = (e: React.PointerEvent) => {
+    // Cancel pending touch hold if the user starts scrolling before 260ms
+    const pending = holdCreateRef.current;
+    if (pending && pending.pointerId === e.pointerId) {
+      if (Math.hypot(e.clientX - pending.startX, e.clientY - pending.startY) >= 8) {
+        clearHoldCreate();
+      }
+      return;
+    }
+
     if (!dragState) return;
     if (Math.abs(e.clientY - dragState.startY) > 4) {
       didDragRef.current = true;
@@ -161,6 +213,7 @@ export const TimelineView = React.memo<TimelineViewProps>(({
   };
 
   const handlePointerUp = useCallback(() => {
+    clearHoldCreate();
     if (!dragState) return;
 
     if (dragState.type === 'create') {
@@ -185,22 +238,38 @@ export const TimelineView = React.memo<TimelineViewProps>(({
     }
 
     setDragState(null);
-  }, [dragState, onOpenCreate, onUpdateActivityTimes]);
+  }, [dragState, onOpenCreate, onUpdateActivityTimes, clearHoldCreate]);
+
+  useEffect(() => {
+    return () => clearHoldCreate();
+  }, [clearHoldCreate]);
 
   useEffect(() => {
     if (!dragState) return;
     const handleWindowUp = () => handlePointerUp();
-    const handleWindowCancel = () => setDragState(null);
-    const handleWindowBlur = () => setDragState(null);
+    const handleWindowCancel = () => {
+      clearHoldCreate();
+      setDragState(null);
+    };
+    const handleWindowBlur = () => {
+      clearHoldCreate();
+      setDragState(null);
+    };
+    // Prevent native vertical scroll while actively dragging/creating/resizing a block on mobile
+    const handleTouchMove = (ev: TouchEvent) => {
+      if (ev.cancelable) ev.preventDefault();
+    };
     window.addEventListener('pointerup', handleWindowUp);
     window.addEventListener('pointercancel', handleWindowCancel);
     window.addEventListener('blur', handleWindowBlur);
+    window.addEventListener('touchmove', handleTouchMove, { passive: false });
     return () => {
       window.removeEventListener('pointerup', handleWindowUp);
       window.removeEventListener('pointercancel', handleWindowCancel);
       window.removeEventListener('blur', handleWindowBlur);
+      window.removeEventListener('touchmove', handleTouchMove);
     };
-  }, [dragState, handlePointerUp]);
+  }, [dragState, handlePointerUp, clearHoldCreate]);
 
   // Local-timezone-safe date shifting
   const shiftLocalDate = (deltaDays: number) => {
@@ -413,7 +482,7 @@ export const TimelineView = React.memo<TimelineViewProps>(({
                   <div
                     ref={refObj}
                     onPointerDown={(e) => handleTimelinePointerDown(e, halfStart)}
-                    className="flex-1 relative border-l border-[var(--border-paper)] cursor-crosshair"
+                    className={`flex-1 relative border-l border-[var(--border-paper)] cursor-crosshair ${dragState ? 'touch-none' : 'touch-pan-y'}`}
                     style={{ height: `${HALF_HEIGHT}px` }}
                   >
                     {/* Ruled Hour Lines & 30m grid marks */}
