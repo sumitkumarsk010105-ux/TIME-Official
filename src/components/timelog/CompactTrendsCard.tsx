@@ -92,7 +92,8 @@ function fmtScaleMax(mins: number, isHourly: boolean): string {
 /** Choose balanced slots-per-block based on range and measured track pixel width */
 function computeSlotsPerBlock(total: number, trackWidth: number, isHourly: boolean): number {
   if (total <= 0) return 1;
-  const minSlotPx = isHourly ? 22 : 20;
+  // Sized so 15 two-digit columns fit cleanly on standard phones (~360px+); dynamically reduces on narrower screens (e.g. 320px)
+  const minSlotPx = isHourly ? 17 : 16;
   const maxFit = Math.max(4, Math.floor(Math.max(160, trackWidth) / minSlotPx));
 
   // Default wrapping preferences
@@ -101,10 +102,8 @@ function computeSlotsPerBlock(total: number, trackWidth: number, isHourly: boole
     preferred = 12; // 12 + 12 hours
   } else if (total <= 7) {
     preferred = total; // Single block of 7 days
-  } else if (total === 30) {
-    preferred = 15; // 15 + 15 days
   } else {
-    preferred = 15; // Custom ranges balanced up to 15/block
+    preferred = 15; // 30d -> 15 + 15, Custom -> max 15/block
   }
 
   const cap = Math.min(preferred, maxFit);
@@ -183,10 +182,11 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
     }
     return dailyRows.map((d) => {
       const total = d.prod + d.fitness + d.sleep + d.waste;
+      const dayNum = d.dayLabel.split(' ')[0];
       return {
         key: d.date,
         label: d.dayLabel,
-        shortLabel: d.dayLabel.split(' ')[0],
+        shortLabel: dayNum.padStart(2, '0'),
         isToday: d.isToday,
         hasData: total > 0,
         prod: d.prod,
@@ -291,11 +291,11 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
     });
   };
 
-  const trackLabelWidth = 'w-[42px] sm:w-[48px]';
+  const trackLabelWidth = 'w-[38px] sm:w-[46px]';
   const gridTemplate = `repeat(${slotsPerBlock}, minmax(0, 1fr))`;
 
   return (
-    <section className="paper-card w-full min-w-0 rounded-2xl p-2.5 sm:p-4 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-2.5 text-ink-primary">
+    <section className="paper-card w-full min-w-0 rounded-2xl p-2 sm:p-4 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-2.5 text-ink-primary">
       {/* Compact Header Strip: Common Scale + Averages */}
       <div className="flex items-center justify-between flex-wrap gap-x-3 gap-y-1 text-[9.5px] sm:text-[10px] font-mono text-ink-secondary">
         <span>Scale: 0 – {fmtScaleMax(sharedMax, isHourly)}</span>
@@ -339,7 +339,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
               )}
 
               {/* Block Grid: Shared left label column + Exact equal-column track column */}
-              <div className="flex items-stretch gap-1.5 sm:gap-2 min-w-0">
+              <div className="flex items-stretch gap-1 sm:gap-2 min-w-0">
                 {/* Left Compact Category Labels */}
                 <div className={`${trackLabelWidth} flex-shrink-0 flex flex-col gap-1`}>
                   {CAT_ORDER.map((catId) => {
@@ -353,7 +353,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
                           className="w-1.5 h-1.5 rounded-full flex-shrink-0"
                           style={{ backgroundColor: meta.fill }}
                         />
-                        <span className="text-[9.5px] sm:text-[10.5px] font-sans font-semibold text-ink-primary truncate">
+                        <span className="text-[9px] sm:text-[10.5px] font-sans font-semibold text-ink-primary truncate">
                           {meta.short}
                         </span>
                       </div>
@@ -479,7 +479,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
                         return (
                           <span
                             key={`lblx-${r.key}`}
-                            className={`text-center font-mono leading-none whitespace-nowrap overflow-hidden text-[8.5px] sm:text-[9.5px] ${
+                            className={`text-center font-mono leading-none whitespace-nowrap overflow-hidden tracking-tighter text-[8px] sm:text-[9.5px] ${
                               isActive
                                 ? 'font-bold text-ink-primary'
                                 : r.isToday
