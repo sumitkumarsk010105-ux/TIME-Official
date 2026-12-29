@@ -13,6 +13,8 @@ import {
   Calculator,
   Calendar,
   Sparkles,
+  Target,
+  ListTodo,
 } from 'lucide-react';
 import { CATEGORIES, type CategoryId } from '../types';
 import type { Activity } from '../types/timelog';
@@ -21,7 +23,11 @@ import {
   type ActiveFocusSession,
   type DailyPlanTask,
   type FocusModeType,
+  type GoalItem,
+  type GoalUnit,
+  computeDaysRemaining,
   computeElapsedFocusMs,
+  computeTargetDateFromDuration,
   loadActiveFocusSession,
   saveActiveFocusSession,
   shiftDateString,
@@ -32,6 +38,8 @@ import { playCompleteSound } from '../utils/sound';
 interface FocusModeViewProps {
   dailyPlans: Record<string, DailyPlanTask[]>;
   onUpdateDailyPlans: (next: Record<string, DailyPlanTask[]>) => void;
+  goals: GoalItem[];
+  onUpdateGoals: (next: GoalItem[]) => void;
   dailyTargets: DailyTargets;
   timeFormat: '12h' | '24h';
   onLogFocusSession: (entry: {
@@ -83,6 +91,8 @@ function formatClockTime(date: Date, timeFormat: '12h' | '24h'): string {
 export const FocusModeView: React.FC<FocusModeViewProps> = ({
   dailyPlans,
   onUpdateDailyPlans,
+  goals,
+  onUpdateGoals,
   dailyTargets,
   timeFormat,
   onLogFocusSession,
@@ -106,11 +116,18 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
   const [statusBanner, setStatusBanner] = useState<string>('');
   const completionChimeFiredRef = useRef<boolean>(false);
 
-  // --- Card 2: Daily Plan state (Today / Tomorrow / Any Date — never resets at month-end) ---
+  // --- Card 2: To-Do List | Goals state ---
+  const [rightTab, setRightTab] = useState<'todo' | 'goals'>('todo');
   const [planDate, setPlanDate] = useState<string>(todayStr);
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskCategory, setNewTaskCategory] = useState<CategoryId>('prod');
   const [newTaskMinutes, setNewTaskMinutes] = useState<number>(45);
+
+  // --- Long-Term Goals (Days / Months / Years) ---
+  const [newGoalTitle, setNewGoalTitle] = useState('');
+  const [newGoalCategory, setNewGoalCategory] = useState<CategoryId>('prod');
+  const [newGoalAmount, setNewGoalAmount] = useState<number>(30);
+  const [newGoalUnit, setNewGoalUnit] = useState<GoalUnit>('days');
 
   // --- Card 3: Focus Calculator state ---
   const [calcSessions, setCalcSessions] = useState<number>(2);
@@ -301,10 +318,21 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
       linkedTaskDate: activeSession.linkedTaskDate || linkedTask?.date,
     });
 
-    // If linked to a Daily Plan task, mark it complete and record logged minutes
+    // If linked to a Daily Plan task OR Goal, update it cleanly
     const tId = activeSession.linkedTaskId || linkedTask?.id;
     const tDate = activeSession.linkedTaskDate || linkedTask?.date;
-    if (tId && tDate && dailyPlans[tDate]) {
+    if (tId && tDate === '__goal__') {
+      const updatedGoals = goals.map((g) =>
+        g.id === tId
+          ? {
+              ...g,
+              loggedMinutes: (g.loggedMinutes || 0) + rawMins,
+              updatedAt: new Date().toISOString(),
+            }
+          : g
+      );
+      onUpdateGoals(updatedGoals);
+    } else if (tId && tDate && dailyPlans[tDate]) {
       const updatedTasks = dailyPlans[tDate].map((t) =>
         t.id === tId
           ? {
@@ -406,6 +434,93 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
     setActiveSession(next);
     setNowMs(now);
     setStatusBanner(`Focus started for "${task.title}" (${mins}m).`);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // --- Long-Term Goal Handlers (Days / Months / Years) ---
+  const handleAddGoal = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = newGoalTitle.trim();
+    if (!trimmed) return;
+    const safeAmount = Math.max(1, Math.min(3650, Math.round(newGoalAmount || 1)));
+    const targetDate = computeTargetDateFromDuration(todayStr, safeAmount, newGoalUnit);
+    const nowIso = new Date().toISOString();
+    const nextGoal: GoalItem = {
+      id: `goal-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      title: trimmed,
+      category: newGoalCategory,
+      durationAmount: safeAmount,
+      durationUnit: newGoalUnit,
+      startDate: todayStr,
+      targetDate,
+      progress: 0,
+      completed: false,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+    onUpdateGoals([nextGoal, ...goals]);
+    setNewGoalTitle('');
+  };
+
+  const handleToggleGoalComplete = (goalId: string) => {
+    onUpdateGoals(
+      goals.map((g) =>
+        g.id === goalId
+          ? {
+              ...g,
+              completed: !g.completed,
+              progress: !g.completed ? 100 : g.progress === 100 ? 0 : g.progress,
+              updatedAt: new Date().toISOString(),
+            }
+          : g
+      )
+    );
+  };
+
+  const handleGoalProgress = (goalId: string, progress: number) => {
+    const clamped = Math.max(0, Math.min(100, Math.round(progress)));
+    onUpdateGoals(
+      goals.map((g) =>
+        g.id === goalId
+          ? {
+              ...g,
+              progress: clamped,
+              completed: clamped === 100,
+              updatedAt: new Date().toISOString(),
+            }
+          : g
+      )
+    );
+  };
+
+  const handleDeleteGoal = (goalId: string) => {
+    onUpdateGoals(goals.filter((g) => g.id !== goalId));
+  };
+
+  const handleStartFocusFromGoal = (goal: GoalItem) => {
+    const now = Date.now();
+    completionChimeFiredRef.current = false;
+    setMode('timer');
+    setSelectedCategory(goal.category);
+    setLabel(goal.title);
+    const mins = 45;
+    setTargetMinutes(mins);
+    setCustomMinutesInput(String(mins));
+    setLinkedTask({ id: goal.id, date: '__goal__' });
+    const next: ActiveFocusSession = {
+      mode: 'timer',
+      category: goal.category,
+      title: goal.title,
+      targetMinutes: mins,
+      startedAt: now,
+      pausedAt: null,
+      accumulatedPausedMs: 0,
+      linkedTaskId: goal.id,
+      linkedTaskDate: '__goal__',
+    };
+    setActiveSession(next);
+    setNowMs(now);
+    setStatusBanner(`Focus started for goal "${goal.title}" (${mins}m).`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -649,186 +764,388 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
 
         {/* Right Column: Card 2 (Daily Plan) + Card 3 (Compact Focus Calculator) */}
         <div className="lg:col-span-7 space-y-5 min-w-0">
-          {/* CARD 2: Daily Plan (Today / Tomorrow / Any Date — persists across months!) */}
+          {/* CARD 2: Daily To-Do List | Goals (Days / Months / Years) */}
           <section className="paper-card rounded-2xl p-5 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-4 min-w-0">
+            {/* Switcher: To-Do List vs Goals */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <div>
-                <h3 className="font-serif text-lg font-bold text-ink-primary flex items-center gap-2">
-                  <Calendar className="w-4 h-4 text-[#D2AF26]" />
-                  <span>Daily Plan &amp; Goals</span>
-                </h3>
-                <p className="text-xs text-ink-secondary font-sans">
-                  {formatToDDMMYYYY(planDate, true)} · Never resets at month-end
-                </p>
-              </div>
-              <div className="flex items-center gap-1.5 flex-wrap">
+              <div className="inline-flex p-1 rounded-xl bg-stone-200/70 dark:bg-zinc-900 border border-[var(--border-paper)] self-start">
                 <button
                   type="button"
-                  onClick={() => setPlanDate(todayStr)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-sans font-semibold border transition-colors ${
-                    planDate === todayStr
-                      ? 'bg-[var(--ink-primary)] text-[var(--card-paper)] border-transparent'
-                      : 'border-[var(--border-paper)] text-ink-secondary hover:text-ink-primary'
+                  onClick={() => setRightTab('todo')}
+                  className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-sans transition-all ${
+                    rightTab === 'todo'
+                      ? 'bg-paper-card text-ink-primary shadow-sm font-bold'
+                      : 'text-ink-secondary hover:text-ink-primary'
                   }`}
                 >
-                  Today
+                  <ListTodo className="w-3.5 h-3.5 text-[#D2AF26]" />
+                  <span>To-Do List</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => setPlanDate(tomorrowStr)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-sans font-semibold border transition-colors ${
-                    planDate === tomorrowStr
-                      ? 'bg-[var(--ink-primary)] text-[var(--card-paper)] border-transparent'
-                      : 'border-[var(--border-paper)] text-ink-secondary hover:text-ink-primary'
+                  onClick={() => setRightTab('goals')}
+                  className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-sans transition-all ${
+                    rightTab === 'goals'
+                      ? 'bg-paper-card text-ink-primary shadow-sm font-bold'
+                      : 'text-ink-secondary hover:text-ink-primary'
                   }`}
                 >
-                  Tomorrow
+                  <Target className="w-3.5 h-3.5 text-[#D2AF26]" />
+                  <span>Goals ({goals.filter((g) => !g.completed).length})</span>
                 </button>
-                <input
-                  type="date"
-                  value={planDate}
-                  onChange={(e) => {
-                    if (e.target.value) setPlanDate(e.target.value);
-                  }}
-                  aria-label="Select plan date"
-                  className="px-2 py-1 rounded-lg text-xs font-mono border border-[var(--border-paper)] bg-transparent text-ink-primary focus:outline-none focus:ring-2 focus:ring-amber-500/40"
-                />
               </div>
+
+              {rightTab === 'todo' ? (
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => setPlanDate(todayStr)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-sans font-semibold border transition-colors ${
+                      planDate === todayStr
+                        ? 'bg-[var(--ink-primary)] text-[var(--card-paper)] border-transparent'
+                        : 'border-[var(--border-paper)] text-ink-secondary hover:text-ink-primary'
+                    }`}
+                  >
+                    Today
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPlanDate(tomorrowStr)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-sans font-semibold border transition-colors ${
+                      planDate === tomorrowStr
+                        ? 'bg-[var(--ink-primary)] text-[var(--card-paper)] border-transparent'
+                        : 'border-[var(--border-paper)] text-ink-secondary hover:text-ink-primary'
+                    }`}
+                  >
+                    Tomorrow
+                  </button>
+                  <input
+                    type="date"
+                    value={planDate}
+                    onChange={(e) => {
+                      if (e.target.value) setPlanDate(e.target.value);
+                    }}
+                    aria-label="Select plan date"
+                    className="px-2 py-1 rounded-lg text-xs font-mono border border-[var(--border-paper)] bg-transparent text-ink-primary focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+                  />
+                </div>
+              ) : (
+                <span className="text-[11px] font-mono text-ink-secondary">
+                  Days · Months · Years countdown
+                </span>
+              )}
             </div>
 
-            {/* Add Task Form */}
-            <form onSubmit={handleAddPlanTask} className="flex flex-col sm:flex-row gap-2">
-              <input
-                type="text"
-                value={newTaskTitle}
-                onChange={(e) => setNewTaskTitle(e.target.value)}
-                placeholder={
-                  planDate === tomorrowStr
-                    ? 'Plan a task for tomorrow (e.g. DSA Graphs)...'
-                    : 'Add task or goal (e.g. Study DBMS, Gym)...'
-                }
-                className="flex-1 min-w-0 px-3 py-2 text-sm font-sans rounded-xl border border-[var(--border-paper)] bg-transparent text-ink-primary placeholder:text-ink-secondary/60 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
-              />
-              <div className="flex items-center gap-2">
-                <select
-                  value={newTaskCategory}
-                  onChange={(e) => setNewTaskCategory(e.target.value as CategoryId)}
-                  className="px-2.5 py-2 text-xs font-sans rounded-xl border border-[var(--border-paper)] bg-paper-card text-ink-primary focus:outline-none"
-                >
-                  {CATEGORY_ORDER.map((id) => (
-                    <option key={id} value={id}>
-                      {CATEGORIES[id].name}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  type="number"
-                  min={5}
-                  max={480}
-                  value={newTaskMinutes}
-                  onChange={(e) => setNewTaskMinutes(Number(e.target.value) || 45)}
-                  className="w-16 px-2 py-2 text-xs font-mono text-center rounded-xl border border-[var(--border-paper)] bg-transparent text-ink-primary focus:outline-none"
-                  title="Estimated minutes"
-                />
-                <button
-                  type="submit"
-                  className="px-3.5 py-2 rounded-xl bg-[var(--ink-primary)] text-[var(--card-paper)] text-xs font-sans font-bold flex items-center gap-1 hover:opacity-90 active:scale-95 transition-all flex-shrink-0"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>Add</span>
-                </button>
-              </div>
-            </form>
+            {rightTab === 'todo' ? (
+              <>
+                <p className="text-xs text-ink-secondary font-sans flex items-center gap-1.5 -mt-1">
+                  <Calendar className="w-3.5 h-3.5 text-[#D2AF26]" />
+                  <span>
+                    {formatToDDMMYYYY(planDate, true)} · {currentPlanTasks.filter((t) => t.completed).length}/{currentPlanTasks.length} done
+                  </span>
+                </p>
 
-            {/* Task List */}
-            {currentPlanTasks.length === 0 ? (
-              <div className="py-7 px-4 text-center rounded-xl border border-dashed border-[var(--border-paper)] text-xs text-ink-secondary font-sans">
-                No tasks planned for {planDate === todayStr ? 'today' : planDate === tomorrowStr ? 'tomorrow' : formatToDDMMYYYY(planDate)} yet.
-              </div>
-            ) : (
-              <div className="space-y-2 max-h-72 overflow-y-auto pr-0.5">
-                {currentPlanTasks.map((task) => {
-                  const cat = CATEGORIES[task.category] || CATEGORIES.prod;
-                  return (
-                    <div
-                      key={task.id}
-                      className={`flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl border transition-all ${
-                        task.completed
-                          ? 'border-[var(--border-paper)] opacity-60 bg-stone-50/50 dark:bg-zinc-900/30'
-                          : 'border-[var(--border-paper)] hover:border-amber-500/40'
-                      }`}
+                {/* Add Daily To-Do Form */}
+                <form onSubmit={handleAddPlanTask} className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    value={newTaskTitle}
+                    onChange={(e) => setNewTaskTitle(e.target.value)}
+                    placeholder={
+                      planDate === tomorrowStr
+                        ? 'Write tomorrow’s to-do (e.g. DSA Graphs)...'
+                        : 'Write a quick to-do for today...'
+                    }
+                    className="flex-1 min-w-0 px-3 py-2 text-sm font-sans rounded-xl border border-[var(--border-paper)] bg-transparent text-ink-primary placeholder:text-ink-secondary/60 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+                  />
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={newTaskCategory}
+                      onChange={(e) => setNewTaskCategory(e.target.value as CategoryId)}
+                      className="px-2.5 py-2 text-xs font-sans rounded-xl border border-[var(--border-paper)] bg-paper-card text-ink-primary focus:outline-none"
                     >
-                      <button
-                        type="button"
-                        onClick={() => handleTogglePlanTask(task)}
-                        className="flex items-center gap-2.5 min-w-0 flex-1 text-left"
-                      >
-                        {task.completed ? (
-                          <CheckCircle2 className="w-4 h-4 text-emerald-500 flex-shrink-0" />
-                        ) : (
-                          <Circle className="w-4 h-4 text-ink-secondary flex-shrink-0" />
-                        )}
-                        <div className="min-w-0 flex-1">
-                          <p
-                            className={`text-sm font-sans truncate ${
-                              task.completed ? 'line-through text-ink-secondary' : 'font-medium text-ink-primary'
-                            }`}
+                      {CATEGORY_ORDER.map((id) => (
+                        <option key={id} value={id}>
+                          {CATEGORIES[id].name}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="number"
+                      min={5}
+                      max={480}
+                      value={newTaskMinutes}
+                      onChange={(e) => setNewTaskMinutes(Number(e.target.value) || 45)}
+                      className="w-16 px-2 py-2 text-xs font-mono text-center rounded-xl border border-[var(--border-paper)] bg-transparent text-ink-primary focus:outline-none"
+                      title="Estimated minutes"
+                    />
+                    <button
+                      type="submit"
+                      className="px-3.5 py-2 rounded-xl bg-[var(--ink-primary)] text-[var(--card-paper)] text-xs font-sans font-bold flex items-center gap-1 hover:opacity-90 active:scale-95 transition-all flex-shrink-0"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Add</span>
+                    </button>
+                  </div>
+                </form>
+
+                {/* Daily To-Do List */}
+                {currentPlanTasks.length === 0 ? (
+                  <div className="py-7 px-4 text-center rounded-xl border border-dashed border-[var(--border-paper)] text-xs text-ink-secondary font-sans">
+                    No to-do items for {planDate === todayStr ? 'today' : planDate === tomorrowStr ? 'tomorrow' : formatToDDMMYYYY(planDate)} yet.
+                  </div>
+                ) : (
+                  <div className="space-y-2 max-h-72 overflow-y-auto pr-0.5">
+                    {currentPlanTasks.map((task) => {
+                      const cat = CATEGORIES[task.category] || CATEGORIES.prod;
+                      return (
+                        <div
+                          key={task.id}
+                          className={`flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl border transition-all ${
+                            task.completed
+                              ? 'border-[var(--border-paper)] opacity-60 bg-stone-50/50 dark:bg-zinc-900/30'
+                              : 'border-[var(--border-paper)] hover:border-amber-500/40'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleTogglePlanTask(task)}
+                            className="flex items-center gap-2.5 min-w-0 flex-1 text-left"
                           >
-                            {task.title}
-                          </p>
-                          <div className="flex items-center gap-2 text-[11px] font-mono text-ink-secondary">
-                            <span className="inline-flex items-center gap-1">
-                              <span
-                                className="w-2 h-2 rounded-full"
-                                style={{ backgroundColor: cat.color }}
-                              />
-                              {cat.name}
-                            </span>
-                            <span>· {formatDurationShort(task.estimatedMinutes)}</span>
-                            {task.loggedMinutes ? (
-                              <span className="text-emerald-600 dark:text-emerald-400">
-                                · Logged {formatDurationShort(task.loggedMinutes)}
-                              </span>
-                            ) : null}
+                            {task.completed ? (
+                              <CheckCircle2 className="w-4 h-4 text-emerald-500 flex-shrink-0" />
+                            ) : (
+                              <Circle className="w-4 h-4 text-ink-secondary flex-shrink-0" />
+                            )}
+                            <div className="min-w-0 flex-1">
+                              <p
+                                className={`text-sm font-sans truncate ${
+                                  task.completed ? 'line-through text-ink-secondary' : 'font-medium text-ink-primary'
+                                }`}
+                              >
+                                {task.title}
+                              </p>
+                              <div className="flex items-center gap-2 text-[11px] font-mono text-ink-secondary">
+                                <span className="inline-flex items-center gap-1">
+                                  <span
+                                    className="w-2 h-2 rounded-full"
+                                    style={{ backgroundColor: cat.color }}
+                                  />
+                                  {cat.name}
+                                </span>
+                                <span>· {formatDurationShort(task.estimatedMinutes)}</span>
+                                {task.loggedMinutes ? (
+                                  <span className="text-emerald-600 dark:text-emerald-400">
+                                    · Logged {formatDurationShort(task.loggedMinutes)}
+                                  </span>
+                                ) : null}
+                              </div>
+                            </div>
+                          </button>
+
+                          <div className="flex items-center gap-1 flex-shrink-0">
+                            {!task.completed && (
+                              <button
+                                type="button"
+                                onClick={() => handleStartFocusFromTask(task)}
+                                title="Start Focus for this to-do"
+                                className="px-2 py-1 rounded-lg bg-[#D2AF26]/15 hover:bg-[#D2AF26]/25 text-[#9A7B0C] dark:text-[#F4B144] text-xs font-sans font-semibold flex items-center gap-1 transition-colors"
+                              >
+                                <Play className="w-3 h-3 fill-current" />
+                                <span className="hidden sm:inline">Focus</span>
+                              </button>
+                            )}
+                            {!task.completed && (
+                              <button
+                                type="button"
+                                onClick={() => handleMoveToTomorrow(task)}
+                                title="Move to next day"
+                                className="p-1.5 rounded-lg text-ink-secondary hover:text-ink-primary hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors"
+                              >
+                                <ArrowRight className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleDeletePlanTask(task.id)}
+                              title="Delete to-do"
+                              className="p-1.5 rounded-lg text-ink-secondary hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
                           </div>
                         </div>
-                      </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                {/* Add Long-Term Goal Form (Days / Months / Years) */}
+                <form onSubmit={handleAddGoal} className="space-y-2">
+                  <input
+                    type="text"
+                    value={newGoalTitle}
+                    onChange={(e) => setNewGoalTitle(e.target.value)}
+                    placeholder="Set a goal (e.g. Finish DSA Sheet, Learn React, Lose 5kg)..."
+                    className="w-full px-3 py-2 text-sm font-sans rounded-xl border border-[var(--border-paper)] bg-transparent text-ink-primary placeholder:text-ink-secondary/60 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+                  />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-sans text-ink-secondary">Target in:</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={3650}
+                      value={newGoalAmount}
+                      onChange={(e) => setNewGoalAmount(Math.max(1, Number(e.target.value) || 1))}
+                      className="w-16 px-2 py-1.5 text-xs font-mono text-center rounded-xl border border-[var(--border-paper)] bg-transparent text-ink-primary focus:outline-none"
+                    />
+                    <select
+                      value={newGoalUnit}
+                      onChange={(e) => setNewGoalUnit(e.target.value as GoalUnit)}
+                      className="px-2.5 py-1.5 text-xs font-sans rounded-xl border border-[var(--border-paper)] bg-paper-card text-ink-primary focus:outline-none"
+                    >
+                      <option value="days">Days</option>
+                      <option value="months">Months</option>
+                      <option value="years">Years</option>
+                    </select>
+                    <select
+                      value={newGoalCategory}
+                      onChange={(e) => setNewGoalCategory(e.target.value as CategoryId)}
+                      className="px-2.5 py-1.5 text-xs font-sans rounded-xl border border-[var(--border-paper)] bg-paper-card text-ink-primary focus:outline-none"
+                    >
+                      {CATEGORY_ORDER.map((id) => (
+                        <option key={id} value={id}>
+                          {CATEGORIES[id].name}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="submit"
+                      className="ml-auto px-3.5 py-1.5 rounded-xl bg-[var(--ink-primary)] text-[var(--card-paper)] text-xs font-sans font-bold flex items-center gap-1 hover:opacity-90 active:scale-95 transition-all"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Add Goal</span>
+                    </button>
+                  </div>
+                </form>
 
-                      <div className="flex items-center gap-1 flex-shrink-0">
-                        {!task.completed && (
-                          <button
-                            type="button"
-                            onClick={() => handleStartFocusFromTask(task)}
-                            title="Start Focus for this task"
-                            className="px-2 py-1 rounded-lg bg-[#D2AF26]/15 hover:bg-[#D2AF26]/25 text-[#9A7B0C] dark:text-[#F4B144] text-xs font-sans font-semibold flex items-center gap-1 transition-colors"
-                          >
-                            <Play className="w-3 h-3 fill-current" />
-                            <span className="hidden sm:inline">Focus</span>
-                          </button>
-                        )}
-                        {!task.completed && (
-                          <button
-                            type="button"
-                            onClick={() => handleMoveToTomorrow(task)}
-                            title="Move to next day"
-                            className="p-1.5 rounded-lg text-ink-secondary hover:text-ink-primary hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors"
-                          >
-                            <ArrowRight className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => handleDeletePlanTask(task.id)}
-                          title="Delete task"
-                          className="p-1.5 rounded-lg text-ink-secondary hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
+                {/* Goals List with Live Countdown & Progress Slider */}
+                {goals.length === 0 ? (
+                  <div className="py-7 px-4 text-center rounded-xl border border-dashed border-[var(--border-paper)] text-xs text-ink-secondary font-sans">
+                    No goals set yet. Add a target like &ldquo;Finish DSA in 30 days&rdquo; or &ldquo;Placement prep in 6 months&rdquo;.
+                  </div>
+                ) : (
+                  <div className="space-y-2.5 max-h-72 overflow-y-auto pr-0.5">
+                    {goals.map((goal) => {
+                      const cat = CATEGORIES[goal.category] || CATEGORIES.prod;
+                      const daysLeft = computeDaysRemaining(goal.targetDate, todayStr);
+                      const countdownText = goal.completed
+                        ? 'Completed'
+                        : daysLeft < 0
+                        ? `${Math.abs(daysLeft)}d overdue`
+                        : daysLeft === 0
+                        ? 'Due today'
+                        : `${daysLeft}d left`;
+                      const countdownClass = goal.completed
+                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                        : daysLeft < 0
+                        ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30'
+                        : daysLeft <= 7
+                        ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30'
+                        : 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/25';
+
+                      return (
+                        <div
+                          key={goal.id}
+                          className={`p-3 rounded-xl border space-y-2 transition-all ${
+                            goal.completed
+                              ? 'border-[var(--border-paper)] opacity-70 bg-stone-50/50 dark:bg-zinc-900/30'
+                              : 'border-[var(--border-paper)] hover:border-amber-500/40'
+                          }`}
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+                          <div className="flex items-start justify-between gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleGoalComplete(goal.id)}
+                              className="flex items-start gap-2.5 min-w-0 flex-1 text-left"
+                            >
+                              {goal.completed ? (
+                                <CheckCircle2 className="w-4 h-4 text-emerald-500 flex-shrink-0 mt-0.5" />
+                              ) : (
+                                <Circle className="w-4 h-4 text-ink-secondary flex-shrink-0 mt-0.5" />
+                              )}
+                              <div className="min-w-0">
+                                <p
+                                  className={`text-sm font-sans leading-snug ${
+                                    goal.completed ? 'line-through text-ink-secondary' : 'font-semibold text-ink-primary'
+                                  }`}
+                                >
+                                  {goal.title}
+                                </p>
+                                <div className="flex items-center flex-wrap gap-1.5 mt-0.5 text-[11px] font-mono text-ink-secondary">
+                                  <span className="inline-flex items-center gap-1">
+                                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: cat.color }} />
+                                    {goal.durationAmount} {goal.durationUnit}
+                                  </span>
+                                  <span>· Due {formatToDDMMYYYY(goal.targetDate)}</span>
+                                  {goal.loggedMinutes ? (
+                                    <span className="text-emerald-600 dark:text-emerald-400">
+                                      · Logged {formatDurationShort(goal.loggedMinutes)}
+                                    </span>
+                                  ) : null}
+                                </div>
+                              </div>
+                            </button>
+
+                            <div className="flex items-center gap-1 flex-shrink-0">
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border whitespace-nowrap ${countdownClass}`}>
+                                {countdownText}
+                              </span>
+                              {!goal.completed && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleStartFocusFromGoal(goal)}
+                                  title="Focus on this goal"
+                                  className="p-1.5 rounded-lg bg-[#D2AF26]/15 hover:bg-[#D2AF26]/25 text-[#9A7B0C] dark:text-[#F4B144] transition-colors"
+                                >
+                                  <Play className="w-3 h-3 fill-current" />
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteGoal(goal.id)}
+                                title="Delete goal"
+                                className="p-1.5 rounded-lg text-ink-secondary hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Progress bar + slider */}
+                          <div className="flex items-center gap-2.5 pl-6">
+                            <input
+                              type="range"
+                              min={0}
+                              max={100}
+                              step={5}
+                              value={goal.progress}
+                              onChange={(e) => handleGoalProgress(goal.id, Number(e.target.value))}
+                              className="flex-1 accent-[#D2AF26] h-1.5 cursor-pointer"
+                              aria-label={`${goal.title} progress`}
+                            />
+                            <span className="font-mono text-[11px] font-bold text-ink-primary w-9 text-right">
+                              {goal.progress}%
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </>
             )}
           </section>
 

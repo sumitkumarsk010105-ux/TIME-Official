@@ -39,8 +39,11 @@ import { clearWorkspaceIndexedDb } from './utils/indexedDbStorage';
 import {
   clearDailyPlansStorage,
   loadAllDailyPlans,
+  loadGoals,
   saveAllDailyPlans,
+  saveGoals,
   type DailyPlanTask,
+  type GoalItem,
 } from './utils/dailyPlanStorage';
 import { SvgPatterns } from './components/SvgPatterns';
 import { TimeLogo } from './components/TimeLogo';
@@ -821,10 +824,16 @@ export const App: React.FC = () => {
   }, [appMode, chronoTab]);
   const [chronoActivities, setChronoActivities] = useState<Activity[]>([]);
   const [dailyPlans, setDailyPlans] = useState<Record<string, DailyPlanTask[]>>(() => loadAllDailyPlans());
+  const [goals, setGoals] = useState<GoalItem[]>(() => loadGoals());
 
   const handleUpdateDailyPlans = useCallback((next: Record<string, DailyPlanTask[]>) => {
     setDailyPlans(next);
     saveAllDailyPlans(next);
+  }, []);
+
+  const handleUpdateGoals = useCallback((next: GoalItem[]) => {
+    setGoals(next);
+    saveGoals(next);
   }, []);
 
   const handleLogFocusSession = useCallback(
@@ -1042,6 +1051,7 @@ export const App: React.FC = () => {
     setChronoActivities([]);
     setCustomSubjects([]);
     setDailyPlans({});
+    setGoals([]);
   }, []);
 
   const handleSignOut = () => {
@@ -1097,9 +1107,10 @@ export const App: React.FC = () => {
       profile: chronoProfile,
       dailyTargets,
       dailyPlans,
+      goals,
       targetsPrompted: hasCompletedTargetSetup(targetScope),
     };
-  }, [targetScope, dailyTargets, dailyPlans, monthKey, habits, logs, deadlines, weeklyTasks, chronoDate, chronoActivities, customSubjects, chronoProfile]);
+  }, [targetScope, dailyTargets, dailyPlans, goals, monthKey, habits, logs, deadlines, weeklyTasks, chronoDate, chronoActivities, customSubjects, chronoProfile]);
 
   const applyWorkspacePayload = useCallback(
     (sData: any, scopeOverride?: string) => {
@@ -1139,6 +1150,10 @@ export const App: React.FC = () => {
       if (sData.dailyPlans && typeof sData.dailyPlans === 'object') {
         setDailyPlans(sData.dailyPlans);
         saveAllDailyPlans(sData.dailyPlans);
+      }
+      if (Array.isArray(sData.goals)) {
+        setGoals(sData.goals);
+        saveGoals(sData.goals);
       }
       if (sData.dailyTargets) {
         const syncedTargets = saveDailyTargets(sData.dailyTargets, effectiveScope);
@@ -1281,7 +1296,7 @@ export const App: React.FC = () => {
       syncToLocalDb();
     }, delayMs);
     return () => clearTimeout(timer);
-  }, [habits, logs, deadlines, weeklyTasks, monthSyncNonce, chronoActivities, customSubjects, chronoProfile, dailyTargets, dailyPlans, syncToLocalDb, user.isGuest, user.isCloud]);
+  }, [habits, logs, deadlines, weeklyTasks, monthSyncNonce, chronoActivities, customSubjects, chronoProfile, dailyTargets, dailyPlans, goals, syncToLocalDb, user.isGuest, user.isCloud]);
 
   // Automated End-of-Month & Smart Catch-Up Email Report Scheduler
   useEffect(() => {
@@ -1583,6 +1598,8 @@ export const App: React.FC = () => {
             <FocusModeView
               dailyPlans={dailyPlans}
               onUpdateDailyPlans={handleUpdateDailyPlans}
+              goals={goals}
+              onUpdateGoals={handleUpdateGoals}
               dailyTargets={dailyTargets}
               timeFormat={chronoProfile.timeFormat}
               onLogFocusSession={handleLogFocusSession}
