@@ -371,6 +371,19 @@ body {
   overflow-x: clip;
 }
 
+/* True Desktop View mode for Android APK / mobile browsers */
+html[data-view-mode="desktop"],
+html[data-view-mode="desktop"] body {
+  max-width: none;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+html[data-view-mode="desktop"] body {
+  min-width: 1280px;
+  zoom: var(--desktop-zoom, 1);
+}
+
 body {
   padding-top: env(safe-area-inset-top, 0px);
   padding-right: env(safe-area-inset-right, 0px);

@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import type { UserProfile } from '../types';
 import { setSoundMuted, getSoundMuted } from '../utils/sound';
-import { getViewMode, toggleViewMode, type ViewMode } from '../utils/viewMode';
+import { getViewMode, initViewMode, toggleViewMode, type ViewMode } from '../utils/viewMode';
 
 export type ActiveAppMode = 'radial' | 'chrono';
 export type ChronoTab = 'timelog' | 'analytics';
@@ -94,6 +94,10 @@ export const Header: React.FC<HeaderProps> = ({
   });
 
   const [viewMode, setViewModeState] = useState<ViewMode>(() => getViewMode());
+
+  React.useEffect(() => {
+    initViewMode();
+  }, []);
 
   const handleToggleViewMode = () => {
     const next = toggleViewMode();
