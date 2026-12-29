@@ -5,6 +5,7 @@ const PREFERENCES = new Set([
   'radial_theme', 'radial_dark_theme', 'radial_light_theme', 'radial_sound_muted',
   'chronolog_subjects', 'chronolog_profile', 'quote_voice_pref', 'time_daily_targets',
   'time_daily_targets_prompted', 'time_daily_targets_migrated_v1',
+  'time_daily_plans_v1', 'time_long_term_goals_v1',
 ]);
 
 export interface BrowserBackup {
