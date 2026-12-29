@@ -26,7 +26,25 @@ export interface ActiveFocusSession {
   linkedTaskDate?: string;
 }
 
+export type GoalUnit = 'days' | 'months' | 'years';
+
+export interface GoalItem {
+  id: string;
+  title: string;
+  category: CategoryId;
+  durationAmount: number;
+  durationUnit: GoalUnit;
+  startDate: string; // 'YYYY-MM-DD'
+  targetDate: string; // 'YYYY-MM-DD'
+  progress: number; // 0..100
+  completed: boolean;
+  loggedMinutes?: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export const DAILY_PLANS_STORAGE_KEY = 'time_daily_plans_v1';
+export const GOALS_STORAGE_KEY = 'time_long_term_goals_v1';
 export const ACTIVE_FOCUS_SESSION_KEY = 'time_active_focus_session_v1';
 
 export function shiftDateString(dateStr: string, deltaDays: number): string {
@@ -36,6 +54,55 @@ export function shiftDateString(dateStr: string, deltaDays: number): string {
   const mm = String(dt.getMonth() + 1).padStart(2, '0');
   const dd = String(dt.getDate()).padStart(2, '0');
   return `${yy}-${mm}-${dd}`;
+}
+
+export function computeTargetDateFromDuration(
+  startDateStr: string,
+  amount: number,
+  unit: GoalUnit
+): string {
+  const safeAmount = Math.max(1, Math.round(amount || 1));
+  const [y, m, d] = startDateStr.split('-').map(Number);
+  const dt = new Date(y, (m || 1) - 1, d || 1);
+  if (unit === 'days') {
+    dt.setDate(dt.getDate() + safeAmount);
+  } else if (unit === 'months') {
+    dt.setMonth(dt.getMonth() + safeAmount);
+  } else {
+    dt.setFullYear(dt.getFullYear() + safeAmount);
+  }
+  const yy = dt.getFullYear();
+  const mm = String(dt.getMonth() + 1).padStart(2, '0');
+  const dd = String(dt.getDate()).padStart(2, '0');
+  return `${yy}-${mm}-${dd}`;
+}
+
+export function computeDaysRemaining(targetDateStr: string, todayStr: string): number {
+  const [ty, tm, td] = targetDateStr.split('-').map(Number);
+  const [cy, cm, cd] = todayStr.split('-').map(Number);
+  const targetMs = Date.UTC(ty, (tm || 1) - 1, td || 1);
+  const todayMs = Date.UTC(cy, (cm || 1) - 1, cd || 1);
+  return Math.round((targetMs - todayMs) / (24 * 60 * 60 * 1000));
+}
+
+export function loadGoals(): GoalItem[] {
+  try {
+    const raw = localStorage.getItem(GOALS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) return parsed as GoalItem[];
+  } catch {
+    // ignore
+  }
+  return [];
+}
+
+export function saveGoals(goals: GoalItem[]): void {
+  try {
+    localStorage.setItem(GOALS_STORAGE_KEY, JSON.stringify(goals));
+  } catch {
+    // ignore
+  }
 }
 
 export function loadAllDailyPlans(): Record<string, DailyPlanTask[]> {
@@ -63,6 +130,7 @@ export function saveAllDailyPlans(plans: Record<string, DailyPlanTask[]>): void 
 export function clearDailyPlansStorage(): void {
   try {
     localStorage.removeItem(DAILY_PLANS_STORAGE_KEY);
+    localStorage.removeItem(GOALS_STORAGE_KEY);
     localStorage.removeItem(ACTIVE_FOCUS_SESSION_KEY);
   } catch {
     // ignore

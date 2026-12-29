@@ -1,6 +1,6 @@
 import type { UserProfile } from '../types';
 import type { UserSyncPayload } from './localSync';
-import type { DailyPlanTask } from './dailyPlanStorage';
+import type { DailyPlanTask, GoalItem } from './dailyPlanStorage';
 import { getSupabaseClient, isCloudSyncConfigured } from './supabaseClient';
 
 const DEFAULT_USERNAME_DOMAIN =
@@ -9,6 +9,7 @@ const DEFAULT_USERNAME_DOMAIN =
 export interface CloudWorkspacePayload extends UserSyncPayload {
   monthsData?: Record<string, any>;
   dailyPlans?: Record<string, DailyPlanTask[]>;
+  goals?: GoalItem[];
   lastUpdated?: number;
 }
 
