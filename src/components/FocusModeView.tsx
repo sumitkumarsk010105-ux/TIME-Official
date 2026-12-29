@@ -122,7 +122,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
   const [planDate, setPlanDate] = useState<string>(todayStr);
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskPriority, setNewTaskPriority] = useState<TaskPriority>('medium');
-  const [newTaskMinutes, setNewTaskMinutes] = useState<number>(45);
+  const [newTaskMinutes, setNewTaskMinutes] = useState<string>('');
 
   // --- Long-Term Goals (Days / Months / Years OR Exact Calendar Date) ---
   const [newGoalTitle, setNewGoalTitle] = useState('');
@@ -361,13 +361,15 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
     const trimmed = newTaskTitle.trim();
     if (!trimmed) return;
     const nowIso = new Date().toISOString();
+    const parsedMins = parseInt(newTaskMinutes, 10);
+    const estMins = !isNaN(parsedMins) && parsedMins > 0 ? Math.min(480, parsedMins) : 0;
     const newTask: DailyPlanTask = {
       id: `plan-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       date: planDate,
       title: trimmed,
       category: selectedCategory,
       priority: newTaskPriority,
-      estimatedMinutes: Math.max(5, Math.min(480, newTaskMinutes || 45)),
+      estimatedMinutes: estMins,
       completed: false,
       createdAt: nowIso,
       updatedAt: nowIso,
@@ -378,6 +380,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
       [planDate]: [...existing, newTask],
     });
     setNewTaskTitle('');
+    setNewTaskMinutes('');
   };
 
   const handleTogglePlanTask = (task: DailyPlanTask) => {
@@ -419,7 +422,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
     setMode('timer');
     setSelectedCategory(task.category);
     setLabel(task.title);
-    const mins = Math.max(5, task.estimatedMinutes || 45);
+    const mins = task.estimatedMinutes > 0 ? Math.max(5, task.estimatedMinutes) : Math.max(5, targetMinutes || 45);
     setTargetMinutes(mins);
     setCustomMinutesInput(String(mins));
     setLinkedTask({ id: task.id, date: task.date });
@@ -866,15 +869,20 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                       <option value="medium">Normal</option>
                       <option value="low">Low</option>
                     </select>
-                    <input
-                      type="number"
-                      min={5}
-                      max={480}
-                      value={newTaskMinutes}
-                      onChange={(e) => setNewTaskMinutes(Number(e.target.value) || 45)}
-                      className="w-16 px-2 py-2 text-xs font-mono text-center rounded-xl border border-[var(--border-paper)] bg-transparent text-ink-primary focus:outline-none"
-                      title="Estimated minutes"
-                    />
+                    <div className="flex items-center rounded-xl border border-[var(--border-paper)] px-2 py-2 gap-1">
+                      <input
+                        type="number"
+                        min={1}
+                        max={480}
+                        value={newTaskMinutes}
+                        onChange={(e) => setNewTaskMinutes(e.target.value)}
+                        placeholder="opt"
+                        className="w-10 text-xs font-mono text-center bg-transparent text-ink-primary placeholder:text-ink-secondary/60 focus:outline-none"
+                        aria-label="Estimated minutes (optional)"
+                        title="Estimated minutes (optional)"
+                      />
+                      <span className="text-[11px] font-mono text-ink-secondary select-none">min</span>
+                    </div>
                     <button
                       type="submit"
                       className="px-3.5 py-2 rounded-xl bg-[var(--ink-primary)] text-[var(--card-paper)] text-xs font-sans font-bold flex items-center gap-1 hover:opacity-90 active:scale-95 transition-all flex-shrink-0"
@@ -921,7 +929,9 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                                 {task.title}
                               </p>
                               <div className="flex items-center gap-2 text-[11px] font-mono text-ink-secondary">
-                                <span>{formatDurationShort(task.estimatedMinutes)}</span>
+                                {task.estimatedMinutes > 0 && (
+                                  <span>{formatDurationShort(task.estimatedMinutes)}</span>
+                                )}
                                 {task.priority === 'high' && (
                                   <span className="px-1.5 py-0 rounded-full text-[9px] font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400">
                                     HIGH
