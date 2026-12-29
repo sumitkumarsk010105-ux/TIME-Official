@@ -188,6 +188,20 @@ export async function cloudLogout(): Promise<void> {
   }
 }
 
+export async function cloudGetSessionUser(): Promise<UserProfile | null> {
+  const client = getSupabaseClient();
+  if (!client) return null;
+  try {
+    const { data, error } = await client.auth.getSession();
+    const sessionUser = data?.session?.user;
+    if (error || !sessionUser) return null;
+    const fallback = sessionUser.email ? sessionUser.email.split('@')[0] : 'User';
+    return toUserProfile(sessionUser, fallback);
+  } catch {
+    return null;
+  }
+}
+
 export async function cloudGetCurrentUser(): Promise<UserProfile | null> {
   const client = getSupabaseClient();
   if (!client) return null;
@@ -199,6 +213,29 @@ export async function cloudGetCurrentUser(): Promise<UserProfile | null> {
   } catch {
     return null;
   }
+}
+
+export function cloudSubscribeAuthChanges(
+  onUserChange: (event: string, user: UserProfile | null) => void
+): () => void {
+  const client = getSupabaseClient();
+  if (!client) return () => {};
+
+  const {
+    data: { subscription },
+  } = client.auth.onAuthStateChange((event, session) => {
+    const sessionUser = session?.user;
+    if (sessionUser) {
+      const fallback = sessionUser.email ? sessionUser.email.split('@')[0] : 'User';
+      onUserChange(event, toUserProfile(sessionUser, fallback));
+    } else if (event === 'SIGNED_OUT') {
+      onUserChange(event, null);
+    }
+  });
+
+  return () => {
+    subscription.unsubscribe();
+  };
 }
 
 export async function cloudPullWorkspace(

@@ -46,15 +46,18 @@ import { WeeklyRecurringTasks } from './components/WeeklyRecurringTasks';
 import { DayDetailModal } from './components/DayDetailModal';
 import type { ExportReportConfig } from './components/PdfExportModal';
 import { UndoSnackbar } from './components/UndoSnackbar';
+import { UpdateToast } from './components/UpdateToast';
 import { AddHabitModal } from './components/AddHabitModal';
 import { SecurityLockScreen } from './components/SecurityLockScreen';
 import { SecuritySettingsModal, SecurityConfig } from './components/SecuritySettingsModal';
 import { apiSyncUserData, apiGetUserData } from './utils/localSync';
 import {
   cloudGetCurrentUser,
+  cloudGetSessionUser,
   cloudLogout,
   cloudPullWorkspace,
   cloudPushWorkspace,
+  cloudSubscribeAuthChanges,
   type CloudWorkspacePayload,
 } from './utils/cloudSync';
 import { isCloudSyncConfigured } from './utils/supabaseClient';
@@ -1135,21 +1138,49 @@ export const App: React.FC = () => {
     }
   }, [user, applyWorkspacePayload]);
 
-  // Restore active Supabase session on startup (if configured)
+  // Restore active Supabase session on startup (getSession -> getUser + onAuthStateChange)
   useEffect(() => {
     if (!isCloudSyncConfigured()) return;
     let active = true;
-    cloudGetCurrentUser().then((cloudUser) => {
-      if (!active || !cloudUser) return;
+
+    const persistCloudUser = (cloudUser: UserProfile) => {
       setUser(cloudUser);
       try {
         localStorage.setItem('radial_auth_user', JSON.stringify(cloudUser));
       } catch {
         // ignore
       }
+    };
+
+    // 1. Fast local session restore so reloads / offline launches never drop login
+    cloudGetSessionUser().then((sessionUser) => {
+      if (!active || !sessionUser) return;
+      persistCloudUser(sessionUser);
     });
+
+    // 2. Validate & refresh with Supabase when online (never logs out on network/offline failure)
+    cloudGetCurrentUser().then((cloudUser) => {
+      if (!active || !cloudUser) return;
+      persistCloudUser(cloudUser);
+    });
+
+    // 3. Keep React state & cached profile synced on token refresh / sign-in events
+    const unsubscribe = cloudSubscribeAuthChanges((event, changedUser) => {
+      if (!active) return;
+      if (
+        changedUser &&
+        (event === 'INITIAL_SESSION' ||
+          event === 'SIGNED_IN' ||
+          event === 'TOKEN_REFRESHED' ||
+          event === 'USER_UPDATED')
+      ) {
+        persistCloudUser(changedUser);
+      }
+    });
+
     return () => {
       active = false;
+      unsubscribe();
     };
   }, []);
 
@@ -1553,7 +1584,12 @@ export const App: React.FC = () => {
             getCurrentWorkspacePayload={buildWorkspacePayload}
             onLoginSuccess={(newAuthUser, initialData) => {
               const nextScope = getTargetUserScope(newAuthUser, isLocalDesktopRuntime());
-              if (newAuthUser.isCloud && newAuthUser.id !== user.id) {
+              if (
+                user.isCloud &&
+                !user.isGuest &&
+                newAuthUser.isCloud &&
+                newAuthUser.id !== user.id
+              ) {
                 clearLocalWorkspaceCache();
               }
               setUser(newAuthUser);
@@ -1643,6 +1679,13 @@ export const App: React.FC = () => {
           />
         )}
       </React.Suspense>
+
+      {isUpdateAvailable && (
+        <UpdateToast
+          onUpdate={handleApplyUpdate}
+          onDismiss={() => setIsUpdateAvailable(false)}
+        />
+      )}
 
     </div>
   );
