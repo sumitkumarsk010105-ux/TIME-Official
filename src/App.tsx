@@ -1558,20 +1558,20 @@ export const App: React.FC = () => {
       {/* Restructured Layout: 2 charts in a row, analytics below   */}
       {/* ========================================================= */}
       {appMode === 'radial' && (
-        <main className="habits-view no-print flex-1 max-w-7xl w-full mx-auto px-2.5 sm:px-6 lg:px-8 py-3 sm:py-6 space-y-4 sm:space-y-8">
+        <main className="habits-view no-print flex-1 max-w-7xl xl:max-w-[1440px] w-full mx-auto px-2.5 sm:px-6 lg:px-8 xl:px-4 py-3 sm:py-6 xl:py-2.5 space-y-4 sm:space-y-8 xl:space-y-2.5">
           {/* Month Masthead */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[var(--border-paper)] pb-5">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 xl:gap-3 border-b border-[var(--border-paper)] pb-5 xl:pb-2.5">
             <div className="flex-shrink-0">
-              <div className="flex items-center gap-2 mb-1">
-                <span className="font-sans text-xs text-sky-700 dark:text-sky-300 uppercase tracking-[0.2em] font-bold">
+              <div className="flex items-center gap-2 mb-1 xl:mb-0">
+                <span className="font-sans text-xs xl:text-[10px] text-sky-700 dark:text-sky-300 uppercase tracking-[0.2em] font-bold">
                   Observation Cycle · {monthKey}
                 </span>
                 <span className="text-ink-muted">•</span>
-                <span className="font-sans text-xs text-ink-secondary font-medium tracking-wide">
+                <span className="font-sans text-xs xl:text-[10px] text-ink-secondary font-medium tracking-wide">
                   {daysInMonth} Days in Horizon
                 </span>
               </div>
-              <h1 className="font-serif text-3xl sm:text-4xl font-extrabold tracking-tight text-ink-primary dark:text-ink-darkprimary">
+              <h1 className="font-serif text-3xl sm:text-4xl xl:text-2xl font-extrabold tracking-tight text-ink-primary dark:text-ink-darkprimary leading-tight">
                 {currentMonthName} {currentYear}
               </h1>
             </div>
@@ -1617,13 +1617,13 @@ export const App: React.FC = () => {
             </div>
           </div>
 
-          {/* 1. TOP: Radial Charts Stack */}
+          {/* 1. TOP: Radial Charts Stack (Mobile: unified dial+QuickMark cards; Desktop xl+: 3-col Right Marking Rail) */}
           <div>
-            <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
-              <span className="text-xs sm:text-sm font-sans font-semibold uppercase tracking-[0.14em] text-ink-secondary">
+            <div className="flex items-center justify-between mb-3 xl:mb-1.5 flex-wrap gap-2">
+              <span className="text-xs sm:text-sm xl:text-[11px] font-sans font-semibold uppercase tracking-[0.14em] text-ink-secondary">
                 Horological Complication Dials · 5 Concentric Registers
               </span>
-              <span className="text-xs sm:text-sm font-sans tracking-wide text-ink-muted font-medium">
+              <span className="text-xs sm:text-sm xl:text-[11px] font-sans tracking-wide text-ink-muted font-medium">
                 {chartsData.length} Active {chartsData.length > 1 ? 'Dials' : 'Dial'}
               </span>
             </div>
@@ -1645,53 +1645,96 @@ export const App: React.FC = () => {
                 </button>
               </div>
             ) : (
-              <HabitReorderGrid key={`${monthKey}:${habitSearchQuery}`} habits={visibleHabits} onReorder={handleReorderHabit}>
-                {chartsData.map((chartHabits, cIdx) => (
-                  <div
-                    key={cIdx}
-                    id={`dial-card-${cIdx}`}
-                    className="rounded-2xl border border-[var(--border-paper)] bg-paper-card shadow-sm"
-                  >
-                    <CircularRadialChart
-                      chartIndex={cIdx}
-                      totalCharts={chartsData.length}
-                      habits={chartHabits}
-                      logs={logs}
-                      daysInMonth={daysInMonth}
-                      monthKey={monthKey}
-                      onToggleCell={handleToggleCell}
-                      onOpenDayModal={(day) => setActiveDayModal(day)}
-                      onAddTaskToChart={(idx) => handleOpenAddHabitModal(idx)}
-                      onDeleteHabit={handleDeleteHabit}
-                      onDeleteChart={handleDeleteChart}
-                      onCopyFromPrevMonth={handleCopyFromPrevMonth}
-                      onCopyToOtherMonth={(chartHabits) => {
-                        setCopyTargetHabits(chartHabits ?? null);
-                        setIsCopyModalOpen(true);
-                      }}
-                      onDeleteAllMonthTasks={handleDeleteAllMonthTasks}
-                    />
-                    {/* Unified Quick Mark directly beneath this dial (same order & habit IDs) */}
-                    <MonthlyAnalytics
-                      habits={chartHabits}
-                      logs={logs}
-                      daysInMonth={daysInMonth}
-                      monthKey={monthKey}
-                      selectedDay={quickMarkDay}
-                      onSelectDay={setQuickMarkDay}
-                      onToggleCell={handleToggleCell}
-                      onUpdateHabitIcon={handleUpdateHabitIcon}
-                      embedded
-                      hidePagination
-                    />
-                  </div>
-                ))}
+              <HabitReorderGrid
+                key={`${monthKey}:${habitSearchQuery}`}
+                habits={visibleHabits}
+                onReorder={handleReorderHabit}
+                className="flex flex-col gap-4 xl:gap-3"
+              >
+                {Array.from({ length: Math.ceil(chartsData.length / 2) }, (_, pairIdx) => {
+                  const pair = chartsData
+                    .slice(pairIdx * 2, pairIdx * 2 + 2)
+                    .map((chartHabits, offset) => ({ chartHabits, cIdx: pairIdx * 2 + offset }));
+
+                  return (
+                    <div
+                      key={`dial-pair-${pairIdx}`}
+                      className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_336px] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_360px] xl:gap-2.5 xl:items-stretch"
+                    >
+                      {pair.map(({ chartHabits, cIdx }) => (
+                        <div
+                          key={cIdx}
+                          id={`dial-card-${cIdx}`}
+                          className="rounded-2xl border border-[var(--border-paper)] bg-paper-card shadow-sm xl:border-0 xl:bg-transparent xl:shadow-none xl:flex xl:flex-col"
+                        >
+                          <CircularRadialChart
+                            chartIndex={cIdx}
+                            totalCharts={chartsData.length}
+                            habits={chartHabits}
+                            logs={logs}
+                            daysInMonth={daysInMonth}
+                            monthKey={monthKey}
+                            onToggleCell={handleToggleCell}
+                            onOpenDayModal={(day) => setActiveDayModal(day)}
+                            onAddTaskToChart={(idx) => handleOpenAddHabitModal(idx)}
+                            onDeleteHabit={handleDeleteHabit}
+                            onDeleteChart={handleDeleteChart}
+                            onCopyFromPrevMonth={handleCopyFromPrevMonth}
+                            onCopyToOtherMonth={(chartHabits) => {
+                              setCopyTargetHabits(chartHabits ?? null);
+                              setIsCopyModalOpen(true);
+                            }}
+                            onDeleteAllMonthTasks={handleDeleteAllMonthTasks}
+                          />
+                          {/* Mobile-only unified Quick Mark directly beneath this dial (UNCHANGED) */}
+                          <MonthlyAnalytics
+                            habits={chartHabits}
+                            logs={logs}
+                            daysInMonth={daysInMonth}
+                            monthKey={monthKey}
+                            selectedDay={quickMarkDay}
+                            onSelectDay={setQuickMarkDay}
+                            onToggleCell={handleToggleCell}
+                            onUpdateHabitIcon={handleUpdateHabitIcon}
+                            embedded
+                            hidePagination
+                            className="xl:hidden"
+                          />
+                        </div>
+                      ))}
+
+                      {pair.length === 1 && (
+                        <div className="hidden xl:block" aria-hidden="true" />
+                      )}
+
+                      {/* Desktop-only Right Marking Rail (vertically stacked Quick Mark cards) */}
+                      <div className="hidden xl:flex xl:flex-col xl:gap-2.5 xl:min-w-0">
+                        {pair.map(({ chartHabits, cIdx }) => (
+                          <MonthlyAnalytics
+                            key={`rail-${cIdx}`}
+                            habits={chartHabits}
+                            logs={logs}
+                            daysInMonth={daysInMonth}
+                            monthKey={monthKey}
+                            selectedDay={quickMarkDay}
+                            onSelectDay={setQuickMarkDay}
+                            onToggleCell={handleToggleCell}
+                            onUpdateHabitIcon={handleUpdateHabitIcon}
+                            dialLabel={`Dial ${String(cIdx + 1).padStart(2, '0')} · Quick Mark`}
+                            rail
+                            hidePagination
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
               </HabitReorderGrid>
             )}
           </div>
 
           {/* 2. BOTTOM: Tasks & Deadlines + Weekly Recurring (stacked on mobile, side-by-side on laptop) */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 xl:gap-4 items-start pt-1 sm:pt-2">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 xl:gap-2.5 items-start pt-1 sm:pt-2 xl:pt-0">
 
             {/* Tasks & Deadlines Section */}
             <TaskDeadlineSection

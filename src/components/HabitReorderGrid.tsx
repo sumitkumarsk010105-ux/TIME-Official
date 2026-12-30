@@ -29,10 +29,11 @@ interface DragPointer {
 interface HabitReorderGridProps {
   habits: Habit[];
   onReorder: (habitId: string, destinationIndex: number) => void;
+  className?: string;
   children: ReactNode;
 }
 
-export function HabitReorderGrid({ habits, onReorder, children }: HabitReorderGridProps) {
+export function HabitReorderGrid({ habits, onReorder, className, children }: HabitReorderGridProps) {
   const grid = useRef<HTMLDivElement>(null);
   const preview = useRef<HTMLDivElement>(null);
   const pointer = useRef<DragPointer | null>(null);
@@ -237,7 +238,7 @@ export function HabitReorderGrid({ habits, onReorder, children }: HabitReorderGr
     <HabitDragContext.Provider value={draggedHabit ? target : null}>
       <div
         ref={grid}
-        className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2"
+        className={className || 'grid grid-cols-1 items-start gap-6 xl:grid-cols-2'}
         onPointerDownCapture={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={(event) => finishDrag(event, true)}
