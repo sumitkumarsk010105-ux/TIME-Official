@@ -1696,6 +1696,7 @@ export const App: React.FC = () => {
                             onSelectDay={setQuickMarkDay}
                             onToggleCell={handleToggleCell}
                             onUpdateHabitIcon={handleUpdateHabitIcon}
+                            onDeleteHabit={handleDeleteHabit}
                             embedded
                             hidePagination
                             className="xl:hidden"
@@ -1720,6 +1721,7 @@ export const App: React.FC = () => {
                             onSelectDay={setQuickMarkDay}
                             onToggleCell={handleToggleCell}
                             onUpdateHabitIcon={handleUpdateHabitIcon}
+                            onDeleteHabit={handleDeleteHabit}
                             dialLabel={`Dial ${String(cIdx + 1).padStart(2, '0')} · Quick Mark`}
                             rail
                             hidePagination

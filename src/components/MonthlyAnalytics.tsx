@@ -1,11 +1,9 @@
-import React, { useMemo, useState, useEffect, useRef } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import {
   Check,
   ChevronLeft,
   ChevronRight,
   Circle,
-  MoreVertical,
-  SmilePlus,
   Trash2,
   X,
 } from 'lucide-react';
@@ -26,6 +24,7 @@ interface MonthlyAnalyticsProps {
   monthKey: string;
   onToggleCell?: (habitId: string, day: number, nextState: CellState) => void;
   onUpdateHabitIcon?: (habitId: string, iconMode: HabitIconMode, iconName?: string) => void;
+  onDeleteHabit?: (habitId: string) => void;
   selectedDay?: number;
   onSelectDay?: (day: number) => void;
   embedded?: boolean;
@@ -44,6 +43,7 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
   monthKey,
   onToggleCell,
   onUpdateHabitIcon,
+  onDeleteHabit,
   selectedDay: controlledDay,
   onSelectDay,
   embedded = false,
@@ -70,8 +70,6 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
   };
   const [dialPage, setDialPage] = useState<number>(0);
   const [pickerHabit, setPickerHabit] = useState<Habit | null>(null);
-  const [openMenuHabitId, setOpenMenuHabitId] = useState<string | null>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
 
   // Keep uncontrolled selectedDay valid & synced when switching months
   useEffect(() => {
@@ -82,18 +80,6 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
     }
     setDialPage(0);
   }, [monthKey, year, monthIndex, daysInMonth, controlledDay]);
-
-  // Close row icon menu on outside click/tap
-  useEffect(() => {
-    if (!openMenuHabitId) return;
-    const onOutside = (e: PointerEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setOpenMenuHabitId(null);
-      }
-    };
-    document.addEventListener('pointerdown', onOutside, true);
-    return () => document.removeEventListener('pointerdown', onOutside, true);
-  }, [openMenuHabitId]);
 
   const totalDials = hidePagination ? 1 : Math.max(1, Math.ceil(habits.length / HABITS_PER_DIAL));
   const safeDialPage = Math.min(dialPage, totalDials - 1);
@@ -406,51 +392,19 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
                   </button>
                 </div>
 
-                {/* Compact Icon Menu (allows adding/replacing/removing icon even when None) */}
-                {onUpdateHabitIcon ? (
-                  <div className="relative flex-shrink-0 flex justify-end" ref={openMenuHabitId === habit.id ? menuRef : undefined}>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setOpenMenuHabitId((prev) => (prev === habit.id ? null : habit.id))
-                      }
-                      aria-label={`Icon options for ${habit.name}`}
-                      className={`${rail ? 'p-0.5' : 'p-1'} rounded-lg text-ink-muted hover:text-ink-primary hover:bg-paper-hover`}
-                    >
-                      <MoreVertical className="w-3.5 h-3.5" />
-                    </button>
-
-                    {openMenuHabitId === habit.id && (
-                      <div className="absolute right-0 top-full mt-1 w-36 rounded-xl bg-paper-card border border-[var(--border-paper)] shadow-xl z-40 py-1 overflow-hidden">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setOpenMenuHabitId(null);
-                            setPickerHabit(habit);
-                          }}
-                          className="w-full px-3 py-1.5 text-left text-xs font-sans flex items-center gap-2 text-ink-primary hover:bg-paper-hover"
-                        >
-                          <SmilePlus className="w-3.5 h-3.5 text-ink-secondary" />
-                          <span>{iconDef ? 'Change icon' : 'Add icon'}</span>
-                        </button>
-                        {habit.iconMode !== 'none' && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setOpenMenuHabitId(null);
-                              onUpdateHabitIcon(habit.id, 'none', undefined);
-                            }}
-                            className="w-full px-3 py-1.5 text-left text-xs font-sans flex items-center gap-2 text-ink-secondary hover:bg-paper-hover"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                            <span>Remove icon</span>
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </div>
+                {/* Direct Delete Habit Button (replaces 3-dot menu on mobile & desktop) */}
+                {onDeleteHabit ? (
+                  <button
+                    type="button"
+                    onClick={() => onDeleteHabit(habit.id)}
+                    title={`Delete ${habit.name}`}
+                    aria-label={`Delete habit ${habit.name}`}
+                    className={`${rail ? 'p-1' : 'p-1.5'} rounded-lg text-ink-muted hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors flex-shrink-0`}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
                 ) : (
-                  <span className="w-6" />
+                  <span className={rail ? 'w-5' : 'w-6'} />
                 )}
               </div>
             );
