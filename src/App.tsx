@@ -1708,7 +1708,7 @@ export const App: React.FC = () => {
                       )}
 
                       {/* Desktop-only Right Marking Rail (vertically stacked Quick Mark cards) */}
-                      <div className="hidden xl:flex xl:flex-col xl:gap-2.5 xl:min-w-0">
+                      <div className="hidden xl:flex xl:flex-col xl:justify-start xl:gap-2.5 xl:min-w-0">
                         {pair.map(({ chartHabits, cIdx }) => (
                           <MonthlyAnalytics
                             key={`rail-${cIdx}`}

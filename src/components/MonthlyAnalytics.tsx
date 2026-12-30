@@ -151,7 +151,7 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
         embedded
           ? 'border-t border-[var(--border-paper)] bg-paper-card rounded-b-2xl'
           : rail
-          ? 'rounded-2xl border border-[var(--border-paper)] bg-paper-card shadow-sm flex-1 min-h-0 flex flex-col'
+          ? 'rounded-2xl border border-[var(--border-paper)] bg-paper-card shadow-sm flex flex-col shrink-0'
           : 'paper-card bg-paper-card rounded-2xl border border-[var(--border-paper)]'
       } overflow-visible ${className}`}
     >
