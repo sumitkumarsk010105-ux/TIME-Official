@@ -26,6 +26,11 @@ interface MonthlyAnalyticsProps {
   monthKey: string;
   onToggleCell?: (habitId: string, day: number, nextState: CellState) => void;
   onUpdateHabitIcon?: (habitId: string, iconMode: HabitIconMode, iconName?: string) => void;
+  selectedDay?: number;
+  onSelectDay?: (day: number) => void;
+  embedded?: boolean;
+  hidePagination?: boolean;
+  className?: string;
 }
 
 const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -37,25 +42,42 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
   monthKey,
   onToggleCell,
   onUpdateHabitIcon,
+  selectedDay: controlledDay,
+  onSelectDay,
+  embedded = false,
+  hidePagination = false,
+  className = '',
 }) => {
   const { year, monthIndex } = parseMonthKey(monthKey);
   const now = new Date();
   const isCurrentMonth = now.getFullYear() === year && now.getMonth() === monthIndex;
   const todayDay = isCurrentMonth ? now.getDate() : Math.min(daysInMonth, 1);
 
-  const [selectedDay, setSelectedDay] = useState<number>(todayDay);
+  const [internalDay, setInternalDay] = useState<number>(todayDay);
+  const selectedDay =
+    controlledDay !== undefined
+      ? Math.max(1, Math.min(daysInMonth, controlledDay))
+      : internalDay;
+  const setSelectedDay = (updater: number | ((prev: number) => number)) => {
+    const next = typeof updater === 'function' ? updater(selectedDay) : updater;
+    const clamped = Math.max(1, Math.min(daysInMonth, next));
+    if (onSelectDay) onSelectDay(clamped);
+    else setInternalDay(clamped);
+  };
   const [dialPage, setDialPage] = useState<number>(0);
   const [pickerHabit, setPickerHabit] = useState<Habit | null>(null);
   const [openMenuHabitId, setOpenMenuHabitId] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  // Keep selectedDay valid & synced when switching months
+  // Keep uncontrolled selectedDay valid & synced when switching months
   useEffect(() => {
-    const d = new Date();
-    const sameMonth = d.getFullYear() === year && d.getMonth() === monthIndex;
-    setSelectedDay(sameMonth ? Math.min(daysInMonth, d.getDate()) : 1);
+    if (controlledDay === undefined) {
+      const d = new Date();
+      const sameMonth = d.getFullYear() === year && d.getMonth() === monthIndex;
+      setInternalDay(sameMonth ? Math.min(daysInMonth, d.getDate()) : 1);
+    }
     setDialPage(0);
-  }, [monthKey, year, monthIndex, daysInMonth]);
+  }, [monthKey, year, monthIndex, daysInMonth, controlledDay]);
 
   // Close row icon menu on outside click/tap
   useEffect(() => {
@@ -69,13 +91,13 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
     return () => document.removeEventListener('pointerdown', onOutside, true);
   }, [openMenuHabitId]);
 
-  const totalDials = Math.max(1, Math.ceil(habits.length / HABITS_PER_DIAL));
+  const totalDials = hidePagination ? 1 : Math.max(1, Math.ceil(habits.length / HABITS_PER_DIAL));
   const safeDialPage = Math.min(dialPage, totalDials - 1);
   const visibleHabits = useMemo(() => {
-    if (habits.length <= HABITS_PER_DIAL) return habits;
+    if (hidePagination || habits.length <= HABITS_PER_DIAL) return habits;
     const start = safeDialPage * HABITS_PER_DIAL;
     return habits.slice(start, start + HABITS_PER_DIAL);
-  }, [habits, safeDialPage]);
+  }, [habits, safeDialPage, hidePagination]);
 
   // Memoized monthly completion percentage (exact same calculation as before)
   const habitPctMap = useMemo(() => {
@@ -116,9 +138,19 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
   const formattedDate = `${selectedDay} ${SHORT_MONTHS[monthIndex] || ''}`;
 
   return (
-    <div className="paper-card bg-paper-card rounded-2xl border border-[var(--border-paper)] overflow-visible">
+    <div
+      className={`${
+        embedded
+          ? 'border-t border-[var(--border-paper)] bg-paper-card rounded-b-2xl'
+          : 'paper-card bg-paper-card rounded-2xl border border-[var(--border-paper)]'
+      } overflow-visible ${className}`}
+    >
       {/* Compact Date Bar: <  30 Dec  >   Today  (plus Dial pagination when > 5 habits) */}
-      <div className="px-2.5 sm:px-4 py-1.5 sm:py-2.5 border-b border-[var(--border-paper)] bg-paper-inset rounded-t-2xl flex items-center justify-between gap-1.5 sm:gap-2 flex-wrap">
+      <div
+        className={`px-2.5 sm:px-4 ${
+          embedded ? 'py-1.5' : 'py-1.5 sm:py-2.5 rounded-t-2xl'
+        } border-b border-[var(--border-paper)] bg-paper-inset flex items-center justify-between gap-1.5 sm:gap-2 flex-wrap`}
+      >
         <div className="flex items-center gap-1">
           <button
             type="button"
@@ -222,7 +254,9 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
             return (
               <div
                 key={habit.id}
-                className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] sm:grid-cols-[minmax(0,1fr)_54px_auto_auto] items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-1.5 sm:py-2 min-w-0"
+                className={`grid grid-cols-[minmax(0,1fr)_auto_auto_auto] sm:grid-cols-[minmax(0,1fr)_54px_auto_auto] items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 ${
+                  embedded ? 'py-1' : 'py-1.5 sm:py-2'
+                } min-w-0`}
               >
                 {/* Optional Icon (no reserved space when None!) + Habit Name */}
                 <div className="flex items-center gap-1.5 min-w-0">
@@ -254,7 +288,11 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
                     onClick={() => handleMark(habit, 'completed')}
                     aria-pressed={isDone}
                     aria-label={isDone ? `Unmark ${habit.name} done` : `Mark ${habit.name} done`}
-                    className={`inline-flex items-center justify-center gap-1 min-w-[36px] min-h-[36px] sm:min-w-[44px] sm:min-h-[44px] px-1.5 sm:px-3 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-sans font-semibold border transition-colors active:scale-95 ${
+                    className={`inline-flex items-center justify-center gap-1 ${
+                      embedded
+                        ? 'min-w-[36px] min-h-[32px] px-2 rounded-lg text-[11px]'
+                        : 'min-w-[36px] min-h-[36px] sm:min-w-[44px] sm:min-h-[44px] px-1.5 sm:px-3 rounded-lg sm:rounded-xl text-[11px] sm:text-xs'
+                    } font-sans font-semibold border transition-colors active:scale-95 ${
                       isDone
                         ? 'bg-[var(--category-sleep-mark)]/25 text-[var(--category-sleep-ink)] border-[var(--category-sleep-ink)]/45'
                         : 'bg-paper-inset text-ink-secondary border-[var(--border-paper)] hover:text-ink-primary'
@@ -269,7 +307,11 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
                     onClick={() => handleMark(habit, 'missed')}
                     aria-pressed={isMissed}
                     aria-label={isMissed ? `Unmark ${habit.name} missed` : `Mark ${habit.name} missed`}
-                    className={`inline-flex items-center justify-center gap-1 min-w-[36px] min-h-[36px] sm:min-w-[44px] sm:min-h-[44px] px-1.5 sm:px-3 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-sans font-semibold border transition-colors active:scale-95 ${
+                    className={`inline-flex items-center justify-center gap-1 ${
+                      embedded
+                        ? 'min-w-[36px] min-h-[32px] px-2 rounded-lg text-[11px]'
+                        : 'min-w-[36px] min-h-[36px] sm:min-w-[44px] sm:min-h-[44px] px-1.5 sm:px-3 rounded-lg sm:rounded-xl text-[11px] sm:text-xs'
+                    } font-sans font-semibold border transition-colors active:scale-95 ${
                       isMissed
                         ? 'bg-[var(--category-waste-mark)]/25 text-[var(--category-waste-ink)] border-[var(--category-waste-ink)]/45'
                         : 'bg-paper-inset text-ink-secondary border-[var(--border-paper)] hover:text-ink-primary'
@@ -284,7 +326,11 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
                     onClick={() => handleMark(habit, 'blank')}
                     aria-pressed={isPending}
                     aria-label={`Set ${habit.name} pending`}
-                    className={`inline-flex items-center justify-center gap-1 min-w-[36px] min-h-[36px] sm:min-w-[44px] sm:min-h-[44px] px-1.5 sm:px-3 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-sans font-semibold border transition-colors active:scale-95 ${
+                    className={`inline-flex items-center justify-center gap-1 ${
+                      embedded
+                        ? 'min-w-[36px] min-h-[32px] px-2 rounded-lg text-[11px]'
+                        : 'min-w-[36px] min-h-[36px] sm:min-w-[44px] sm:min-h-[44px] px-1.5 sm:px-3 rounded-lg sm:rounded-xl text-[11px] sm:text-xs'
+                    } font-sans font-semibold border transition-colors active:scale-95 ${
                       isPending
                         ? 'bg-[var(--gold-paper)] text-[var(--gold-ink)] border-[var(--gold-border)]'
                         : 'bg-paper-inset text-ink-secondary border-[var(--border-paper)] hover:text-ink-primary'

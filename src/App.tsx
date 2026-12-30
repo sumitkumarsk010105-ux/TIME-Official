@@ -318,6 +318,16 @@ export const App: React.FC = () => {
   // Compact Habit Search Query
   const [habitSearchQuery, setHabitSearchQuery] = useState('');
 
+  // Shared Quick Mark date across embedded desktop dial cards
+  const [quickMarkDay, setQuickMarkDay] = useState<number>(() =>
+    new Date().getDate()
+  );
+  useEffect(() => {
+    const now = new Date();
+    const sameMonth = now.getFullYear() === currentYear && now.getMonth() === currentMonthIndex;
+    setQuickMarkDay(sameMonth ? Math.min(daysInMonth, now.getDate()) : 1);
+  }, [monthKey, currentYear, currentMonthIndex, daysInMonth]);
+
   // Daily Curated Quote Index (rotates daily offline, clickable to cycle)
   const [quoteIndex, setQuoteIndex] = useState<number>(() => getDailyQuoteIndex());
   const activeQuote = CURATED_QUOTES[quoteIndex % CURATED_QUOTES.length];
@@ -1640,6 +1650,7 @@ export const App: React.FC = () => {
                   <div
                     key={cIdx}
                     id={`dial-card-${cIdx}`}
+                    className="xl:rounded-2xl xl:border xl:border-[var(--border-paper)] xl:bg-paper-card xl:shadow-sm"
                   >
                     <CircularRadialChart
                       chartIndex={cIdx}
@@ -1660,16 +1671,31 @@ export const App: React.FC = () => {
                       }}
                       onDeleteAllMonthTasks={handleDeleteAllMonthTasks}
                     />
+                    {/* Desktop-only unified Quick Mark directly inside this dial card */}
+                    <MonthlyAnalytics
+                      className="hidden xl:block"
+                      habits={chartHabits}
+                      logs={logs}
+                      daysInMonth={daysInMonth}
+                      monthKey={monthKey}
+                      selectedDay={quickMarkDay}
+                      onSelectDay={setQuickMarkDay}
+                      onToggleCell={handleToggleCell}
+                      onUpdateHabitIcon={handleUpdateHabitIcon}
+                      embedded
+                      hidePagination
+                    />
                   </div>
                 ))}
               </HabitReorderGrid>
             )}
           </div>
 
-          {/* 2. BOTTOM: Monthly Analytics, Tasks & Deadlines, Weekly Recurring (Below the charts) */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch pt-2">
-            {/* Compact Quick Mark + Monthly Percentage */}
+          {/* 2. BOTTOM: Mobile standalone Quick Mark + Tasks & Deadlines + Weekly Recurring */}
+          <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-2 gap-6 xl:gap-4 items-stretch xl:items-start pt-2">
+            {/* Mobile-only standalone Quick Mark (hidden on desktop xl+ where each dial embeds its own) */}
             <MonthlyAnalytics
+              className="xl:hidden"
               habits={habits}
               logs={logs}
               daysInMonth={daysInMonth}
