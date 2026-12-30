@@ -103,11 +103,14 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
   const handleMark = (habit: Habit, targetState: CellState) => {
     if (!onToggleCell) return;
     const currentRaw = logs[habit.id]?.[selectedDay];
-    if (currentRaw === targetState) return;
-    if (targetState === 'completed') playCompleteSound();
-    else if (targetState === 'missed') playMissedSound();
+    const isAlreadyExplicitlyMarked =
+      targetState !== 'blank' && currentRaw === targetState;
+    const nextState: CellState = isAlreadyExplicitlyMarked ? 'blank' : targetState;
+
+    if (nextState === 'completed') playCompleteSound();
+    else if (nextState === 'missed') playMissedSound();
     else playResetSound();
-    onToggleCell(habit.id, selectedDay, targetState);
+    onToggleCell(habit.id, selectedDay, nextState);
   };
 
   const formattedDate = `${selectedDay} ${SHORT_MONTHS[monthIndex] || ''}`;
@@ -240,24 +243,24 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
                 </div>
 
                 {/* Monthly Completion % (number only, NO progress bar) */}
-                <span className="font-mono text-xs sm:text-[13px] font-semibold text-ink-secondary tabular-nums text-right pr-1">
+                <span className="font-mono text-sm sm:text-base font-bold text-ink-secondary tabular-nums text-right pr-1">
                   {pct}%
                 </span>
 
-                {/* Compact Status Controls: Done | Missed | Pending */}
-                <div className="inline-flex items-center gap-1 flex-shrink-0">
+                {/* Compact Status Controls: Done | Missed | Pending (larger touch targets) */}
+                <div className="inline-flex items-center gap-1 sm:gap-1.5 flex-shrink-0">
                   <button
                     type="button"
                     onClick={() => handleMark(habit, 'completed')}
                     aria-pressed={isDone}
-                    aria-label={`Mark ${habit.name} done`}
-                    className={`inline-flex items-center gap-0.5 px-1.5 sm:px-2.5 py-1 rounded-lg text-[10.5px] sm:text-xs font-sans font-semibold border transition-colors ${
+                    aria-label={isDone ? `Unmark ${habit.name} done` : `Mark ${habit.name} done`}
+                    className={`inline-flex items-center justify-center gap-1 min-w-[40px] min-h-[40px] sm:min-w-[44px] sm:min-h-[44px] px-2 sm:px-3 rounded-xl text-[11px] sm:text-xs font-sans font-semibold border transition-colors active:scale-95 ${
                       isDone
                         ? 'bg-[var(--category-sleep-mark)]/25 text-[var(--category-sleep-ink)] border-[var(--category-sleep-ink)]/45'
                         : 'bg-paper-inset text-ink-secondary border-[var(--border-paper)] hover:text-ink-primary'
                     }`}
                   >
-                    <Check className="w-3 h-3" />
+                    <Check className="w-4 h-4 flex-shrink-0" />
                     <span className="hidden xs:inline">Done</span>
                   </button>
 
@@ -265,14 +268,14 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
                     type="button"
                     onClick={() => handleMark(habit, 'missed')}
                     aria-pressed={isMissed}
-                    aria-label={`Mark ${habit.name} missed`}
-                    className={`inline-flex items-center gap-0.5 px-1.5 sm:px-2.5 py-1 rounded-lg text-[10.5px] sm:text-xs font-sans font-semibold border transition-colors ${
+                    aria-label={isMissed ? `Unmark ${habit.name} missed` : `Mark ${habit.name} missed`}
+                    className={`inline-flex items-center justify-center gap-1 min-w-[40px] min-h-[40px] sm:min-w-[44px] sm:min-h-[44px] px-2 sm:px-3 rounded-xl text-[11px] sm:text-xs font-sans font-semibold border transition-colors active:scale-95 ${
                       isMissed
                         ? 'bg-[var(--category-waste-mark)]/25 text-[var(--category-waste-ink)] border-[var(--category-waste-ink)]/45'
                         : 'bg-paper-inset text-ink-secondary border-[var(--border-paper)] hover:text-ink-primary'
                     }`}
                   >
-                    <X className="w-3 h-3" />
+                    <X className="w-4 h-4 flex-shrink-0" />
                     <span className="hidden xs:inline">Missed</span>
                   </button>
 
@@ -280,14 +283,14 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
                     type="button"
                     onClick={() => handleMark(habit, 'blank')}
                     aria-pressed={isPending}
-                    aria-label={`Mark ${habit.name} pending`}
-                    className={`inline-flex items-center gap-0.5 px-1.5 sm:px-2.5 py-1 rounded-lg text-[10.5px] sm:text-xs font-sans font-semibold border transition-colors ${
+                    aria-label={`Set ${habit.name} pending`}
+                    className={`inline-flex items-center justify-center gap-1 min-w-[40px] min-h-[40px] sm:min-w-[44px] sm:min-h-[44px] px-2 sm:px-3 rounded-xl text-[11px] sm:text-xs font-sans font-semibold border transition-colors active:scale-95 ${
                       isPending
                         ? 'bg-[var(--gold-paper)] text-[var(--gold-ink)] border-[var(--gold-border)]'
                         : 'bg-paper-inset text-ink-secondary border-[var(--border-paper)] hover:text-ink-primary'
                     }`}
                   >
-                    <Circle className="w-2.5 h-2.5" />
+                    <Circle className="w-3.5 h-3.5 flex-shrink-0" />
                     <span className="hidden xs:inline">Pending</span>
                   </button>
                 </div>
