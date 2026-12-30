@@ -1650,7 +1650,7 @@ export const App: React.FC = () => {
                   <div
                     key={cIdx}
                     id={`dial-card-${cIdx}`}
-                    className="xl:rounded-2xl xl:border xl:border-[var(--border-paper)] xl:bg-paper-card xl:shadow-sm"
+                    className="rounded-2xl border border-[var(--border-paper)] bg-paper-card shadow-sm"
                   >
                     <CircularRadialChart
                       chartIndex={cIdx}
@@ -1671,9 +1671,8 @@ export const App: React.FC = () => {
                       }}
                       onDeleteAllMonthTasks={handleDeleteAllMonthTasks}
                     />
-                    {/* Desktop-only unified Quick Mark directly inside this dial card */}
+                    {/* Unified Quick Mark directly beneath this dial (same order & habit IDs) */}
                     <MonthlyAnalytics
-                      className="hidden xl:block"
                       habits={chartHabits}
                       logs={logs}
                       daysInMonth={daysInMonth}
@@ -1691,18 +1690,8 @@ export const App: React.FC = () => {
             )}
           </div>
 
-          {/* 2. BOTTOM: Mobile standalone Quick Mark + Tasks & Deadlines + Weekly Recurring */}
-          <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-2 gap-6 xl:gap-4 items-stretch xl:items-start pt-2">
-            {/* Mobile-only standalone Quick Mark (hidden on desktop xl+ where each dial embeds its own) */}
-            <MonthlyAnalytics
-              className="xl:hidden"
-              habits={habits}
-              logs={logs}
-              daysInMonth={daysInMonth}
-              monthKey={monthKey}
-              onToggleCell={handleToggleCell}
-              onUpdateHabitIcon={handleUpdateHabitIcon}
-            />
+          {/* 2. BOTTOM: Tasks & Deadlines + Weekly Recurring (stacked on mobile, side-by-side on laptop) */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 xl:gap-4 items-start pt-1 sm:pt-2">
 
             {/* Tasks & Deadlines Section */}
             <TaskDeadlineSection
