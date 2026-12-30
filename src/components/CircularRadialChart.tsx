@@ -127,15 +127,25 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
 
   const angleStep = TOTAL_ARC_RAD / daysInMonth;
 
-  // Consistent dot radius across ALL concentric rings (sized from innermost ring so dots never touch even at 31 days)
-  const dotRadius = useMemo(() => {
-    const innerRing = RING_CONFIG[RING_CONFIG.length - 1];
-    const innerMidR = (innerRing.inner + innerRing.outer) / 2;
-    const minArcSpacing = innerMidR * angleStep;
-    return Math.max(5.5, Math.min(8.2, Math.floor(minArcSpacing * 0.42 * 10) / 10));
+  // Subtle ring-scaled oval dimensions so inner rings get smaller ovals, outer rings get slightly larger ovals,
+  // and no two neighbouring ovals ever touch in any ring (equal visual gap across all 5 rings).
+  const ringOvalSizes = useMemo(() => {
+    const outerMidR = (RING_CONFIG[0].inner + RING_CONFIG[0].outer) / 2;
+    const innerMidR = (RING_CONFIG[RING_CONFIG.length - 1].inner + RING_CONFIG[RING_CONFIG.length - 1].outer) / 2;
+    const gap = 4.6; // consistent visual gap between neighbouring ovals
+    return RING_CONFIG.map((ring) => {
+      const midR = (ring.inner + ring.outer) / 2;
+      const t = outerMidR > innerMidR ? (midR - innerMidR) / (outerMidR - innerMidR) : 0; // 0 inner -> 1 outer
+      const arcSpacing = midR * angleStep;
+      const ry = Number((5.2 + t * 1.5).toFixed(2)); // subtle radial thickness: 5.2px inner -> 6.7px outer
+      const maxNoTouchRx = Math.max(4.5, (arcSpacing - gap) / 2);
+      const targetRx = ry * (1.22 + t * 0.34); // gentle tangential elongation along the circle
+      const rx = Number(Math.min(maxNoTouchRx, targetRx).toFixed(2));
+      return { rx, ry };
+    });
   }, [angleStep]);
 
-  // Precompute all hit-target wedges, dot centers & perimeter positions once per daysInMonth
+  // Precompute all hit-target wedges, oval centers, tangent rotation & perimeter positions once per daysInMonth
   const { ringWedges, perimeterPositions } = useMemo(() => {
     const rw = RING_CONFIG.map((ring) =>
       Array.from({ length: daysInMonth }, (_, dayIdx) => {
@@ -146,6 +156,7 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
         return {
           wedgePath: describeWedge(50, 0, ring.inner, ring.outer, startRad, endRad),
           centerPoint: arcPoint(50, 0, midR, midRad),
+          tangentDeg: (midRad * 180) / Math.PI + 90,
         };
       })
     );
@@ -491,39 +502,44 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
                   strokeWidth="0.7"
                 />
 
-                {/* Evenly sized circular dots around the concentric ring */}
+                {/* Tangential Oval Outline cells scaled per ring */}
                 {Array.from({ length: daysInMonth }, (_, dayIdx) => {
                   const day = dayIdx + 1;
-                  const { wedgePath, centerPoint } = ringWedges[ringIdx][dayIdx];
+                  const { wedgePath, centerPoint, tangentDeg } = ringWedges[ringIdx][dayIdx];
+                  const { rx, ry } = ringOvalSizes[ringIdx];
 
                   const { status, isBeforeCreation } = habit
                     ? getEffectiveCellStatus(habit, day, monthKey, logs[habit.id]?.[day])
                     : { status: 'blank' as CellState, isBeforeCreation: false };
 
-                  let dotFillClass = 'fill-[var(--card-paper)]';
-                  let dotStrokeClass = 'stroke-[var(--border-paper)]';
-                  let dotStrokeWidth = 1;
+                  // Pending = empty oval with clearly visible existing outline
+                  let ovalFillClass = 'fill-none';
+                  let ovalStrokeClass = 'stroke-[var(--border-paper-strong)]';
+                  let ovalStrokeWidth = 1.6;
 
                   if (status === 'completed') {
-                    dotFillClass = 'fill-[var(--category-sleep-mark)]';
-                    dotStrokeClass = 'stroke-[var(--category-sleep-ink)]';
-                    dotStrokeWidth = 0.8;
+                    // Done = fully filled oval using existing color
+                    ovalFillClass = 'fill-[var(--category-sleep-mark)]';
+                    ovalStrokeClass = 'stroke-[var(--category-sleep-ink)]';
+                    ovalStrokeWidth = 1;
                   } else if (status === 'missed') {
-                    dotFillClass = 'fill-[var(--category-waste-mark)]';
-                    dotStrokeClass = 'stroke-[var(--category-waste-ink)]';
-                    dotStrokeWidth = 0.8;
+                    // Missed = fully filled oval using existing color
+                    ovalFillClass = 'fill-[var(--category-waste-mark)]';
+                    ovalStrokeClass = 'stroke-[var(--category-waste-ink)]';
+                    ovalStrokeWidth = 1;
                   } else if (isBeforeCreation) {
-                    dotFillClass = 'fill-[var(--ruled-line)]';
-                    dotStrokeClass = 'stroke-transparent';
-                    dotStrokeWidth = 0;
+                    ovalFillClass = 'fill-none';
+                    ovalStrokeClass = 'stroke-[var(--ruled-line)]';
+                    ovalStrokeWidth = 1.2;
                   }
 
                   const isTodayCol = isCurrentMonth && day === currentDay;
+                  const rotateAttr = `rotate(${tangentDeg.toFixed(2)} ${centerPoint.x.toFixed(2)} ${centerPoint.y.toFixed(2)})`;
 
                   return (
                     <g
-                      key={`dot-${ringIdx}-${day}`}
-                      className="cursor-pointer group/dot"
+                      key={`oval-${ringIdx}-${day}`}
+                      className="cursor-pointer group/oval"
                       onClick={() => habit && handleCellClick(habit, day)}
                       onMouseEnter={(e) => {
                         if (!habit) return;
@@ -545,12 +561,14 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
                     >
                       {/* Invisible full-slot wedge hit target for easy tapping/clicking */}
                       <path d={wedgePath} fill="transparent" />
-                      {/* Optional subtle ring highlight for today's date */}
+                      {/* Optional subtle tangential outline highlight for today's date */}
                       {isTodayCol && (
-                        <circle
+                        <ellipse
                           cx={centerPoint.x}
                           cy={centerPoint.y}
-                          r={dotRadius + 2.2}
+                          rx={rx + 2}
+                          ry={ry + 2}
+                          transform={rotateAttr}
                           fill="none"
                           stroke="var(--category-sleep-ink)"
                           strokeOpacity="0.45"
@@ -558,12 +576,14 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
                           className="pointer-events-none"
                         />
                       )}
-                      <circle
+                      <ellipse
                         cx={centerPoint.x}
                         cy={centerPoint.y}
-                        r={isBeforeCreation ? dotRadius * 0.58 : dotRadius}
-                        strokeWidth={dotStrokeWidth}
-                        className={`${dotFillClass} ${dotStrokeClass} transition-colors duration-150 group-hover/dot:opacity-85`}
+                        rx={isBeforeCreation ? rx * 0.72 : rx}
+                        ry={isBeforeCreation ? ry * 0.72 : ry}
+                        transform={rotateAttr}
+                        strokeWidth={ovalStrokeWidth}
+                        className={`${ovalFillClass} ${ovalStrokeClass} transition-colors duration-150 group-hover/oval:opacity-85`}
                       />
                     </g>
                   );
