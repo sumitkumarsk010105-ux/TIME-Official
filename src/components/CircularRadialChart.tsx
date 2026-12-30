@@ -127,8 +127,16 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
 
   const angleStep = TOTAL_ARC_RAD / daysInMonth;
 
-  // Precompute all 150 wedge SVG paths & perimeter positions once per daysInMonth
-  const { ringWedges, dayDividers, perimeterPositions } = useMemo(() => {
+  // Consistent dot radius across ALL concentric rings (sized from innermost ring so dots never touch even at 31 days)
+  const dotRadius = useMemo(() => {
+    const innerRing = RING_CONFIG[RING_CONFIG.length - 1];
+    const innerMidR = (innerRing.inner + innerRing.outer) / 2;
+    const minArcSpacing = innerMidR * angleStep;
+    return Math.max(5.5, Math.min(8.2, Math.floor(minArcSpacing * 0.42 * 10) / 10));
+  }, [angleStep]);
+
+  // Precompute all hit-target wedges, dot centers & perimeter positions once per daysInMonth
+  const { ringWedges, perimeterPositions } = useMemo(() => {
     const rw = RING_CONFIG.map((ring) =>
       Array.from({ length: daysInMonth }, (_, dayIdx) => {
         const startRad = START_ANGLE_RAD + dayIdx * angleStep;
@@ -141,13 +149,6 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
         };
       })
     );
-    const dd = Array.from({ length: daysInMonth + 1 }, (_, idx) => {
-      const rad = START_ANGLE_RAD + idx * angleStep;
-      return {
-        pInner: arcPoint(50, 0, RING_CONFIG[RING_CONFIG.length - 1].inner, rad),
-        pOuter: arcPoint(50, 0, RING_CONFIG[0].outer, rad),
-      };
-    });
     const pp = Array.from({ length: daysInMonth }, (_, dayIdx) => {
       const midRad = START_ANGLE_RAD + (dayIdx + 0.5) * angleStep;
       return {
@@ -155,7 +156,7 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
         deg: (midRad * 180) / Math.PI + 90,
       };
     });
-    return { ringWedges: rw, dayDividers: dd, perimeterPositions: pp };
+    return { ringWedges: rw, perimeterPositions: pp };
   }, [daysInMonth, angleStep]);
 
   // Efficiency / Progress calculations
@@ -481,16 +482,16 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
                 data-habit-drop-index={firstRingIndex + ringIdx}
                 data-habit-drag-id={habit?.id}
               >
-                {/* Arc baseline background guide */}
+                {/* Subtle concentric track band guide (no harsh cell grid lines) */}
                 <path
                   d={describeWedge(cx, cy, ring.inner, ring.outer, START_ANGLE_RAD, START_ANGLE_RAD + TOTAL_ARC_RAD)}
-                  fill="none"
-                  stroke="currentColor"
-                  className="text-ink-muted"
-                  strokeWidth="1"
+                  fill="var(--paper-inset)"
+                  fillOpacity="0.45"
+                  stroke="var(--border-paper)"
+                  strokeWidth="0.7"
                 />
 
-                {/* Day wedges around the arc */}
+                {/* Evenly sized circular dots around the concentric ring */}
                 {Array.from({ length: daysInMonth }, (_, dayIdx) => {
                   const day = dayIdx + 1;
                   const { wedgePath, centerPoint } = ringWedges[ringIdx][dayIdx];
@@ -499,24 +500,30 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
                     ? getEffectiveCellStatus(habit, day, monthKey, logs[habit.id]?.[day])
                     : { status: 'blank' as CellState, isBeforeCreation: false };
 
-                  let cellFillClass = 'fill-[var(--card-paper)]';
-                  let cellStrokeClass = 'stroke-[var(--border-paper)]';
+                  let dotFillClass = 'fill-[var(--card-paper)]';
+                  let dotStrokeClass = 'stroke-[var(--border-paper)]';
+                  let dotStrokeWidth = 1;
 
                   if (status === 'completed') {
-                    cellFillClass = 'fill-[var(--category-sleep-mark)]';
-                    cellStrokeClass = 'stroke-[var(--category-sleep-ink)]';
+                    dotFillClass = 'fill-[var(--category-sleep-mark)]';
+                    dotStrokeClass = 'stroke-[var(--category-sleep-ink)]';
+                    dotStrokeWidth = 0.8;
                   } else if (status === 'missed') {
-                    cellFillClass = 'fill-[var(--category-waste-mark)]';
-                    cellStrokeClass = 'stroke-[var(--category-waste-ink)]';
+                    dotFillClass = 'fill-[var(--category-waste-mark)]';
+                    dotStrokeClass = 'stroke-[var(--category-waste-ink)]';
+                    dotStrokeWidth = 0.8;
                   } else if (isBeforeCreation) {
-                    cellFillClass = 'fill-[var(--paper-inset)]';
-                    cellStrokeClass = 'stroke-[var(--ruled-line)]';
+                    dotFillClass = 'fill-[var(--ruled-line)]';
+                    dotStrokeClass = 'stroke-transparent';
+                    dotStrokeWidth = 0;
                   }
+
+                  const isTodayCol = isCurrentMonth && day === currentDay;
 
                   return (
                     <g
-                      key={`wedge-${ringIdx}-${day}`}
-                      className="cursor-pointer hover:opacity-90"
+                      key={`dot-${ringIdx}-${day}`}
+                      className="cursor-pointer group/dot"
                       onClick={() => habit && handleCellClick(habit, day)}
                       onMouseEnter={(e) => {
                         if (!habit) return;
@@ -536,22 +543,28 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
                       }}
                       onMouseLeave={() => setHoveredCell(null)}
                     >
-                      <path
-                        d={wedgePath}
-                        strokeWidth="1"
-                        className={`${cellFillClass} ${cellStrokeClass} transition-colors duration-150`}
-                      />
-                      {isBeforeCreation && (
-                        <text
-                          x={centerPoint.x}
-                          y={centerPoint.y}
-                          textAnchor="middle"
-                          dominantBaseline="central"
-                          className="font-sans text-xs font-medium fill-[var(--ink-primary)] select-none pointer-events-none"
-                        >
-                          –
-                        </text>
+                      {/* Invisible full-slot wedge hit target for easy tapping/clicking */}
+                      <path d={wedgePath} fill="transparent" />
+                      {/* Optional subtle ring highlight for today's date */}
+                      {isTodayCol && (
+                        <circle
+                          cx={centerPoint.x}
+                          cy={centerPoint.y}
+                          r={dotRadius + 2.2}
+                          fill="none"
+                          stroke="var(--category-sleep-ink)"
+                          strokeOpacity="0.45"
+                          strokeWidth="1"
+                          className="pointer-events-none"
+                        />
                       )}
+                      <circle
+                        cx={centerPoint.x}
+                        cy={centerPoint.y}
+                        r={isBeforeCreation ? dotRadius * 0.58 : dotRadius}
+                        strokeWidth={dotStrokeWidth}
+                        className={`${dotFillClass} ${dotStrokeClass} transition-colors duration-150 group-hover/dot:opacity-85`}
+                      />
                     </g>
                   );
                 })}
@@ -577,19 +590,7 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
             );
           })}
 
-          {/* Radial Day Separator Lines across all concentric tracks */}
-          {dayDividers.map(({ pInner, pOuter }, idx) => (
-              <line
-                key={`day-div-${idx}`}
-                x1={pInner.x}
-                y1={pInner.y}
-                x2={pOuter.x}
-                y2={pOuter.y}
-                stroke="var(--border-paper-strong)"
-                strokeWidth={idx === 0 || idx === daysInMonth ? 2 : 0.8}
-                className="pointer-events-none"
-              />
-          ))}
+          {/* Clean open-arc start/end caps (no distracting cell grid lines) */}
 
           {/* Outer Perimeter Bezel Track for Day Numbers with Subtle Accent */}
           <path
