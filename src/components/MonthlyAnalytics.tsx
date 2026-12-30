@@ -319,7 +319,7 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
                         : 'min-w-[36px] min-h-[36px] sm:min-w-[44px] sm:min-h-[44px] px-1.5 sm:px-3 rounded-lg sm:rounded-xl text-[11px] sm:text-xs'
                     } font-sans font-semibold border transition-colors active:scale-95 ${
                       isDone
-                        ? 'bg-[var(--category-sleep-mark)]/25 text-[var(--category-sleep-ink)] border-[var(--category-sleep-ink)]/45'
+                        ? 'bg-[var(--category-sleep-mark)] text-white border-[var(--category-sleep-ink)] shadow-xs'
                         : 'bg-paper-inset text-ink-secondary border-[var(--border-paper)] hover:text-ink-primary'
                     }`}
                   >
@@ -338,7 +338,7 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
                         : 'min-w-[36px] min-h-[36px] sm:min-w-[44px] sm:min-h-[44px] px-1.5 sm:px-3 rounded-lg sm:rounded-xl text-[11px] sm:text-xs'
                     } font-sans font-semibold border transition-colors active:scale-95 ${
                       isMissed
-                        ? 'bg-[var(--category-waste-mark)]/25 text-[var(--category-waste-ink)] border-[var(--category-waste-ink)]/45'
+                        ? 'bg-[var(--category-waste-mark)] text-white border-[var(--category-waste-ink)] shadow-xs'
                         : 'bg-paper-inset text-ink-secondary border-[var(--border-paper)] hover:text-ink-primary'
                     }`}
                   >
@@ -357,7 +357,7 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
                         : 'min-w-[36px] min-h-[36px] sm:min-w-[44px] sm:min-h-[44px] px-1.5 sm:px-3 rounded-lg sm:rounded-xl text-[11px] sm:text-xs'
                     } font-sans font-semibold border transition-colors active:scale-95 ${
                       isPending
-                        ? 'bg-[var(--gold-paper)] text-[var(--gold-ink)] border-[var(--gold-border)]'
+                        ? 'bg-[var(--gold-ink)] text-white dark:text-zinc-950 border-[var(--gold-ink)] shadow-xs'
                         : 'bg-paper-inset text-ink-secondary border-[var(--border-paper)] hover:text-ink-primary'
                     }`}
                   >
