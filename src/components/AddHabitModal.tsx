@@ -1,7 +1,12 @@
-import React, { useState } from 'react';
-import { X, Calendar } from 'lucide-react';
-import type { CategoryId } from '../types';
+import React, { useMemo, useState } from 'react';
+import { X, Calendar, Sparkles, Ban, Grid2x2 } from 'lucide-react';
+import type { CategoryId, HabitIconMode } from '../types';
 import { useModalKeyboard } from '../utils/useModalKeyboard';
+import { getIconById, getRecommendedIcons } from '../utils/habitIcons';
+
+const HabitIconPickerModal = React.lazy(() =>
+  import('./HabitIconPickerModal').then((m) => ({ default: m.HabitIconPickerModal }))
+);
 
 interface AddHabitModalProps {
   isOpen: boolean;
@@ -11,7 +16,14 @@ interface AddHabitModalProps {
   currentDay: number;
   daysInMonth: number;
   monthName: string;
-  onAddHabit: (name: string, category: CategoryId, startDay: number, chartIndex: number) => void;
+  onAddHabit: (
+    name: string,
+    category: CategoryId,
+    startDay: number,
+    chartIndex: number,
+    iconMode?: HabitIconMode,
+    iconName?: string
+  ) => void;
 }
 
 export const AddHabitModal: React.FC<AddHabitModalProps> = ({
@@ -27,16 +39,28 @@ export const AddHabitModal: React.FC<AddHabitModalProps> = ({
   const [name, setName] = useState('');
   const [startDay, setStartDay] = useState(currentDay > 0 ? currentDay : 1);
   const [chartIdx, setChartIdx] = useState(targetChartIndex);
+  const [iconMode, setIconMode] = useState<HabitIconMode>('auto');
+  const [iconName, setIconName] = useState<string | undefined>(undefined);
+  const [isIconPickerOpen, setIsIconPickerOpen] = useState(false);
+
+  const previewIcon = useMemo(() => {
+    if (iconMode === 'none') return null;
+    if (iconMode === 'custom') return getIconById(iconName) || getRecommendedIcons(name, 1)[0] || null;
+    return getRecommendedIcons(name, 1)[0] || null;
+  }, [iconMode, iconName, name]);
 
   React.useEffect(() => {
     if (isOpen) {
       setName('');
       setStartDay(currentDay > 0 ? currentDay : 1);
       setChartIdx(targetChartIndex);
+      setIconMode('auto');
+      setIconName(undefined);
+      setIsIconPickerOpen(false);
     }
   }, [isOpen, currentDay, targetChartIndex]);
 
-  useModalKeyboard(isOpen, onClose);
+  useModalKeyboard(isOpen && !isIconPickerOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -44,7 +68,7 @@ export const AddHabitModal: React.FC<AddHabitModalProps> = ({
     if (e) e.preventDefault();
     if (!name.trim()) return;
     const finalStart = Math.max(1, Math.min(daysInMonth, startDay || (currentDay > 0 ? currentDay : 1)));
-    onAddHabit(name.trim(), 'prod', finalStart, chartIdx);
+    onAddHabit(name.trim(), 'prod', finalStart, chartIdx, iconMode, iconMode === 'custom' ? iconName : undefined);
     setName('');
     onClose();
   };
@@ -126,11 +150,66 @@ export const AddHabitModal: React.FC<AddHabitModalProps> = ({
               />
             </div>
 
+            {/* Optional Smart Icon Preference */}
+            <div className="p-3 rounded-xl border border-[var(--border-paper)] bg-paper-inset space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-sans font-semibold text-ink-secondary">
+                  Icon <span className="font-normal text-ink-muted">(optional)</span>
+                </label>
+                <div className="inline-flex p-0.5 rounded-lg bg-paper-card border border-[var(--border-paper)]">
+                  {(
+                    [
+                      ['auto', 'Auto', Sparkles],
+                      ['custom', 'Custom', Grid2x2],
+                      ['none', 'None', Ban],
+                    ] as const
+                  ).map(([modeKey, modeLabel, ModeIcon]) => (
+                    <button
+                      key={modeKey}
+                      type="button"
+                      onClick={() => {
+                        setIconMode(modeKey);
+                        if (modeKey === 'custom') setIsIconPickerOpen(true);
+                      }}
+                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-sans transition-colors ${
+                        iconMode === modeKey
+                          ? 'bg-[var(--gold-paper)] text-[var(--gold-ink)] font-bold'
+                          : 'text-ink-secondary hover:text-ink-primary'
+                      }`}
+                    >
+                      <ModeIcon className="w-3 h-3" />
+                      <span>{modeLabel}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {iconMode !== 'none' && previewIcon && (
+                <button
+                  type="button"
+                  onClick={() => setIsIconPickerOpen(true)}
+                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl border border-[var(--border-paper)] bg-paper-card hover:bg-paper-hover text-left transition-colors"
+                >
+                  <span className="w-8 h-8 rounded-lg bg-paper-inset border border-[var(--border-paper)] flex items-center justify-center flex-shrink-0 text-ink-primary">
+                    <previewIcon.Icon className="w-4 h-4" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-xs font-sans font-semibold text-ink-primary truncate">
+                      {iconMode === 'custom' ? previewIcon.label : `Auto-suggested: ${previewIcon.label}`}
+                    </span>
+                    <span className="block text-[10.5px] font-sans text-ink-muted">
+                      Tap to pick another or choose No Icon
+                    </span>
+                  </span>
+                </button>
+              )}
+            </div>
+
             {/* Start tracking day (defaults to today) */}
             <div className="p-3 rounded-xl border border-[var(--border-paper)] bg-paper-inset space-y-1.5">
               <div className="flex items-center justify-between">
                 <label className="text-xs font-sans font-medium text-ink-primary dark:text-ink-darkprimary flex items-center gap-1.5">
-                  <Calendar className="w-3.5 h-3.5 text-[#D2AF26]" />
+                  <Calendar className="w-3.5 h-3.5 text-[var(--gold-ink)]" />
                   <span>Track Starting From</span>
                 </label>
                 <div className="flex items-center gap-1.5">
@@ -144,7 +223,7 @@ export const AddHabitModal: React.FC<AddHabitModalProps> = ({
                     className="w-16 px-2 py-0.5 text-xs font-sans font-semibold text-center rounded border border-[var(--border-paper)] bg-paper-card text-ink-primary dark:text-ink-darkprimary focus:outline-none focus:ring-1 focus:ring-sky-500"
                   />
                   {currentDay > 0 && startDay === currentDay && (
-                    <span className="text-xs font-sans font-bold px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/30">
+                    <span className="text-xs font-sans font-bold px-1.5 py-0.5 rounded bg-sky-500/15 text-[var(--category-sleep-ink)] border border-sky-500/30">
                       Today
                     </span>
                   )}
@@ -175,6 +254,22 @@ export const AddHabitModal: React.FC<AddHabitModalProps> = ({
           </div>
         </form>
       </div>
+
+      {isIconPickerOpen && (
+        <React.Suspense fallback={null}>
+          <HabitIconPickerModal
+            isOpen={isIconPickerOpen}
+            habitName={name}
+            initialMode={iconMode}
+            initialIconName={iconName}
+            onClose={() => setIsIconPickerOpen(false)}
+            onSelect={(nextMode, nextName) => {
+              setIconMode(nextMode);
+              setIconName(nextMode === 'custom' ? nextName : undefined);
+            }}
+          />
+        </React.Suspense>
+      )}
     </div>
   );
 };

@@ -13,6 +13,7 @@ import type {
   UserProfile,
   UndoItem,
   CategoryId,
+  HabitIconMode,
 } from './types';
 import type { Activity, CustomSubject, TimeDiaryProfile } from './types/timelog';
 import {
@@ -479,6 +480,24 @@ export const App: React.FC = () => {
     [monthKey]
   );
 
+  const handleUpdateHabitIcon = useCallback(
+    (habitId: string, iconMode: HabitIconMode, iconName?: string) => {
+      const updated = habitsRef.current.map((h) =>
+        h.id === habitId
+          ? {
+              ...h,
+              iconMode,
+              iconName: iconMode === 'custom' ? iconName : undefined,
+            }
+          : h
+      );
+      habitsRef.current = updated;
+      setHabits(updated);
+      persistCurrentMonth(updated, logsRef.current, deadlinesRef.current, weeklyTasksRef.current);
+    },
+    [persistCurrentMonth]
+  );
+
   const handleToggleCell = (habitId: string, day: number, nextState: CellState) => {
     const seq = ++localMutationSeqRef.current;
     pendingCellMutationsRef.current.set(cellMutationKey(monthKey, habitId, day), {
@@ -585,12 +604,14 @@ export const App: React.FC = () => {
     setIsAddHabitModalOpen(true);
   };
 
-  // Add Habit directly with custom name and start date
+  // Add Habit directly with custom name, start date & optional icon preference
   const handleConfirmAddHabit = (
     name: string,
     category: CategoryId,
     startDay: number,
-    chartIndex: number
+    chartIndex: number,
+    iconMode?: HabitIconMode,
+    iconName?: string
   ) => {
     const effectiveStartDay =
       startDay > 0
@@ -610,12 +631,15 @@ export const App: React.FC = () => {
       createdAt: `${monthKey}-${startDayStr}`,
       monthKey,
       order: insertIndex,
+      ...(iconMode ? { iconMode } : {}),
+      ...(iconMode === 'custom' && iconName ? { iconName } : {}),
     };
 
     const newHabits = [...habits];
     newHabits[insertIndex] = newHabit;
+    habitsRef.current = newHabits;
     setHabits(newHabits);
-    persistCurrentMonth(newHabits, logs, deadlines, weeklyTasks);
+    persistCurrentMonth(newHabits, logsRef.current, deadlinesRef.current, weeklyTasksRef.current);
 
     const placedDialIndex = Math.floor(insertIndex / HABITS_PER_DIAL);
     if (placedDialIndex !== chartIndex || placedDialIndex >= chartsData.length) {
@@ -1644,12 +1668,14 @@ export const App: React.FC = () => {
 
           {/* 2. BOTTOM: Monthly Analytics, Tasks & Deadlines, Weekly Recurring (Below the charts) */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch pt-2">
-            {/* Monthly Analytics */}
+            {/* Compact Quick Mark + Monthly Percentage */}
             <MonthlyAnalytics
               habits={habits}
               logs={logs}
               daysInMonth={daysInMonth}
               monthKey={monthKey}
+              onToggleCell={handleToggleCell}
+              onUpdateHabitIcon={handleUpdateHabitIcon}
             />
 
             {/* Tasks & Deadlines Section */}
