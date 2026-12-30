@@ -789,13 +789,13 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         {/* Mobile App Switcher */}
-        <div className="px-3 py-2 bg-paper-inset border-b border-[var(--border-paper-inner)]">
+        <div className="px-2.5 py-1 bg-paper-inset border-b border-[var(--border-paper-inner)]">
           <div role="group" aria-label="Main views" className="grid grid-cols-3 p-0.5 rounded-xl bg-paper-track border border-[var(--border-paper)]">
             <button
               type="button"
               onClick={() => onSwitchAppMode('radial')}
               aria-pressed={appMode === 'radial'}
-              className={`flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-sans transition-all ${
+              className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-sans transition-all ${
                 appMode === 'radial'
                   ? 'bg-[var(--gold-paper)] text-ink-primary shadow-sm font-bold'
                   : 'text-ink-muted font-medium'
@@ -809,7 +809,7 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               onClick={() => onSwitchAppMode('flow')}
               aria-pressed={appMode === 'flow'}
-              className={`flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-sans transition-all ${
+              className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-sans transition-all ${
                 appMode === 'flow'
                   ? 'focus-nav-active shadow-sm font-bold'
                   : 'text-ink-muted font-medium'
@@ -823,7 +823,7 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               onClick={() => onSwitchAppMode('analytics')}
               aria-pressed={appMode === 'analytics'}
-              className={`flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-sans transition-all ${
+              className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-sans transition-all ${
                 appMode === 'analytics'
                   ? 'analytics-nav-active shadow-sm font-bold'
                   : 'text-ink-muted font-medium'
@@ -837,7 +837,7 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Mobile Bottom Bar: Mode-Specific Sub-Navigation */}
         {appMode === 'radial' ? (
-          <div className="px-3 py-1.5 flex items-center justify-between bg-paper-inset">
+          <div className="px-2.5 py-1 flex items-center justify-between bg-paper-inset">
             <div className="flex items-center gap-1">
               <button
                 type="button"

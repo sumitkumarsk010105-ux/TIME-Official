@@ -118,7 +118,7 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
   return (
     <div className="paper-card bg-paper-card rounded-2xl border border-[var(--border-paper)] overflow-visible">
       {/* Compact Date Bar: <  30 Dec  >   Today  (plus Dial pagination when > 5 habits) */}
-      <div className="px-3 sm:px-4 py-2.5 border-b border-[var(--border-paper)] bg-paper-inset rounded-t-2xl flex items-center justify-between gap-2 flex-wrap">
+      <div className="px-2.5 sm:px-4 py-1.5 sm:py-2.5 border-b border-[var(--border-paper)] bg-paper-inset rounded-t-2xl flex items-center justify-between gap-1.5 sm:gap-2 flex-wrap">
         <div className="flex items-center gap-1">
           <button
             type="button"
@@ -190,7 +190,7 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
 
       {/* Column Headers */}
       {visibleHabits.length > 0 && (
-        <div className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] sm:grid-cols-[minmax(0,1fr)_54px_auto_auto] items-center gap-2 px-3 sm:px-4 py-1.5 border-b border-[var(--border-paper)]/70 text-[10px] font-sans font-semibold text-ink-secondary">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] sm:grid-cols-[minmax(0,1fr)_54px_auto_auto] items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-1 sm:py-1.5 border-b border-[var(--border-paper)]/70 text-[10px] font-sans font-semibold text-ink-secondary">
           <span>Habit</span>
           <span className="text-right pr-1">Monthly</span>
           <span className="text-center">Status</span>
@@ -222,7 +222,7 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
             return (
               <div
                 key={habit.id}
-                className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] sm:grid-cols-[minmax(0,1fr)_54px_auto_auto] items-center gap-2 px-3 sm:px-4 py-2 min-w-0"
+                className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] sm:grid-cols-[minmax(0,1fr)_54px_auto_auto] items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-1.5 sm:py-2 min-w-0"
               >
                 {/* Optional Icon (no reserved space when None!) + Habit Name */}
                 <div className="flex items-center gap-1.5 min-w-0">
@@ -247,14 +247,14 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
                   {pct}%
                 </span>
 
-                {/* Compact Status Controls: Done | Missed | Pending (larger touch targets) */}
-                <div className="inline-flex items-center gap-1 sm:gap-1.5 flex-shrink-0">
+                {/* Compact Status Controls: Done | Missed | Pending (compact segmented on mobile, full 44px on desktop) */}
+                <div className="inline-flex items-center gap-0.5 sm:gap-1.5 flex-shrink-0">
                   <button
                     type="button"
                     onClick={() => handleMark(habit, 'completed')}
                     aria-pressed={isDone}
                     aria-label={isDone ? `Unmark ${habit.name} done` : `Mark ${habit.name} done`}
-                    className={`inline-flex items-center justify-center gap-1 min-w-[40px] min-h-[40px] sm:min-w-[44px] sm:min-h-[44px] px-2 sm:px-3 rounded-xl text-[11px] sm:text-xs font-sans font-semibold border transition-colors active:scale-95 ${
+                    className={`inline-flex items-center justify-center gap-1 min-w-[36px] min-h-[36px] sm:min-w-[44px] sm:min-h-[44px] px-1.5 sm:px-3 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-sans font-semibold border transition-colors active:scale-95 ${
                       isDone
                         ? 'bg-[var(--category-sleep-mark)]/25 text-[var(--category-sleep-ink)] border-[var(--category-sleep-ink)]/45'
                         : 'bg-paper-inset text-ink-secondary border-[var(--border-paper)] hover:text-ink-primary'
@@ -269,7 +269,7 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
                     onClick={() => handleMark(habit, 'missed')}
                     aria-pressed={isMissed}
                     aria-label={isMissed ? `Unmark ${habit.name} missed` : `Mark ${habit.name} missed`}
-                    className={`inline-flex items-center justify-center gap-1 min-w-[40px] min-h-[40px] sm:min-w-[44px] sm:min-h-[44px] px-2 sm:px-3 rounded-xl text-[11px] sm:text-xs font-sans font-semibold border transition-colors active:scale-95 ${
+                    className={`inline-flex items-center justify-center gap-1 min-w-[36px] min-h-[36px] sm:min-w-[44px] sm:min-h-[44px] px-1.5 sm:px-3 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-sans font-semibold border transition-colors active:scale-95 ${
                       isMissed
                         ? 'bg-[var(--category-waste-mark)]/25 text-[var(--category-waste-ink)] border-[var(--category-waste-ink)]/45'
                         : 'bg-paper-inset text-ink-secondary border-[var(--border-paper)] hover:text-ink-primary'
@@ -284,7 +284,7 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
                     onClick={() => handleMark(habit, 'blank')}
                     aria-pressed={isPending}
                     aria-label={`Set ${habit.name} pending`}
-                    className={`inline-flex items-center justify-center gap-1 min-w-[40px] min-h-[40px] sm:min-w-[44px] sm:min-h-[44px] px-2 sm:px-3 rounded-xl text-[11px] sm:text-xs font-sans font-semibold border transition-colors active:scale-95 ${
+                    className={`inline-flex items-center justify-center gap-1 min-w-[36px] min-h-[36px] sm:min-w-[44px] sm:min-h-[44px] px-1.5 sm:px-3 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-sans font-semibold border transition-colors active:scale-95 ${
                       isPending
                         ? 'bg-[var(--gold-paper)] text-[var(--gold-ink)] border-[var(--gold-border)]'
                         : 'bg-paper-inset text-ink-secondary border-[var(--border-paper)] hover:text-ink-primary'

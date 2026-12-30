@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { RefreshCw, Plus, Trash2, Check, Lock } from 'lucide-react';
+import { Repeat2, Plus, Trash2, Check, Lock } from 'lucide-react';
 import type { WeeklyTask, CategoryId } from '../types';
 import { CATEGORIES } from '../types';
 import { playCompleteSound, playResetSound } from '../utils/sound';
@@ -47,12 +47,12 @@ export const WeeklyRecurringTasks: React.FC<WeeklyRecurringTasksProps> = ({
   };
 
   return (
-    <div className="paper-card bg-paper-card dark:bg-paper-darkcard rounded-2xl p-4 sm:p-5 border border-[var(--border-paper)] shadow-luxury-card dark:shadow-luxury-dark flex flex-col">
+    <div className="paper-card bg-paper-card dark:bg-paper-darkcard rounded-2xl p-3 sm:p-5 border border-[var(--border-paper)] shadow-luxury-card dark:shadow-luxury-dark flex flex-col">
       {/* Header */}
-      <div className="flex items-center justify-between pb-2.5 border-b border-[var(--border-paper)] mb-2.5">
-        <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
-            <RefreshCw className="w-4.5 h-4.5" />
+      <div className="flex items-center justify-between pb-1.5 sm:pb-2.5 border-b border-[var(--border-paper)] mb-1.5 sm:mb-2.5">
+        <div className="flex items-center gap-2 sm:gap-2.5">
+          <div className="p-1.5 sm:p-2 rounded-lg bg-purple-500/10 text-[var(--category-fitness-ink)] border border-purple-500/20">
+            <Repeat2 className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
           </div>
           <div>
             <h3 className="font-serif font-bold text-base sm:text-lg text-ink-primary dark:text-ink-darkprimary leading-tight">
@@ -66,7 +66,7 @@ export const WeeklyRecurringTasks: React.FC<WeeklyRecurringTasksProps> = ({
           onClick={() => setIsAdding(!isAdding)}
           className="flex items-center gap-1.5 px-3 py-1 text-xs font-sans font-semibold rounded-xl bg-purple-500/10 hover:bg-purple-500/20 text-purple-700 dark:text-purple-300 border border-purple-500/25 transition-all shadow-xs active:scale-95"
         >
-          <Plus className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+          <Plus className="w-4 h-4 text-[var(--category-fitness-ink)]" />
           <span>Add Weekly</span>
         </button>
       </div>
@@ -146,9 +146,9 @@ export const WeeklyRecurringTasks: React.FC<WeeklyRecurringTasksProps> = ({
       {/* List */}
       <div className="space-y-2.5 max-h-[300px] overflow-y-auto pr-1">
         {weeklyTasks.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-[var(--border-paper)] bg-paper-inset px-4 py-6 text-center space-y-1">
-            <p className="font-serif text-sm font-semibold text-ink-primary">No weekly routines yet</p>
-            <p className="text-xs text-ink-muted">Add a recurring schedule to lock target days per week.</p>
+          <div className="rounded-xl border border-dashed border-[var(--border-paper)] bg-paper-inset px-3 sm:px-4 py-2.5 sm:py-6 text-center space-y-0.5 sm:space-y-1">
+            <p className="font-serif text-xs sm:text-sm font-semibold text-ink-primary">No weekly routines yet</p>
+            <p className="hidden sm:block text-xs text-ink-muted">Add a recurring schedule to lock target days per week.</p>
           </div>
         ) : (
           weeklyTasks.map((task) => {

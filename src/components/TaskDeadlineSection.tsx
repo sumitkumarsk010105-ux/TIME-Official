@@ -41,12 +41,12 @@ export const TaskDeadlineSection: React.FC<TaskDeadlineSectionProps> = ({
   };
 
   return (
-    <div className="paper-card bg-paper-card dark:bg-paper-darkcard rounded-2xl p-4 sm:p-5 border border-[var(--border-paper)] shadow-luxury-card dark:shadow-luxury-dark flex flex-col">
+    <div className="paper-card bg-paper-card dark:bg-paper-darkcard rounded-2xl p-3 sm:p-5 border border-[var(--border-paper)] shadow-luxury-card dark:shadow-luxury-dark flex flex-col">
       {/* Header */}
-      <div className="flex items-center justify-between pb-2.5 border-b border-[var(--border-paper)] mb-2.5">
-        <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-lg bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/25">
-            <CalendarClock className="w-4.5 h-4.5" />
+      <div className="flex items-center justify-between pb-1.5 sm:pb-2.5 border-b border-[var(--border-paper)] mb-1.5 sm:mb-2.5">
+        <div className="flex items-center gap-2 sm:gap-2.5">
+          <div className="p-1.5 sm:p-2 rounded-lg bg-sky-500/10 text-[var(--category-sleep-ink)] border border-sky-500/25">
+            <CalendarClock className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
           </div>
           <div>
             <h3 className="font-serif font-bold text-base sm:text-lg text-ink-primary dark:text-ink-darkprimary leading-tight">
@@ -58,7 +58,7 @@ export const TaskDeadlineSection: React.FC<TaskDeadlineSectionProps> = ({
         <button
           type="button"
           onClick={() => setIsAdding(!isAdding)}
-          className="flex items-center gap-1.5 px-3 py-1 text-xs font-sans font-semibold rounded-xl bg-sky-500/10 hover:bg-sky-500/20 text-sky-700 dark:text-sky-300 border border-sky-500/25 transition-all shadow-xs active:scale-95"
+          className="flex items-center gap-1.5 px-3 py-1 text-xs font-sans font-semibold rounded-xl bg-sky-500/10 hover:bg-sky-500/20 text-[var(--category-sleep-ink)] border border-sky-500/25 transition-all shadow-xs active:scale-95"
         >
           <Plus className="w-4 h-4" />
           <span>Add Task</span>
@@ -113,9 +113,9 @@ export const TaskDeadlineSection: React.FC<TaskDeadlineSectionProps> = ({
       {/* Scrollable list */}
       <div className="space-y-2 max-h-[260px] overflow-y-auto pr-1">
         {deadlines.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-[var(--border-paper)] bg-paper-inset px-4 py-6 text-center space-y-1">
-            <p className="font-serif text-sm font-semibold text-ink-primary">No deadlines scheduled</p>
-            <p className="text-xs text-ink-muted">Use Add Task to set key milestones for {monthName}.</p>
+          <div className="rounded-xl border border-dashed border-[var(--border-paper)] bg-paper-inset px-3 sm:px-4 py-2.5 sm:py-6 text-center space-y-0.5 sm:space-y-1">
+            <p className="font-serif text-xs sm:text-sm font-semibold text-ink-primary">No deadlines scheduled</p>
+            <p className="hidden sm:block text-xs text-ink-muted">Use Add Task to set key milestones for {monthName}.</p>
           </div>
         ) : (
           deadlines.map((item) => {
