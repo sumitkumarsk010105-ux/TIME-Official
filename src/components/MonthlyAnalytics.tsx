@@ -136,6 +136,10 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
   };
 
   const formattedDate = `${selectedDay} ${SHORT_MONTHS[monthIndex] || ''}`;
+  const monthPrefix = `${year}-${String(monthIndex + 1).padStart(2, '0')}`;
+  const selectedIsoDate = `${monthPrefix}-${String(selectedDay).padStart(2, '0')}`;
+  const minIsoDate = `${monthPrefix}-01`;
+  const maxIsoDate = `${monthPrefix}-${String(daysInMonth).padStart(2, '0')}`;
 
   return (
     <div
@@ -162,9 +166,30 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
             <ChevronLeft className="w-4 h-4" />
           </button>
 
-          <span className="min-w-[68px] text-center font-serif font-bold text-sm sm:text-base text-ink-primary tabular-nums">
-            {formattedDate}
-          </span>
+          <label
+            className="relative min-w-[68px] text-center px-1.5 py-0.5 rounded-lg hover:bg-paper-hover cursor-pointer transition-colors"
+            title="Click to pick a specific date"
+          >
+            <span className="font-serif font-bold text-sm sm:text-base text-ink-primary tabular-nums pointer-events-none">
+              {formattedDate}
+            </span>
+            <input
+              type="date"
+              value={selectedIsoDate}
+              min={minIsoDate}
+              max={maxIsoDate}
+              aria-label="Select specific date"
+              onChange={(e) => {
+                const val = e.target.value;
+                if (!val) return;
+                const dayPart = parseInt(val.split('-')[2] || '', 10);
+                if (!isNaN(dayPart)) {
+                  setSelectedDay(dayPart);
+                }
+              }}
+              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer [color-scheme:light] dark:[color-scheme:dark]"
+            />
+          </label>
 
           <button
             type="button"
