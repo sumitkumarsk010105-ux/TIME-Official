@@ -173,9 +173,9 @@ export const ConsistencyHeatmap: React.FC<ConsistencyHeatmapProps> = React.memo(
 
       {/* Scrollable Heatmap Grid (never shakes mobile page!) */}
       <div className="w-full max-w-full overflow-x-auto overscroll-x-contain pb-1">
-        <div className="inline-flex flex-col gap-1 min-w-max">
+        <div className={`heatmap-grid inline-flex flex-col gap-1 min-w-max ${rangeDays === 365 ? 'heatmap-year' : ''}`}>
           {/* Month labels */}
-          <div className="flex items-center gap-1 pl-7 h-3.5 text-[10px] font-mono text-ink-secondary relative">
+          <div className="heatmap-months flex items-center gap-1 pl-7 h-3.5 text-[10px] font-mono text-ink-secondary relative">
             {weeks.map((_, idx) => {
               const marker = monthMarkers.find((m) => m.colIndex === idx);
               return (
@@ -186,17 +186,24 @@ export const ConsistencyHeatmap: React.FC<ConsistencyHeatmapProps> = React.memo(
             })}
           </div>
 
-          <div className="flex gap-1">
+          <div className="heatmap-weeks flex gap-1">
             {/* Weekday labels */}
-            <div className="flex flex-col justify-between pr-1.5 text-[9px] font-mono text-ink-secondary select-none w-6">
+            <div className="flex xl:hidden flex-col justify-between pr-1.5 text-[9px] font-mono text-ink-secondary select-none w-6">
               <span>Mon</span>
               <span>Wed</span>
               <span>Fri</span>
               <span>Sun</span>
             </div>
+            {/* Date.getDay() starts each column on Sunday. */}
+            <div className="heatmap-days hidden xl:grid font-mono text-[11px] text-ink-secondary select-none">
+              <span>Sun</span>
+              <span className="row-start-3">Tue</span>
+              <span className="row-start-5">Thu</span>
+              <span className="row-start-7">Sat</span>
+            </div>
 
             {weeks.map((week, wIdx) => (
-              <div key={wIdx} className="flex flex-col gap-1">
+              <div key={wIdx} className="heatmap-week flex flex-col gap-1">
                 {week.map((cell, dIdx) =>
                   cell ? (
                     <button

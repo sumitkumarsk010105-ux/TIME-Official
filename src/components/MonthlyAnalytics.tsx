@@ -137,13 +137,13 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
         embedded
           ? 'border-t border-[var(--border-paper)] bg-paper-card rounded-b-2xl'
           : rail
-          ? 'rounded-2xl border border-[var(--border-paper)] bg-paper-card shadow-sm flex flex-col shrink-0'
+          ? 'rounded-2xl border border-[var(--border-paper)] bg-paper-card shadow-sm mark-card shrink-0'
           : 'paper-card bg-paper-card rounded-2xl border border-[var(--border-paper)]'
       } overflow-visible ${className}`}
     >
       {/* Compact Rail Title (Reference Option 6) */}
       {rail && dialLabel && (
-        <div className="px-3 pt-2 pb-1 flex items-center justify-between gap-2">
+        <div className="pl-3 flex items-center">
           <span className="font-sans text-[13px] font-bold tracking-tight text-ink-primary whitespace-nowrap">
             {dialLabel}
           </span>
@@ -154,7 +154,7 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
       <div
         className={`${
           rail
-            ? 'px-2.5 pb-1.5 pt-0.5'
+            ? 'mark-date pr-2.5 py-2'
             : embedded
             ? 'px-2.5 sm:px-4 py-1.5 bg-paper-inset'
             : 'px-2.5 sm:px-4 py-1.5 sm:py-2.5 rounded-t-2xl bg-paper-inset'
@@ -255,7 +255,7 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
         <div
           className={`grid ${
             rail
-              ? 'grid-cols-[minmax(0,1fr)_52px_94px_20px] gap-1.5 px-3 py-1'
+              ? 'mark-labels grid-cols-[minmax(0,1fr)_56px_94px_24px] gap-1.5 px-3 py-1 text-[11px]'
               : 'grid-cols-[minmax(0,1fr)_auto_auto_auto] sm:grid-cols-[minmax(0,1fr)_54px_auto_auto] gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-1 sm:py-1.5'
           } items-center border-b border-[var(--border-paper)]/70 text-[10px] font-sans font-semibold text-ink-secondary`}
         >
@@ -269,7 +269,7 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
       )}
 
       {/* Compact Quick Mark Rows (ZERO progress bars, ZERO horizontal scroll) */}
-      <div className={`divide-y divide-[var(--border-paper)]/60 ${rail ? 'flex-1 flex flex-col justify-start' : ''}`}>
+      <div className={`divide-y divide-[var(--border-paper)]/60 ${rail ? 'mark-rows flex flex-col' : ''}`}>
         {visibleHabits.length === 0 ? (
           <div className={`px-4 ${rail ? 'py-4' : 'py-6'} text-center space-y-1`}>
             <p className="font-serif text-sm font-semibold text-ink-primary">No habits yet</p>
@@ -294,7 +294,7 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
                 key={habit.id}
                 className={`grid ${
                   rail
-                    ? 'grid-cols-[minmax(0,1fr)_52px_94px_20px] gap-1.5 px-3 py-1.5'
+                    ? 'mark-row grid-cols-[minmax(0,1fr)_56px_94px_24px] gap-1.5 px-3 py-0.5'
                     : `grid-cols-[minmax(0,1fr)_auto_auto_auto] sm:grid-cols-[minmax(0,1fr)_54px_auto_auto] gap-1.5 sm:gap-2 px-2.5 sm:px-4 ${
                         embedded ? 'py-1' : 'py-1.5 sm:py-2'
                       }`
@@ -308,12 +308,12 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
                       onClick={() => onUpdateHabitIcon && setPickerHabit(habit)}
                       title="Change icon"
                       aria-label={`Change icon for ${habit.name}`}
-                      className="p-0.5 -ml-0.5 rounded-md text-ink-primary hover:bg-paper-hover flex-shrink-0 transition-colors"
+                      className="p-0.5 -ml-0.5 xl:p-1 xl:-ml-1 rounded-md text-ink-primary hover:bg-paper-hover flex-shrink-0 transition-colors"
                     >
-                      <iconDef.Icon className={rail ? 'w-3.5 h-3.5' : 'w-3.5 h-3.5 sm:w-4 sm:h-4'} />
+                      <iconDef.Icon className={rail ? 'w-4 h-4' : 'w-3.5 h-3.5 sm:w-4 sm:h-4'} />
                     </button>
                   )}
-                  <span className={`font-sans ${rail ? 'text-[12.5px]' : 'text-xs sm:text-sm'} font-medium text-ink-primary truncate`}>
+                  <span title={rail ? habit.name : undefined} className={`font-sans ${rail ? 'text-[13px]' : 'text-xs sm:text-sm'} font-medium text-ink-primary truncate`}>
                     {habit.name}
                   </span>
                 </div>
@@ -399,7 +399,7 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
                     onClick={() => onDeleteHabit(habit.id)}
                     title={`Delete ${habit.name}`}
                     aria-label={`Delete habit ${habit.name}`}
-                    className={`${rail ? 'p-1' : 'p-1.5'} rounded-lg text-ink-muted hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors flex-shrink-0`}
+                    className="p-1.5 rounded-lg text-ink-muted hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors flex-shrink-0"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>

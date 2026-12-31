@@ -232,16 +232,26 @@ export const Header: React.FC<HeaderProps> = ({
     now.getFullYear() === currentYear && now.getMonth() === currentMonthIndex;
 
   return (
-    <header className="no-print sticky top-2 z-40 mx-auto w-[calc(100%-1rem)] max-w-7xl rounded-2xl border border-[var(--border-paper)] bg-[color-mix(in_srgb,var(--card-paper)_86%,transparent)] backdrop-blur-xl transition-all duration-200 shadow-[0_6px_24px_-6px_rgba(15,23,42,0.08)] dark:shadow-[0_8px_28px_-6px_rgba(0,0,0,0.55)]">
+    <header className="no-print sticky top-2 z-40 mx-auto w-[calc(100%-1rem)] max-w-7xl xl:w-[calc(100%-2rem)] xl:max-w-[1408px] rounded-2xl border border-[var(--border-paper)] bg-[color-mix(in_srgb,var(--card-paper)_86%,transparent)] backdrop-blur-xl transition-all duration-200 shadow-[0_6px_24px_-6px_rgba(15,23,42,0.08)] dark:shadow-[0_8px_28px_-6px_rgba(0,0,0,0.55)]">
       {/* ================= DESKTOP HEADER (md and above) ================= */}
-      <div className="hidden md:flex flex-wrap lg:flex-nowrap px-3 xl:px-5 py-2 lg:py-0 lg:h-16 items-center justify-between gap-2 xl:gap-4">
+      <div
+        className="hidden md:flex flex-wrap lg:flex-nowrap px-3 xl:px-5 py-2 lg:py-0 lg:h-16 xl:h-14 items-center justify-between gap-2 xl:gap-4"
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape' || !window.matchMedia('(min-width: 1280px)').matches) return;
+          if (!isDarkMenuOpen && !isLightMenuOpen && !isProfileMenuOpen) return;
+          event.currentTarget.querySelector<HTMLButtonElement>('button[aria-expanded="true"]')?.focus();
+          setIsDarkMenuOpen(false);
+          setIsLightMenuOpen(false);
+          setIsProfileMenuOpen(false);
+        }}
+      >
         {/* Left: Brand Identity & Precision App Switcher */}
         <div className="flex items-center gap-2.5 xl:gap-4 flex-shrink-0">
           <div className="flex items-center gap-2 xl:gap-3">
             {/* TIME Brand Logo */}
-            <div className="h-9 w-9 xl:h-11 xl:w-11 flex items-center justify-center flex-shrink-0">
+            <div className="h-9 w-9 xl:h-10 xl:w-10 flex items-center justify-center flex-shrink-0">
               <TimeLogo
-                className="h-8 w-8 xl:h-10 xl:w-10 text-[var(--ink-primary)]"
+                className="h-8 w-8 xl:h-9 xl:w-9 text-[var(--ink-primary)]"
                 label="TIME Logo"
               />
             </div>
@@ -394,6 +404,7 @@ export const Header: React.FC<HeaderProps> = ({
                 type="button"
                 onClick={() => setIsDarkMenuOpen((prev) => !prev)}
                 title="Choose Dark Theme"
+                aria-expanded={isDarkMenuOpen}
                 className="flex items-center gap-1 xl:gap-1.5 px-2 xl:px-2.5 py-1.5 rounded-full border border-[var(--border-paper)] bg-paper-card hover:bg-paper-hover text-ink-secondary text-xs font-sans font-medium transition-colors"
               >
                 <span className="max-w-[76px] xl:max-w-[110px] truncate">
@@ -443,6 +454,7 @@ export const Header: React.FC<HeaderProps> = ({
                 type="button"
                 onClick={() => setIsLightMenuOpen((prev) => !prev)}
                 title="Choose Light Theme"
+                aria-expanded={isLightMenuOpen}
                 className="flex items-center gap-1 xl:gap-1.5 px-2 xl:px-2.5 py-1.5 rounded-full border border-[var(--border-paper)] bg-paper-inset hover:bg-paper-hover text-ink-secondary text-xs font-sans font-medium transition-colors"
               >
                 <span className="max-w-[76px] xl:max-w-[110px] truncate">
@@ -552,6 +564,7 @@ export const Header: React.FC<HeaderProps> = ({
                 onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)}
                 className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-paper-inset hover:bg-paper-hover border border-[var(--border-paper)] text-xs transition-all cursor-pointer"
                 title="Account Settings"
+                aria-expanded={isProfileMenuOpen}
               >
                 {user.isAdmin && <ShieldCheck className="w-3 h-3 text-[var(--category-sleep-ink)] flex-shrink-0" />}
                 <span className="font-sans font-medium text-ink-primary max-w-[120px] truncate">
@@ -568,7 +581,7 @@ export const Header: React.FC<HeaderProps> = ({
                   className="fixed inset-0 z-40"
                   onClick={() => setIsProfileMenuOpen(false)}
                 />
-                <div className="absolute right-0 top-full mt-2 w-64 p-3 bg-paper-card border border-[var(--border-paper)] rounded-2xl shadow-xl z-50 animate-in fade-in zoom-in-95 duration-100 space-y-3">
+                <div className="absolute right-0 top-full mt-2 w-64 xl:max-h-[calc(100dvh-5rem)] xl:overflow-y-auto p-3 bg-paper-card border border-[var(--border-paper)] rounded-2xl shadow-xl z-50 animate-in fade-in zoom-in-95 duration-100 space-y-3">
                   <div className="flex items-center gap-2.5 pb-2.5 border-b border-[var(--border-paper-inner)]">
                     <div className="w-8 h-8 rounded-full bg-sky-500/10 text-[var(--category-sleep-ink)] flex items-center justify-center font-bold text-xs">
                       {user.username.slice(0, 2).toUpperCase()}

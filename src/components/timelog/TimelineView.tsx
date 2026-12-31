@@ -292,7 +292,7 @@ export const TimelineView = React.memo<TimelineViewProps>(({
       onPointerUp={handlePointerUp}
     >
       {/* Top Controls Toolbar */}
-      <div className="p-3 sm:p-4 border-b border-[var(--border-paper)] bg-paper-inset flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+      <div className="p-3 sm:p-4 xl:py-2 border-b border-[var(--border-paper)] bg-paper-inset flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         {/* Integrated Chronometer Date Selector */}
         <div className="flex items-center justify-between sm:justify-start rounded-full bg-paper-card border border-[var(--border-paper)] p-1 shadow-sm">
           <button
@@ -438,7 +438,7 @@ export const TimelineView = React.memo<TimelineViewProps>(({
       </div>
 
       {/* 24-Hour Split Two-Column Canvas: 00:00–12:00 (Left) & 12:00–24:00 (Right) */}
-      <div className="p-3 sm:p-5 bg-paper-light dark:bg-paper-dark">
+      <div className="p-3 sm:p-5 xl:py-3 bg-paper-light dark:bg-paper-dark">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8">
           {[
             { halfStart: 0, hourStart: 0, label: '00:00 – 12:00 · Morning (AM)', Icon: Sunrise, ink: 'var(--gold-ink)', refObj: amContainerRef },
@@ -450,7 +450,7 @@ export const TimelineView = React.memo<TimelineViewProps>(({
                 key={`half-${halfStart}`}
                 className="flex flex-col"
               >
-                <div className="flex items-center gap-2 pb-2.5 mb-3 border-b border-[var(--border-paper)]">
+                <div className="flex items-center gap-2 pb-2.5 mb-3 xl:pb-1.5 xl:mb-2 border-b border-[var(--border-paper)]">
                   <Icon className="w-4 h-4 shrink-0" style={{ color: ink }} aria-hidden="true" />
                   <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-secondary">
                     {label}
@@ -530,9 +530,9 @@ export const TimelineView = React.memo<TimelineViewProps>(({
                           }}
                           className="absolute left-1.5 right-1.5 rounded-lg border border-transparent hover:border-dashed hover:border-sky-500/40 hover:bg-sky-500/[0.04] transition-all flex items-center justify-center px-2.5 cursor-pointer group"
                         >
-                          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-paper-track border border-[var(--border-paper)] text-ink-secondary group-hover:text-sky-700 dark:group-hover:text-sky-300 group-hover:border-sky-500/40 transition-all">
+                          <div className="flex items-center gap-1.5 px-2.5 py-1 xl:py-0 rounded-full bg-paper-track border border-[var(--border-paper)] text-ink-secondary group-hover:text-sky-700 dark:group-hover:text-sky-300 group-hover:border-sky-500/40 transition-all">
                             <Plus className="w-3 h-3 flex-shrink-0" />
-                            <span className="font-sans text-[11px] font-medium truncate">
+                            <span className="font-sans text-[11px] xl:leading-4 font-medium truncate">
                               Log ({minuteToTimeString(segStart, timeFormat)} – {minuteToTimeString(segEnd, timeFormat)})
                             </span>
                           </div>

@@ -1558,9 +1558,9 @@ export const App: React.FC = () => {
       {/* Restructured Layout: 2 charts in a row, analytics below   */}
       {/* ========================================================= */}
       {appMode === 'radial' && (
-        <main className="habits-view no-print flex-1 max-w-7xl xl:max-w-[1440px] w-full mx-auto px-2.5 sm:px-6 lg:px-8 xl:px-4 py-3 sm:py-6 xl:py-2.5 space-y-4 sm:space-y-8 xl:space-y-2.5">
+        <main className="habits-view no-print flex-1 max-w-7xl xl:max-w-[1440px] w-full mx-auto px-2.5 sm:px-6 lg:px-8 xl:px-4 py-3 sm:py-6 xl:pt-5 xl:pb-3 space-y-4 sm:space-y-8 xl:space-y-2">
           {/* Month Masthead */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 xl:gap-3 border-b border-[var(--border-paper)] pb-5 xl:pb-2.5">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 xl:gap-3 border-b border-[var(--border-paper)] pb-5 xl:pb-2">
             <div className="flex-shrink-0">
               <div className="flex items-center gap-2 mb-1 xl:mb-0">
                 <span className="font-sans text-xs xl:text-[10px] text-sky-700 dark:text-sky-300 uppercase tracking-[0.2em] font-bold">
@@ -1592,7 +1592,7 @@ export const App: React.FC = () => {
                   value={habitSearchQuery}
                   onChange={(e) => setHabitSearchQuery(e.target.value)}
                   placeholder="Search habits..."
-                  className="w-full sm:w-52 pl-8 pr-8 py-1.5 text-xs font-sans font-medium rounded-full border border-[var(--border-paper)] bg-paper-card text-ink-primary focus:outline-none focus:sm:w-64 transition-all shadow-sm"
+                  className="w-full sm:w-52 pl-8 pr-8 py-1.5 text-xs font-sans font-medium rounded-full border border-[var(--border-paper)] bg-paper-card text-ink-primary focus:outline-none focus:sm:w-64 focus:xl:w-52 transition-all shadow-sm"
                 />
                 {habitSearchQuery && (
                   <button
@@ -1618,8 +1618,8 @@ export const App: React.FC = () => {
           </div>
 
           {/* 1. TOP: Radial Charts Stack (Mobile: unified dial+QuickMark cards; Desktop xl+: 3-col Right Marking Rail) */}
-          <div>
-            <div className="flex items-center justify-between mb-3 xl:mb-1.5 flex-wrap gap-2">
+          <div className="dial-section">
+            <div className="dial-caption flex items-center justify-between mb-3 xl:mb-1.5 flex-wrap gap-2">
               <span className="text-xs sm:text-sm xl:text-[11px] font-sans font-semibold uppercase tracking-[0.14em] text-ink-secondary">
                 Horological Complication Dials · 5 Concentric Registers
               </span>
@@ -1649,7 +1649,7 @@ export const App: React.FC = () => {
                 key={`${monthKey}:${habitSearchQuery}`}
                 habits={visibleHabits}
                 onReorder={handleReorderHabit}
-                className="flex flex-col gap-4 xl:gap-3"
+                className="dial-list flex flex-col gap-4 xl:gap-3"
               >
                 {Array.from({ length: Math.ceil(chartsData.length / 2) }, (_, pairIdx) => {
                   const pair = chartsData
@@ -1659,7 +1659,11 @@ export const App: React.FC = () => {
                   return (
                     <div
                       key={`dial-pair-${pairIdx}`}
-                      className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_336px] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_360px] xl:gap-2.5 xl:items-stretch"
+                      className={`dial-pair grid grid-cols-1 gap-4 xl:gap-3 ${
+                        pair.length === 2
+                          ? 'xl:grid-cols-[repeat(2,minmax(0,1fr))_clamp(348px,27vw,396px)]'
+                          : pair[0].chartHabits.length < 4 ? 'solo-dial short-dial' : 'solo-dial'
+                      }`}
                     >
                       {pair.map(({ chartHabits, cIdx }) => (
                         <div
@@ -1704,12 +1708,8 @@ export const App: React.FC = () => {
                         </div>
                       ))}
 
-                      {pair.length === 1 && (
-                        <div className="hidden xl:block" aria-hidden="true" />
-                      )}
-
                       {/* Desktop-only Right Marking Rail (vertically stacked Quick Mark cards) */}
-                      <div className="hidden xl:flex xl:flex-col xl:justify-start xl:gap-2.5 xl:min-w-0">
+                      <div className="mark-rail hidden xl:flex xl:flex-col xl:gap-3 xl:min-w-0">
                         {pair.map(({ chartHabits, cIdx }) => (
                           <MonthlyAnalytics
                             key={`rail-${cIdx}`}
@@ -1736,7 +1736,7 @@ export const App: React.FC = () => {
           </div>
 
           {/* 2. BOTTOM: Tasks & Deadlines + Weekly Recurring (stacked on mobile, side-by-side on laptop) */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 xl:gap-2.5 items-start pt-1 sm:pt-2 xl:pt-0">
+          <div className="routine-cards grid grid-cols-1 md:grid-cols-2 gap-3.5 xl:gap-3 items-start pt-1 sm:pt-2 xl:pt-0">
 
             {/* Tasks & Deadlines Section */}
             <TaskDeadlineSection
@@ -1760,9 +1760,9 @@ export const App: React.FC = () => {
       )}
 
       {appMode === 'flow' && (
-        <main className={`no-print flex-1 max-w-5xl xl:max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5 ${flowView === 'focus' ? 'focus-view' : 'diary-view'}`}>
-          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-3 border-b border-[var(--border-paper)]">
-            <div className="min-w-0">
+        <main className={`no-print flex-1 max-w-5xl xl:max-w-[1312px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-4 py-5 sm:py-6 xl:pt-5 xl:pb-3 space-y-5 xl:space-y-3 ${flowView === 'focus' ? 'focus-view' : 'diary-view'}`}>
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-3 xl:pb-2 border-b border-[var(--border-paper)]">
+            <div className="min-w-0 xl:flex xl:items-center xl:gap-5">
               <h1 className="flex items-center gap-2.5 font-serif text-2xl sm:text-3xl font-bold text-ink-primary">
                 <TimeLogo
                   className="h-8 w-8 shrink-0 text-ink-primary"
@@ -1771,7 +1771,7 @@ export const App: React.FC = () => {
                 />
                 Flow
               </h1>
-              <div role="group" aria-label="Flow views" className="mt-2 grid grid-cols-2 sm:inline-flex gap-1 p-0.5 rounded-xl bg-paper-inset border border-[var(--border-paper)]">
+              <div role="group" aria-label="Flow views" className="mt-2 xl:mt-0 grid grid-cols-2 sm:inline-flex gap-1 p-0.5 rounded-xl bg-paper-inset border border-[var(--border-paper)]">
                 <button
                   id="flow-diary-tab"
                   type="button"
@@ -1803,7 +1803,7 @@ export const App: React.FC = () => {
             <QuoteBanner
               quote={activeQuote}
               onNext={handleNextQuote}
-              className="w-full lg:max-w-xl"
+              className="w-full lg:max-w-xl xl:max-w-3xl"
             />
           </div>
           <section id="flow-diary" aria-labelledby="flow-diary-tab" hidden={flowView !== 'diary'}>
@@ -1858,7 +1858,7 @@ export const App: React.FC = () => {
       {/* MODE 4: UNIFIED ANALYTICS                                 */}
       {/* ========================================================= */}
       {appMode === 'analytics' && (
-        <main className="analytics-view no-print flex-1 max-w-5xl xl:max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
+        <main className="analytics-view no-print flex-1 max-w-5xl xl:max-w-[1312px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-4 py-5 sm:py-6 xl:pt-5 xl:pb-3">
           <React.Suspense
             fallback={
               <div role="status" aria-label="Loading Analytics" className="flex justify-center py-6">

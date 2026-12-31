@@ -378,7 +378,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
   );
 
   return (
-    <div className="space-y-3.5 sm:space-y-4 w-full min-w-0 overflow-x-hidden">
+    <div className="space-y-3.5 sm:space-y-4 xl:space-y-3 w-full min-w-0 overflow-x-hidden">
       {/* Top Header Toolbar */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pb-2.5 border-b border-[var(--border-paper)]">
         <div className="flex-shrink-0">
@@ -394,17 +394,18 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
           <QuoteBanner
             quote={quote}
             onNext={onNextQuote}
-            className="flex-1 min-w-0 max-w-xl"
+            className="flex-1 min-w-0 max-w-xl xl:max-w-3xl"
           />
         )}
       </div>
 
       {/* ================= 1. DAILY OVERVIEW (Full Width, Compact) ================= */}
-      <section className="paper-card rounded-2xl p-3 sm:p-4 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-2.5">
+      <section className="paper-card rounded-2xl p-3 sm:p-4 xl:py-3 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-2.5">
         <div className="flex items-center justify-between flex-wrap gap-1.5">
           <span className="font-sans text-[11px] sm:text-xs font-bold uppercase tracking-wider text-ink-secondary flex items-center gap-1.5">
             <Calendar className="w-3.5 h-3.5" />
-            <span>Daily Overview Â· {formatToDDMMYYYY(currentDate)}</span>
+            <span className="xl:hidden">Daily Overview Â· {formatToDDMMYYYY(currentDate)}</span>
+            <span className="hidden xl:inline">Daily Overview · {formatToDDMMYYYY(currentDate)}</span>
           </span>
           <div className="flex items-center flex-wrap gap-1.5 text-[10.5px] font-mono">
             <span className="px-2 py-0.5 rounded-full bg-paper-light text-ink-secondary border border-[var(--border-paper)]">
@@ -563,7 +564,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
                   onClick={() => setShowCustomPicker(false)}
                   className="p-1 text-ink-muted hover:text-ink-primary rounded-lg hover:bg-paper-light text-sm transition-colors"
                 >
-                  âœ•
+                  <span className="xl:hidden">âœ•</span><span className="hidden xl:inline">×</span>
                 </button>
               </div>
 
@@ -608,7 +609,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
               <div className="pt-2 flex items-center justify-between gap-2 border-t border-[var(--border-paper)]">
                 <div className="text-[11px] font-mono text-ink-secondary">
                   <span className="text-emerald-500 font-bold">{formatToDDMMYYYY(customStartDate)}</span>
-                  {' â†’ '}
+                  {' '}<span className="xl:hidden">â†’</span><span className="hidden xl:inline">→</span>{' '}
                   <span className="text-emerald-500 font-bold">{formatToDDMMYYYY(customEndDate)}</span>
                 </div>
                 <button
@@ -638,7 +639,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
       </div>
 
       {/* ================= 3. CONSISTENCY & 4. PLANS & GOALS (Side by Side on Laptop, Stacked on Mobile) ================= */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 xl:gap-3 items-start">
         <ConsistencyHeatmap currentDate={currentDate} activities={activities} />
         <PlanGoalsSummaryCard dailyPlans={dailyPlans} goals={goals} />
       </div>

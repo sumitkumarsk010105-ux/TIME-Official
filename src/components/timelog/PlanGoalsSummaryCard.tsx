@@ -136,51 +136,51 @@ export const PlanGoalsSummaryCard: React.FC<PlanGoalsSummaryCardProps> = React.m
 
       {/* Top KPI strip */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        <div className="p-2 sm:p-2.5 rounded-xl border border-[var(--border-paper)] bg-paper-inset">
-          <p className="text-[10px] font-mono uppercase tracking-wider text-ink-secondary">
+        <div className="p-2 sm:p-2.5 xl:p-2 rounded-xl border border-[var(--border-paper)] bg-paper-inset">
+          <p className="text-[10px] xl:text-[11px] font-mono uppercase tracking-wider text-ink-secondary">
             To-Do Done
           </p>
           <p className="font-mono text-lg sm:text-xl font-bold tabular-nums text-ink-primary mt-0.5">
             {stats.completionPct}%
           </p>
-          <p className="text-[10px] font-mono text-ink-secondary">
+          <p className="text-[10px] xl:text-[11px] font-mono text-ink-secondary">
             {stats.completedTasks}/{stats.totalTasks} · {stats.pendingTasks} left
           </p>
         </div>
 
-        <div className="p-2 sm:p-2.5 rounded-xl border border-[var(--border-paper)] bg-paper-inset">
-          <p className="text-[10px] font-mono uppercase tracking-wider text-ink-secondary">
+        <div className="p-2 sm:p-2.5 xl:p-2 rounded-xl border border-[var(--border-paper)] bg-paper-inset">
+          <p className="text-[10px] xl:text-[11px] font-mono uppercase tracking-wider text-ink-secondary">
             Focus Logged
           </p>
           <p className="font-mono text-lg sm:text-xl font-bold tabular-nums text-[var(--category-prod-ink)] mt-0.5">
             {fmtDur(stats.loggedMins)}
           </p>
-          <p className="text-[10px] font-mono text-ink-secondary">
+          <p className="text-[10px] xl:text-[11px] font-mono text-ink-secondary">
             of {fmtDur(stats.plannedMins)} planned
           </p>
         </div>
 
-        <div className="p-2 sm:p-2.5 rounded-xl border border-[var(--border-paper)] bg-paper-inset">
-          <p className="text-[10px] font-mono uppercase tracking-wider text-ink-secondary flex items-center gap-1">
+        <div className="p-2 sm:p-2.5 xl:p-2 rounded-xl border border-[var(--border-paper)] bg-paper-inset">
+          <p className="text-[10px] xl:text-[11px] font-mono uppercase tracking-wider text-ink-secondary flex items-center gap-1">
             <Target className="w-3 h-3 text-[var(--gold-ink)]" />
             <span>Goals</span>
           </p>
           <p className="font-mono text-lg sm:text-xl font-bold tabular-nums text-ink-primary mt-0.5">
             {stats.goalsCompleted}/{stats.goalsTotal}
           </p>
-          <p className="text-[10px] font-mono text-ink-secondary">
+          <p className="text-[10px] xl:text-[11px] font-mono text-ink-secondary">
             {stats.goalsActive} active{stats.goalsOverdue > 0 ? ` · ${stats.goalsOverdue} overdue` : ''}
           </p>
         </div>
 
-        <div className="p-2 sm:p-2.5 rounded-xl border border-[var(--border-paper)] bg-paper-inset">
-          <p className="text-[10px] font-mono uppercase tracking-wider text-ink-secondary">
+        <div className="p-2 sm:p-2.5 xl:p-2 rounded-xl border border-[var(--border-paper)] bg-paper-inset">
+          <p className="text-[10px] xl:text-[11px] font-mono uppercase tracking-wider text-ink-secondary">
             Avg Goal %
           </p>
           <p className="font-mono text-lg sm:text-xl font-bold tabular-nums text-ink-primary mt-0.5">
             {stats.goalsAvgProgress}%
           </p>
-          <p className="text-[10px] font-mono text-ink-secondary">
+          <p className="text-[10px] xl:text-[11px] font-mono text-ink-secondary">
             across all goals
           </p>
         </div>
@@ -188,7 +188,7 @@ export const PlanGoalsSummaryCard: React.FC<PlanGoalsSummaryCardProps> = React.m
 
       {/* Priority Completion Breakdown */}
       <div className="space-y-2">
-        <p className="text-[10px] font-mono uppercase tracking-wider font-semibold text-ink-secondary">
+        <p className="text-[10px] xl:text-[11px] font-mono uppercase tracking-wider font-semibold text-ink-secondary">
           Completion by Priority
         </p>
         {priorityRows.map((row) => {

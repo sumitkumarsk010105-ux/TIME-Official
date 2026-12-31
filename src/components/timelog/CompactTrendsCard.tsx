@@ -302,13 +302,13 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
     });
   };
 
-  const trackLabelWidth = 'w-[38px] sm:w-[46px]';
+  const trackLabelWidth = 'w-[38px] sm:w-[46px] xl:w-14';
   const gridTemplate = `repeat(${slotsPerBlock}, minmax(0, 1fr))`;
 
   return (
-    <section className="paper-card w-full min-w-0 rounded-2xl p-2 sm:p-4 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-2.5 text-ink-primary">
+    <section className="paper-card w-full min-w-0 rounded-2xl p-2 sm:p-4 xl:py-3 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-2.5 text-ink-primary">
       {/* Compact Header Strip: Common Scale + Averages */}
-      <div className="flex items-center justify-between flex-wrap gap-x-3 gap-y-1 text-[9.5px] sm:text-[10px] font-mono text-ink-secondary">
+      <div className="flex items-center justify-between flex-wrap gap-x-3 gap-y-1 text-[9.5px] sm:text-[10px] xl:text-[11px] font-mono text-ink-secondary">
         <span>Scale: 0 – {fmtScaleMax(sharedMax, isHourly)}</span>
         <div className="flex items-center flex-wrap gap-x-2.5 gap-y-0.5">
           {CAT_ORDER.map((catId) => (
@@ -343,7 +343,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
               {blocks.length > 1 && (
                 <div className="flex items-center gap-1.5 sm:gap-2">
                   <div className={`${trackLabelWidth} flex-shrink-0`} />
-                  <div className="text-[9px] sm:text-[9.5px] font-mono font-semibold text-ink-secondary leading-none">
+                  <div className="text-[9px] sm:text-[9.5px] xl:text-[11px] font-mono font-semibold text-ink-secondary leading-none">
                     {block.rangeLabel}
                   </div>
                 </div>
@@ -364,7 +364,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
                           className="w-1.5 h-1.5 rounded-full flex-shrink-0"
                           style={{ backgroundColor: meta.fill }}
                         />
-                        <span className="text-[9px] sm:text-[10.5px] font-sans font-semibold text-ink-primary truncate">
+                        <span className="text-[9px] sm:text-[10.5px] xl:text-xs font-sans font-semibold text-ink-primary truncate">
                           {meta.short}
                         </span>
                       </div>
@@ -554,7 +554,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
                         return (
                           <span
                             key={`lblx-${r.key}`}
-                            className={`text-center font-mono leading-none whitespace-nowrap overflow-hidden tracking-tighter text-[8px] sm:text-[9.5px] ${
+                            className={`text-center font-mono leading-none whitespace-nowrap overflow-hidden tracking-tighter text-[8px] sm:text-[9.5px] xl:text-[11px] ${
                               isActive
                                 ? 'font-bold text-ink-primary'
                                 : r.isToday

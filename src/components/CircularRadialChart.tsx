@@ -243,7 +243,7 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
   const cy = 0;
 
   return (
-    <div className="paper-card relative rounded-2xl p-5 sm:p-6 xl:p-3.5 border border-[var(--border-paper)] shadow-luxury-card dark:shadow-luxury-dark flex flex-col justify-between overflow-visible group/card bg-paper-card dark:bg-paper-darkcard xl:h-full">
+    <div className="paper-card relative rounded-2xl p-5 sm:p-6 xl:p-3 border border-[var(--border-paper)] shadow-luxury-card dark:shadow-luxury-dark flex flex-col justify-between overflow-visible group/card bg-paper-card dark:bg-paper-darkcard xl:h-full">
       {/* Subtle Luxury Corner Watermark */}
       <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-sky-500/[0.03] to-transparent pointer-events-none rounded-tr-2xl overflow-hidden" />
 
@@ -369,7 +369,7 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
       </div>
 
       {/* Main Dial Viewport: Seamless Left Ruled Habit Lines Connected to Concentric Open-Arc */}
-      <div className="relative w-full aspect-[4/2.95] max-w-[680px] mx-auto flex items-center justify-center p-0.5 xl:my-auto">
+      <div className="relative w-full aspect-[4/2.95] xl:aspect-[62/53] max-w-[680px] mx-auto flex items-center justify-center p-0.5 xl:my-auto">
         <svg
           viewBox="-300 -265 620 530"
           className="w-full h-full select-none"

@@ -100,7 +100,7 @@ export const SecuritySettingsModal: React.FC<SecuritySettingsModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-sm flex flex-col bg-paper-card dark:bg-paper-darkcard rounded-2xl shadow-2xl border border-[var(--border-paper)] text-ink-primary dark:text-ink-darkprimary overflow-hidden"
+        className="relative w-full max-w-sm xl:max-h-[92dvh] xl:overflow-y-auto flex flex-col bg-paper-card dark:bg-paper-darkcard rounded-2xl shadow-2xl border border-[var(--border-paper)] text-ink-primary dark:text-ink-darkprimary overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
