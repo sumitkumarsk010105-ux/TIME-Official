@@ -750,16 +750,16 @@ hr {
     gap: .625rem;
   }
   .focus-secondary-panels > .focus-panel { margin-block: 0 !important; }
-  .focus-secondary-panels > .focus-todo-card {
+  .focus-secondary-panels > :is(.focus-todo-card, .focus-goals-card) {
     display: flex;
     flex-direction: column;
     max-height: var(--focus-timer-h, none);
     min-height: 0;
   }
-  .focus-secondary-panels > .focus-todo-card > :not(.focus-list) {
+  .focus-secondary-panels > :is(.focus-todo-card, .focus-goals-card) > :not(.focus-list) {
     flex-shrink: 0;
   }
-  .focus-secondary-panels > .focus-todo-card > .focus-list {
+  .focus-secondary-panels > :is(.focus-todo-card, .focus-goals-card) > .focus-list {
     flex: 1 1 auto;
     min-height: 0;
     max-height: none;
