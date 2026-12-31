@@ -1047,12 +1047,10 @@ body {
   .habits-view .dial-list .paper-card, .routine-cards > .paper-card { padding: .625rem; }
   .habits-view .dial-list .paper-card > :first-child { padding-bottom: .375rem; margin-bottom: .375rem; }
   main .compact-sections { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .habits-view .compact-sections { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .habits-view[data-panel="Tasks"] .dial-section,
-  .habits-view:not([data-panel="Tasks"]) .routine-cards,
-  .habits-view[data-panel="Quick Mark"] [id^="dial-card-"] > :first-child,
-  .habits-view[data-panel="Dials"] [id^="dial-card-"] > :nth-child(2) { display: none; }
-  .habits-view[data-panel="Dials"] [id^="dial-card-"] { background: transparent; border: 0; box-shadow: none; }
-  .habits-view[data-panel="Quick Mark"] [id^="dial-card-"] > :nth-child(2) { border-radius: inherit; border-top: 0; }
+  .habits-view:not([data-panel="Tasks"]) .routine-cards { display: none; }
+  .habits-view [id^="dial-card-"] > :nth-child(2) { border-radius: 0 0 1rem 1rem; }
 
   .diary-view [aria-label="Flow views"], .focus-view [aria-label="Flow views"] { margin: 0; }
   .diary-card > :first-child { padding: .5rem; gap: .375rem; }
@@ -1182,12 +1180,7 @@ body {
 }
 
 @media screen and (max-width: 1079px) {
-  .habits-view[data-panel="Quick Mark"] .dial-caption,
   .habits-view[data-panel="Tasks"] > :first-child > :last-child { display: none; }
-  .habits-view[data-panel="Quick Mark"] .dial-pair { gap: .5rem; }
-  .habits-view[data-panel="Quick Mark"] .dial-pair button { padding-block: .25rem; }
-  .habits-view[data-panel="Quick Mark"] .truncate { white-space: normal; overflow-wrap: anywhere; }
-  .habits-view[data-panel="Quick Mark"] .dial-pair [id^="dial-card-"] { overflow: hidden; }
   .diary-view .diary-card, .focus-view .focus-view { margin-top: 0; }
 }
 @media screen and (max-width: 359px) {

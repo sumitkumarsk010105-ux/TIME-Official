@@ -204,7 +204,7 @@ export const App: React.FC = () => {
   };
 
   // User session state
-  const [habitPanel, setHabitPanel] = useState('Dials');
+  const [habitPanel, setHabitPanel] = useState('Habits');
   const [user, setUser] = useState<UserProfile>(() => {
     try {
       const saved = localStorage.getItem('radial_auth_user');
@@ -1625,7 +1625,7 @@ export const App: React.FC = () => {
                   value={habitSearchQuery}
                   onChange={(e) => {
                     setHabitSearchQuery(e.target.value);
-                    if (habitPanel === 'Tasks') setHabitPanel('Dials');
+                    if (habitPanel === 'Tasks') setHabitPanel('Habits');
                   }}
                   placeholder="Search habits..."
                   className="w-full sm:w-52 pl-8 pr-8 py-1.5 text-xs font-sans font-medium rounded-full border border-[var(--border-paper)] bg-paper-card text-ink-primary focus:outline-none focus:sm:w-64 focus:xl:w-52 transition-all shadow-sm"
@@ -1653,7 +1653,7 @@ export const App: React.FC = () => {
             </div>
           </div>
 
-          <CompactSections label="Habit sections" options={['Dials', 'Quick Mark', 'Tasks']} value={habitPanel} onChange={setHabitPanel} />
+          <CompactSections label="Habit sections" options={['Habits', 'Tasks']} value={habitPanel} onChange={setHabitPanel} />
           {/* 1. TOP: Radial Charts Stack (Mobile: unified dial+QuickMark cards; Desktop xl+: 3-col Right Marking Rail) */}
           <div className="dial-section">
             <div className="dial-caption flex items-center justify-between mb-3 xl:mb-1.5 flex-wrap gap-2">
