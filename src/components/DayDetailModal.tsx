@@ -61,7 +61,7 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
         <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border-paper)] flex-shrink-0 bg-paper-inset">
           <div>
             <div className="flex items-center gap-2">
-              <span className="font-mono text-xs px-2 py-0.5 rounded bg-[#D2AF26]/15 text-[var(--gold-ink)] font-semibold border border-[#D2AF26]/35">
+              <span className="font-mono text-xs px-2 py-0.5 rounded bg-[#D2AF26]/15 text-[#8A6D0B] dark:text-[#D2AF26] font-semibold border border-[#D2AF26]/35">
                 DAY {day}
               </span>
               <h2 className="font-serif text-xl font-bold tracking-tight text-ink-primary dark:text-ink-darkprimary">
@@ -90,9 +90,9 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
             <button
               type="button"
               onClick={handleMarkAllComplete}
-              className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 text-[var(--category-sleep-ink)] border border-cyan-500/30 transition-all active:scale-95 shadow-sm"
+              className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-600 dark:text-cyan-400 border border-cyan-500/30 transition-all active:scale-95 shadow-sm"
             >
-              <CheckCircle2 className="w-3.5 h-3.5" />
+              <CheckCircle2 className="w-3.5 h-3.5 text-cyan-500" />
               All Done
             </button>
             <button

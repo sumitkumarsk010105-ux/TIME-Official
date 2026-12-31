@@ -41,9 +41,9 @@ export const TaskDeadlineSection: React.FC<TaskDeadlineSectionProps> = ({
   };
 
   return (
-    <div className="paper-card bg-paper-card dark:bg-paper-darkcard rounded-2xl p-3 sm:p-5 xl:p-3 border border-[var(--border-paper)] shadow-luxury-card dark:shadow-luxury-dark flex flex-col">
+    <div className="paper-card bg-paper-card dark:bg-paper-darkcard rounded-2xl p-3 sm:p-5 xl:p-3.5 border border-[var(--border-paper)] shadow-luxury-card dark:shadow-luxury-dark flex flex-col">
       {/* Header */}
-      <div className="flex items-center justify-between pb-1.5 sm:pb-2.5 xl:pb-1.5 xl:mb-2 border-b border-[var(--border-paper)] mb-1.5 sm:mb-2.5">
+      <div className="flex items-center justify-between pb-1.5 sm:pb-2.5 xl:pb-2 xl:mb-2 border-b border-[var(--border-paper)] mb-1.5 sm:mb-2.5">
         <div className="flex items-center gap-2 sm:gap-2.5">
           <div className="p-1.5 sm:p-2 rounded-lg bg-sky-500/10 text-[var(--category-sleep-ink)] border border-sky-500/25">
             <CalendarClock className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
@@ -111,7 +111,7 @@ export const TaskDeadlineSection: React.FC<TaskDeadlineSectionProps> = ({
       )}
 
       {/* Scrollable list */}
-      <div className="space-y-2 xl:space-y-1.5 max-h-[260px] overflow-y-auto pr-1">
+      <div className="space-y-2 max-h-[260px] overflow-y-auto pr-1">
         {deadlines.length === 0 ? (
           <div className="rounded-xl border border-dashed border-[var(--border-paper)] bg-paper-inset px-3 sm:px-4 py-2.5 sm:py-6 xl:py-3 text-center space-y-0.5 sm:space-y-1">
             <p className="font-serif text-xs sm:text-sm font-semibold text-ink-primary">No deadlines scheduled</p>
@@ -124,7 +124,7 @@ export const TaskDeadlineSection: React.FC<TaskDeadlineSectionProps> = ({
             return (
               <div
                 key={item.id}
-                className="group flex items-center justify-between p-2.5 xl:p-2 rounded-xl border border-[var(--border-paper)] bg-paper-inset hover:border-[var(--border-paper-strong)] hover:bg-paper-hover transition-all shadow-sm"
+                className="group flex items-center justify-between p-2.5 rounded-xl border border-[var(--border-paper)] bg-paper-inset hover:border-[var(--border-paper-strong)] hover:bg-paper-hover transition-all shadow-sm"
               >
                 <div
                   className="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer pr-2"

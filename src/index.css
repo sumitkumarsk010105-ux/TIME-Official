@@ -627,8 +627,7 @@ hr {
     flex-shrink: 0;
   }
 
-  /* Keep the unified desktop header aligned across Habit Tracker, Flow, and Analytics. */
-  header:has(~ :is(.analytics-view, .focus-view, .diary-view)) { max-width: 1408px; }
+  header:has(~ :is(.analytics-view, .focus-view, .diary-view)) { max-width: 80rem; }
   /* A backdrop filter otherwise confines fixed menu dismissals to the header. */
   header:has(.fixed.inset-0) {
     backdrop-filter: none;
@@ -641,42 +640,18 @@ hr {
     outline-offset: 2px;
   }
 
-  /* Keep the quotation, author and audio controls compact and visible on desktop. */
+  /* Keep the quotation, author and audio controls visible at any text length. */
   main .quote-paper {
-    display: flex;
-    flex-wrap: nowrap;
-    align-items: center;
-    gap: .625rem;
-    padding: .3125rem .75rem;
+    padding: .375rem .875rem;
   }
-  main .quote-paper > div:first-child {
-    flex: 1 1 auto;
-    min-width: 0;
-    align-items: center;
-    gap: .5rem;
-  }
-  main .quote-paper > div + div {
-    margin-top: 0;
-    flex: 0 0 auto;
-    gap: .5rem;
-  }
-  main .quote-paper > div + div > span {
-    white-space: nowrap;
-    font-size: .75rem;
-  }
-  main .quote-paper p {
-    font-size: .8125rem;
-    line-height: 1.25;
-  }
-  main .quote-paper p + svg {
-    margin-top: 0;
-  }
+  main .quote-paper > div + div { margin-top: .125rem; }
+  main .quote-paper p { font-size: .875rem; line-height: 1.3; }
 
   /* A final unpaired dial shares its row with marking and planning.
      Keep the original DOM order and drag handles, with no placeholder column. */
   .habits-view:has(.solo-dial) {
     display: grid;
-    grid-template-columns: minmax(0, 48fr) minmax(0, 52fr);
+    grid-template-columns: minmax(0, 42fr) minmax(0, 58fr);
     align-content: start;
     gap: .75rem;
   }
@@ -696,19 +671,15 @@ hr {
     grid-column: 2;
     grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
   }
+  /* Short habit lists leave room for full-width task and routine cards. */
+  .habits-view:has(.short-dial) .routine-cards {
+    grid-template-columns: 1fr;
+  }
   .routine-cards > .paper-card { min-width: 0; }
   .routine-cards h3 { font-size: 1rem; }
   .routine-cards > .paper-card > div:first-child button {
     padding-inline: .625rem;
     white-space: nowrap;
-  }
-
-  /* Compact desktop Focus & Analytics vertical density. */
-  .focus-view .focus-timer-card {
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
   }
 
   .mark-card {
@@ -728,12 +699,9 @@ hr {
     overflow-wrap: anywhere;
     line-height: 1.25;
   }
-  .solo-dial .mark-row { padding-block: .375rem; }
+  .solo-dial .mark-row { padding-block: .5rem; }
 
   /* Resize grips stay at the edges so short entries can use the full line. */
-  .diary-view .activity-block {
-    max-height: var(--diary-block-max-h, none);
-  }
   .diary-view .activity-block > .cursor-ns-resize {
     position: absolute;
     height: .25rem;
@@ -741,67 +709,34 @@ hr {
   .diary-view .activity-block > .cursor-ns-resize:first-child { top: 0; }
   .diary-view .activity-block > .cursor-ns-resize:last-child { bottom: 0; }
 
-  /* Month captions and days share one responsive column pitch so 90d & 1y fill the card cleanly. */
-  .heatmap-scroll {
-    overflow-x: visible;
-  }
+  /* Month captions and days share one column pitch at each range. */
   .heatmap-grid {
-    --cell-gap: .3rem;
-    --hm-day-col: 1.75rem;
-    width: 100%;
-    min-width: 0;
-    padding: .125rem 0;
+    --cell-width: 1.125rem;
+    --cell-gap: .375rem;
+    padding: .25rem;
   }
   .heatmap-year {
-    --cell-gap: 2px;
+    --cell-width: .5625rem;
+    --cell-gap: .0625rem;
   }
   .heatmap-months, .heatmap-weeks, .heatmap-week {
     gap: var(--cell-gap);
     font-size: .6875rem;
   }
-  .heatmap-months {
-    display: grid;
-    grid-template-columns: repeat(var(--hm-cols, 13), minmax(0, 1fr));
-    padding-left: calc(var(--hm-day-col) + var(--cell-gap));
-    width: 100%;
-  }
-  .heatmap-months > div {
-    width: auto;
-    min-width: 0;
-    overflow: visible;
-  }
-  .heatmap-weeks {
-    display: grid;
-    grid-template-columns: var(--hm-day-col) repeat(var(--hm-cols, 13), minmax(0, 1fr));
-    width: 100%;
-  }
-  .heatmap-week {
-    width: auto;
-    min-width: 0;
-  }
+  .heatmap-months { padding-left: calc(1.75rem + var(--cell-gap)); }
+  .heatmap-months > div, .heatmap-week { width: var(--cell-width); }
   /* The first month can have as little as one week before the next label. */
   .heatmap-year .heatmap-months > div:first-child {
     display: flex;
-    justify-content: flex-start;
+    justify-content: flex-end;
     padding-right: .125rem;
   }
-  .heatmap-week > * {
-    width: 100%;
-    height: auto;
-    aspect-ratio: 1 / 1;
-    max-height: 1.5rem;
-  }
-  .heatmap-year .heatmap-week > * {
-    aspect-ratio: auto;
-    height: 1.0625rem;
-    max-height: none;
-  }
+  .heatmap-week > * { width: 100%; height: 1.125rem; }
   .heatmap-days {
-    display: grid;
-    grid-template-rows: repeat(7, 1fr);
+    grid-template-rows: repeat(7, 1.125rem);
     gap: var(--cell-gap);
     align-items: center;
-    width: var(--hm-day-col);
+    width: 1.75rem;
   }
 }
 

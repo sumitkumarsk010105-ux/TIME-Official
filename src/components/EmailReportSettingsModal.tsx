@@ -179,7 +179,7 @@ export const EmailReportSettingsModal: React.FC<EmailReportSettingsModalProps> =
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--border-paper)] bg-paper-inset flex-shrink-0">
           <div className="flex items-center gap-2">
-            <Mail className="w-4 h-4 text-[var(--gold-ink)]" />
+            <Mail className="w-4 h-4 text-[#D2AF26]" />
             <h3 className="font-serif font-bold text-base">Monthly Email Reports</h3>
           </div>
           <button
@@ -202,7 +202,7 @@ export const EmailReportSettingsModal: React.FC<EmailReportSettingsModalProps> =
           <div className="flex items-center justify-between p-3 rounded-xl bg-paper-inset border border-[var(--border-paper)]">
             <div className="space-y-0.5 pr-3">
               <span className="font-semibold text-ink-primary flex items-center gap-1.5">
-                <CalendarClock className={`w-3.5 h-3.5 ${enabled ? 'text-[var(--gold-ink)]' : 'text-ink-muted'}`} />
+                <CalendarClock className={`w-3.5 h-3.5 ${enabled ? 'text-[#D2AF26]' : 'text-stone-400'}`} />
                 Auto-Send Monthly PDFs
               </span>
               <p className="text-[11px] text-ink-muted">
@@ -259,7 +259,7 @@ export const EmailReportSettingsModal: React.FC<EmailReportSettingsModalProps> =
                   href="https://myaccount.google.com/apppasswords"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-[11px] font-semibold text-[var(--gold-ink)] hover:underline flex items-center gap-1"
+                  className="text-[11px] font-semibold text-[#D2AF26] dark:text-[#D2AF26] hover:underline flex items-center gap-1"
                 >
                   <span>Get App Password</span>
                   <ExternalLink className="w-3 h-3" />
@@ -291,7 +291,7 @@ export const EmailReportSettingsModal: React.FC<EmailReportSettingsModalProps> =
                   href="https://myaccount.google.com/security"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-[var(--gold-ink)] hover:underline font-medium"
+                  className="text-[#D2AF26] dark:text-[#D2AF26] hover:underline font-medium"
                 >
                   Enable 2-Step Verification first ↗
                 </a>
@@ -314,7 +314,7 @@ export const EmailReportSettingsModal: React.FC<EmailReportSettingsModalProps> =
                   setIncludeHabitPdf(e.target.checked);
                   setError(null);
                 }}
-                className="mt-0.5 rounded border-[var(--border-paper)] text-[var(--gold-ink)] focus:ring-[#D2AF26]"
+                className="mt-0.5 rounded border-[var(--border-paper)] text-[#D2AF26] focus:ring-[#D2AF26]"
               />
               <div className="flex-1 min-w-0">
                 <div className="font-semibold text-ink-primary flex items-center gap-1.5">
@@ -336,7 +336,7 @@ export const EmailReportSettingsModal: React.FC<EmailReportSettingsModalProps> =
                   setIncludeDiaryPdf(e.target.checked);
                   setError(null);
                 }}
-                className="mt-0.5 rounded border-[var(--border-paper)] text-[var(--gold-ink)] focus:ring-[#D2AF26]"
+                className="mt-0.5 rounded border-[var(--border-paper)] text-[#D2AF26] focus:ring-[#D2AF26]"
               />
               <div className="flex-1 min-w-0">
                 <div className="font-semibold text-ink-primary flex items-center gap-1.5">
@@ -389,7 +389,7 @@ export const EmailReportSettingsModal: React.FC<EmailReportSettingsModalProps> =
               type="button"
               disabled={isSendingTest}
               onClick={handleSendTest}
-              className="w-full py-2.5 rounded-xl border border-[#D2AF26]/40 bg-[#D2AF26]/10 hover:bg-[#D2AF26]/20 disabled:opacity-60 text-[var(--gold-ink)] font-semibold flex items-center justify-center gap-1.5 transition-colors"
+              className="w-full py-2.5 rounded-xl border border-[#D2AF26]/40 bg-[#D2AF26]/10 hover:bg-[#D2AF26]/20 disabled:opacity-60 text-[#D2AF26] dark:text-[#D2AF26] font-semibold flex items-center justify-center gap-1.5 transition-colors"
             >
               {isSendingTest ? (
                 <>

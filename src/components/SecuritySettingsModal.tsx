@@ -106,7 +106,7 @@ export const SecuritySettingsModal: React.FC<SecuritySettingsModalProps> = ({
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--border-paper)] bg-paper-inset">
           <div className="flex items-center gap-2">
-            <Lock className="w-4 h-4 text-[var(--gold-ink)]" />
+            <Lock className="w-4 h-4 text-[#D2AF26]" />
             <h3 className="font-serif font-bold text-base">App Security Lock</h3>
           </div>
           <button
@@ -124,7 +124,7 @@ export const SecuritySettingsModal: React.FC<SecuritySettingsModalProps> = ({
           <div className="flex items-center justify-between p-3 rounded-xl bg-paper-inset border border-[var(--border-paper)]">
             <div className="space-y-0.5 pr-2">
               <span className="font-semibold text-ink-primary flex items-center gap-1.5">
-                {isEnabled ? <Lock className="w-3.5 h-3.5 text-[var(--gold-ink)]" /> : <Unlock className="w-3.5 h-3.5 text-ink-muted" />}
+                {isEnabled ? <Lock className="w-3.5 h-3.5 text-[#D2AF26]" /> : <Unlock className="w-3.5 h-3.5 text-ink-muted" />}
                 Require Passcode on Launch
               </span>
               <p className="text-[11px] text-ink-muted">
@@ -245,7 +245,7 @@ export const SecuritySettingsModal: React.FC<SecuritySettingsModalProps> = ({
                   onClose();
                   onLockNow();
                 }}
-                className="px-3 py-2 text-xs font-semibold rounded-xl text-[var(--gold-ink)] hover:bg-[#D2AF26]/10 dark:hover:bg-[#D2AF26]/15 border border-[#D2AF26]/30 transition-colors flex items-center gap-1"
+                className="px-3 py-2 text-xs font-semibold rounded-xl text-[#D2AF26] dark:text-[#D2AF26] hover:bg-[#D2AF26]/10 dark:hover:bg-[#D2AF26]/15 border border-[#D2AF26]/30 transition-colors flex items-center gap-1"
               >
                 <Lock className="w-3.5 h-3.5" />
                 <span>Lock Now</span>

@@ -438,7 +438,7 @@ export const TimelineView = React.memo<TimelineViewProps>(({
       </div>
 
       {/* 24-Hour Split Two-Column Canvas: 00:00–12:00 (Left) & 12:00–24:00 (Right) */}
-      <div className="p-3 sm:p-5 xl:py-2.5 xl:px-4 bg-paper-light dark:bg-paper-dark">
+      <div className="p-3 sm:p-5 xl:py-3 bg-paper-light dark:bg-paper-dark">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8">
           {[
             { halfStart: 0, hourStart: 0, label: '00:00 – 12:00 · Morning (AM)', Icon: Sunrise, ink: 'var(--gold-ink)', refObj: amContainerRef },
@@ -560,18 +560,6 @@ export const TimelineView = React.memo<TimelineViewProps>(({
                         24,
                         (segEnd - segStart) * PIXELS_PER_MINUTE
                       );
-                      const nextActStart = activities.reduce((earliest, other) => {
-                        if (other.id === act.id) return earliest;
-                        const oStart = Math.max(other.startMinute, halfStart);
-                        if (oStart >= segEnd && oStart < halfEnd && oStart < earliest) {
-                          return oStart;
-                        }
-                        return earliest;
-                      }, Infinity);
-                      const desktopMaxH =
-                        nextActStart !== Infinity
-                          ? `${Math.max(16, (nextActStart - segStart) * PIXELS_PER_MINUTE - 1)}px`
-                          : 'none';
 
                       const cat = CATEGORIES[act.category] || CATEGORIES.prod;
                       const categoryMark = `var(--category-${cat.id}-mark)`;
@@ -590,10 +578,9 @@ export const TimelineView = React.memo<TimelineViewProps>(({
                           style={{
                             top: `${topPx}px`,
                             height: `${heightPx}px`,
-                            '--diary-block-max-h': desktopMaxH,
                             backgroundColor: `color-mix(in srgb, ${categoryMark} 14%, var(--card-paper))`,
                             borderColor: categoryMark,
-                          } as React.CSSProperties}
+                          }}
                           className={`activity-block absolute left-1.5 right-1.5 rounded-xl border-2 transition-shadow cursor-pointer shadow-sm overflow-hidden flex flex-col group ${
                             isDraggingThis
                               ? 'ring-2 ring-cyan-400 z-30 opacity-90 touch-none'

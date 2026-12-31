@@ -98,10 +98,10 @@ export const PlanGoalsSummaryCard: React.FC<PlanGoalsSummaryCardProps> = React.m
   ];
 
   return (
-    <section className="paper-card w-full min-w-0 overflow-hidden rounded-2xl p-3 sm:p-4 xl:p-3.5 xl:h-full xl:flex xl:flex-col xl:justify-between bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-3 xl:space-y-2 text-ink-primary">
+    <section className="paper-card w-full min-w-0 overflow-hidden rounded-2xl p-3 sm:p-4 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-3 text-ink-primary">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div className="min-w-0">
-          <h3 className="font-serif text-lg sm:text-xl xl:text-lg font-bold tabular-nums text-ink-primary flex items-center gap-2">
+          <h3 className="font-serif text-lg sm:text-xl font-bold tabular-nums text-ink-primary flex items-center gap-2">
             <ListChecks className="w-4 h-4 text-[var(--gold-ink)] flex-shrink-0" />
             <span>To-Do &amp; Goals Summary</span>
           </h3>
@@ -187,7 +187,7 @@ export const PlanGoalsSummaryCard: React.FC<PlanGoalsSummaryCardProps> = React.m
       </div>
 
       {/* Priority Completion Breakdown */}
-      <div className="space-y-2 xl:space-y-1.5">
+      <div className="space-y-2">
         <p className="text-[10px] xl:text-[11px] font-mono uppercase tracking-wider font-semibold text-ink-secondary">
           Completion by Priority
         </p>

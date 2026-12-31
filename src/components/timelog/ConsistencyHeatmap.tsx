@@ -133,7 +133,7 @@ export const ConsistencyHeatmap: React.FC<ConsistencyHeatmapProps> = React.memo(
   }, [rangeDays, currentDate, activities]);
 
   return (
-    <section className="paper-card w-full min-w-0 overflow-hidden rounded-2xl p-3 sm:p-4 xl:p-3.5 xl:h-full xl:flex xl:flex-col xl:justify-between bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-2.5 xl:space-y-2 text-ink-primary">
+    <section className="paper-card w-full min-w-0 overflow-hidden rounded-2xl p-3 sm:p-4 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-2.5 text-ink-primary">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div className="min-w-0">
           <h3 className="font-serif text-base sm:text-lg font-bold text-ink-primary flex items-center gap-2">
@@ -172,11 +172,8 @@ export const ConsistencyHeatmap: React.FC<ConsistencyHeatmapProps> = React.memo(
       </div>
 
       {/* Scrollable Heatmap Grid (never shakes mobile page!) */}
-      <div className="heatmap-scroll w-full max-w-full overflow-x-auto overscroll-x-contain pb-1">
-        <div
-          className={`heatmap-grid inline-flex flex-col gap-1 min-w-max ${rangeDays === 365 ? 'heatmap-year' : ''}`}
-          style={{ '--hm-cols': weeks.length } as React.CSSProperties}
-        >
+      <div className="w-full max-w-full overflow-x-auto overscroll-x-contain pb-1">
+        <div className={`heatmap-grid inline-flex flex-col gap-1 min-w-max ${rangeDays === 365 ? 'heatmap-year' : ''}`}>
           {/* Month labels */}
           <div className="heatmap-months flex items-center gap-1 pl-7 h-3.5 text-[10px] font-mono text-ink-secondary relative">
             {weeks.map((_, idx) => {

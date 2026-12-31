@@ -47,9 +47,9 @@ export const WeeklyRecurringTasks: React.FC<WeeklyRecurringTasksProps> = ({
   };
 
   return (
-    <div className="paper-card bg-paper-card dark:bg-paper-darkcard rounded-2xl p-3 sm:p-5 xl:p-3 border border-[var(--border-paper)] shadow-luxury-card dark:shadow-luxury-dark flex flex-col">
+    <div className="paper-card bg-paper-card dark:bg-paper-darkcard rounded-2xl p-3 sm:p-5 xl:p-3.5 border border-[var(--border-paper)] shadow-luxury-card dark:shadow-luxury-dark flex flex-col">
       {/* Header */}
-      <div className="flex items-center justify-between pb-1.5 sm:pb-2.5 xl:pb-1.5 xl:mb-2 border-b border-[var(--border-paper)] mb-1.5 sm:mb-2.5">
+      <div className="flex items-center justify-between pb-1.5 sm:pb-2.5 xl:pb-2 xl:mb-2 border-b border-[var(--border-paper)] mb-1.5 sm:mb-2.5">
         <div className="flex items-center gap-2 sm:gap-2.5">
           <div className="p-1.5 sm:p-2 rounded-lg bg-purple-500/10 text-[var(--category-fitness-ink)] border border-purple-500/20">
             <Repeat2 className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
@@ -144,7 +144,7 @@ export const WeeklyRecurringTasks: React.FC<WeeklyRecurringTasksProps> = ({
       )}
 
       {/* List */}
-      <div className="space-y-2.5 xl:space-y-1.5 max-h-[300px] overflow-y-auto pr-1">
+      <div className="space-y-2.5 max-h-[300px] overflow-y-auto pr-1">
         {weeklyTasks.length === 0 ? (
           <div className="rounded-xl border border-dashed border-[var(--border-paper)] bg-paper-inset px-3 sm:px-4 py-2.5 sm:py-6 xl:py-3 text-center space-y-0.5 sm:space-y-1">
             <p className="font-serif text-xs sm:text-sm font-semibold text-ink-primary">No weekly routines yet</p>
@@ -159,7 +159,7 @@ export const WeeklyRecurringTasks: React.FC<WeeklyRecurringTasksProps> = ({
             return (
               <div
                 key={task.id}
-                className="p-2.5 xl:p-2 rounded-xl border border-[var(--border-paper)] bg-paper-inset hover:border-[var(--border-paper-strong)] hover:bg-paper-hover space-y-2 xl:space-y-1.5 group shadow-[0_1px_3px_rgba(0,0,0,0.03)] transition-all"
+                className="p-2.5 rounded-xl border border-[var(--border-paper)] bg-paper-inset hover:border-[var(--border-paper-strong)] hover:bg-paper-hover space-y-2 group shadow-[0_1px_3px_rgba(0,0,0,0.03)] transition-all"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0 flex-1">
@@ -229,7 +229,7 @@ export const WeeklyRecurringTasks: React.FC<WeeklyRecurringTasksProps> = ({
                         ) : !isTargetDay ? (
                           <Lock className="w-2.5 h-2.5 text-ink-muted" />
                         ) : (
-                          <span className="w-3 h-3 xl:hidden" />
+                          <span className="w-3 h-3" />
                         )}
                       </button>
                     );

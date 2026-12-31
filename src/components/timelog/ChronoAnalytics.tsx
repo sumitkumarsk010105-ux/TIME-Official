@@ -314,9 +314,9 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
   );
 
   return (
-    <div className="space-y-3.5 sm:space-y-4 xl:space-y-2 w-full min-w-0 overflow-x-hidden">
+    <div className="space-y-3.5 sm:space-y-4 xl:space-y-3 w-full min-w-0 overflow-x-hidden">
       {/* Top Header Toolbar */}
-      <div className="analytics-toolbar flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pb-2.5 xl:pb-1.5 border-b border-[var(--border-paper)]">
+      <div className="analytics-toolbar flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pb-2.5 border-b border-[var(--border-paper)]">
         <div className="flex-shrink-0">
           <h2 className="font-serif text-lg sm:text-xl font-bold text-ink-primary">
             Stats
@@ -336,7 +336,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
       </div>
 
       {/* ================= 1. DAILY OVERVIEW (Full Width, Compact) ================= */}
-      <section className="paper-card rounded-2xl p-3 sm:p-4 xl:py-2.5 xl:px-3.5 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-2.5 xl:space-y-2">
+      <section className="paper-card rounded-2xl p-3 sm:p-4 xl:py-3 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-2.5">
         <div className="flex items-center justify-between flex-wrap gap-1.5">
           <span className="font-sans text-[11px] sm:text-xs font-bold uppercase tracking-wider text-ink-secondary flex items-center gap-1.5">
             <Calendar className="w-3.5 h-3.5" />
@@ -363,7 +363,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
             return (
               <div
                 key={spec.key}
-                className="px-2.5 py-2.5 xl:py-1.5 rounded-xl border flex items-center justify-between gap-2 min-w-0"
+                className="px-2.5 py-2.5 rounded-xl border flex items-center justify-between gap-2 min-w-0"
                 style={{
                   backgroundColor: `color-mix(in srgb, var(--category-${spec.key}-fill) 12%, var(--card-paper))`,
                   borderColor: `color-mix(in srgb, var(--category-${spec.key}-mark) 36%, var(--card-paper))`,
@@ -397,7 +397,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
       </section>
 
       {/* ================= 2. TRENDS (Full Width, Wrapped Multi-Track Bars) ================= */}
-      <div className="space-y-2 xl:space-y-1.5">
+      <div className="space-y-2">
         <div className="analytics-trends-toolbar flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-baseline gap-2 min-w-0">
             <h3 className="font-serif text-base sm:text-lg font-bold text-ink-primary flex items-center gap-1.5 flex-shrink-0">
@@ -579,7 +579,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
       </div>
 
       {/* ================= 3. CONSISTENCY & 4. PLANS & GOALS (Side by Side on Laptop, Stacked on Mobile) ================= */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 xl:gap-3 items-start xl:items-stretch">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 xl:gap-3 items-start">
         <ConsistencyHeatmap currentDate={currentDate} activities={activities} />
         <PlanGoalsSummaryCard dailyPlans={dailyPlans} goals={goals} />
       </div>

@@ -255,13 +255,13 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
         <div
           className={`grid ${
             rail
-              ? 'mark-labels grid-cols-[minmax(0,1fr)_44px_92px_22px] gap-1.5 px-2.5 py-1 text-[11px]'
+              ? 'mark-labels grid-cols-[minmax(0,1fr)_56px_94px_24px] gap-1.5 px-3 py-1 text-[11px]'
               : 'grid-cols-[minmax(0,1fr)_auto_auto_auto] sm:grid-cols-[minmax(0,1fr)_54px_auto_auto] gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-1 sm:py-1.5'
           } items-center border-b border-[var(--border-paper)]/70 text-[10px] font-sans font-semibold text-ink-secondary`}
         >
           <span>Habit</span>
           <span className={rail ? 'text-right whitespace-nowrap' : 'text-right pr-1'}>
-            {rail ? '%' : 'Monthly'}
+            {rail ? 'Monthly %' : 'Monthly'}
           </span>
           <span className="text-center">Status</span>
           <span className={rail ? 'w-5' : 'w-6'} aria-hidden="true" />
@@ -294,7 +294,7 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
                 key={habit.id}
                 className={`grid ${
                   rail
-                    ? 'mark-row grid-cols-[minmax(0,1fr)_44px_92px_22px] gap-1.5 px-2.5 py-0.5'
+                    ? 'mark-row grid-cols-[minmax(0,1fr)_56px_94px_24px] gap-1.5 px-3 py-0.5'
                     : `grid-cols-[minmax(0,1fr)_auto_auto_auto] sm:grid-cols-[minmax(0,1fr)_54px_auto_auto] gap-1.5 sm:gap-2 px-2.5 sm:px-4 ${
                         embedded ? 'py-1' : 'py-1.5 sm:py-2'
                       }`

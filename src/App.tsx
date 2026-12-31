@@ -1558,7 +1558,7 @@ export const App: React.FC = () => {
       {/* Restructured Layout: 2 charts in a row, analytics below   */}
       {/* ========================================================= */}
       {appMode === 'radial' && (
-        <main className="habits-view no-print flex-1 max-w-7xl xl:max-w-[1440px] w-full mx-auto px-2.5 sm:px-6 lg:px-8 xl:px-4 py-3 sm:py-6 xl:pt-3.5 xl:pb-2.5 space-y-4 sm:space-y-8 xl:space-y-2">
+        <main className="habits-view no-print flex-1 max-w-7xl xl:max-w-[1440px] w-full mx-auto px-2.5 sm:px-6 lg:px-8 xl:px-4 py-3 sm:py-6 xl:pt-5 xl:pb-3 space-y-4 sm:space-y-8 xl:space-y-2">
           {/* Month Masthead */}
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 xl:gap-3 border-b border-[var(--border-paper)] pb-5 xl:pb-2">
             <div className="flex-shrink-0">
@@ -1580,7 +1580,7 @@ export const App: React.FC = () => {
             <QuoteBanner
               quote={activeQuote}
               onNext={handleNextQuote}
-              className="flex-1 min-w-0 max-w-2xl xl:max-w-none"
+              className="flex-1 min-w-0 max-w-2xl"
             />
 
             <div className="flex items-stretch sm:items-center gap-2 w-full lg:w-auto flex-shrink-0">
@@ -1661,7 +1661,7 @@ export const App: React.FC = () => {
                       key={`dial-pair-${pairIdx}`}
                       className={`dial-pair grid grid-cols-1 gap-4 xl:gap-3 ${
                         pair.length === 2
-                          ? 'xl:grid-cols-[repeat(2,minmax(0,1fr))_clamp(340px,26.5vw,408px)]'
+                          ? 'xl:grid-cols-[repeat(2,minmax(0,1fr))_clamp(348px,27vw,396px)]'
                           : pair[0].chartHabits.length < 4 ? 'solo-dial short-dial' : 'solo-dial'
                       }`}
                     >
@@ -1760,7 +1760,7 @@ export const App: React.FC = () => {
       )}
 
       {appMode === 'flow' && (
-        <main className={`no-print flex-1 max-w-5xl xl:max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-4 py-5 sm:py-6 xl:pt-3.5 xl:pb-2.5 space-y-5 xl:space-y-2.5 ${flowView === 'focus' ? 'focus-view' : 'diary-view'}`}>
+        <main className={`no-print flex-1 max-w-5xl xl:max-w-[1312px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-4 py-5 sm:py-6 xl:pt-5 xl:pb-3 space-y-5 xl:space-y-3 ${flowView === 'focus' ? 'focus-view' : 'diary-view'}`}>
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-3 xl:pb-2 border-b border-[var(--border-paper)]">
             <div className="min-w-0 xl:flex xl:items-center xl:gap-5">
               <h1 className="flex items-center gap-2.5 font-serif text-2xl sm:text-3xl font-bold text-ink-primary">
@@ -1858,7 +1858,7 @@ export const App: React.FC = () => {
       {/* MODE 4: UNIFIED ANALYTICS                                 */}
       {/* ========================================================= */}
       {appMode === 'analytics' && (
-        <main className="analytics-view no-print flex-1 max-w-5xl xl:max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-4 py-5 sm:py-6 xl:pt-3.5 xl:pb-2.5">
+        <main className="analytics-view no-print flex-1 max-w-5xl xl:max-w-[1312px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-4 py-5 sm:py-6 xl:pt-5 xl:pb-3">
           <React.Suspense
             fallback={
               <div role="status" aria-label="Loading Analytics" className="flex justify-center py-6">

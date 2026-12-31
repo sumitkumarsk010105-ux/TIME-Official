@@ -85,10 +85,9 @@ function fmtScaleMax(mins: number, isHourly: boolean): string {
 }
 
 const DESKTOP_TRENDS_QUERY = '(min-width: 1280px)';
-// An 11px two-digit label needs ~13.2px. A 25px slot keeps a crisp ~21px bar
-// plus a 4px gutter and ~8px breathing room around labels, fitting 45d in one row
-// at 1280px and up to 52d at 1440px+ without horizontal scrolling or crowding.
-const DESKTOP_SLOT_WIDTH = 25;
+// An 11px two-digit label needs about 13px. A 28px slot leaves room
+// around it for scanning, a 4px gutter between bars, and a usable hit area.
+const DESKTOP_SLOT_WIDTH = 28;
 
 /** Choose balanced slots-per-block based on range and measured track pixel width */
 function computeSlotsPerBlock(
@@ -102,7 +101,6 @@ function computeSlotsPerBlock(
     const capacity = Math.max(1, Math.floor(trackWidth / DESKTOP_SLOT_WIDTH));
     return Math.ceil(total / Math.ceil(total / capacity));
   }
-
   // Sized so 15 two-digit columns fit cleanly on standard phones (~360px+); dynamically reduces on narrower screens (e.g. 320px)
   const minSlotPx = isHourly ? 17 : 16;
   const maxFit = Math.max(4, Math.floor(Math.max(160, trackWidth) / minSlotPx));
@@ -325,7 +323,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
   const gridTemplate = `repeat(${slotsPerBlock}, minmax(0, 1fr))`;
 
   return (
-    <section className="paper-card w-full min-w-0 rounded-2xl p-2 sm:p-4 xl:py-2 xl:px-3.5 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-2.5 xl:space-y-1.5 text-ink-primary">
+    <section className="paper-card w-full min-w-0 rounded-2xl p-2 sm:p-4 xl:py-3 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-2.5 text-ink-primary">
       {/* Compact Header Strip: Common Scale + Averages */}
       <div className="flex items-center justify-between flex-wrap gap-x-3 gap-y-1 text-[9.5px] sm:text-[10px] xl:text-[11px] font-mono text-ink-secondary">
         <span>Scale: 0 – {fmtScaleMax(sharedMax, isHourly)}</span>
@@ -377,7 +375,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
                     return (
                       <div
                         key={`lbl-${bIdx}-${catId}`}
-                        className="h-7 sm:h-8 xl:h-7 flex items-center gap-1 min-w-0"
+                        className="h-7 sm:h-8 flex items-center gap-1 min-w-0"
                       >
                         <span
                           className="w-1.5 h-1.5 rounded-full flex-shrink-0"
@@ -512,7 +510,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
                       return (
                         <div
                           key={`trk-${bIdx}-${catId}`}
-                          className="relative h-7 sm:h-8 xl:h-7 w-full border-b border-[var(--chart-grid)] grid items-end z-10"
+                          className="relative h-7 sm:h-8 w-full border-b border-[var(--chart-grid)] grid items-end z-10"
                           style={{ gridTemplateColumns: gridTemplate }}
                         >
                           {/* Optional Target Dashed Line */}
@@ -600,10 +598,10 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
 
       {/* Selected Date / Hour Interactive Breakdown (4 compact tiles) */}
       {activeRow && (
-        <div className="pt-2 xl:pt-1.5 border-t border-[var(--border-paper)] space-y-2 xl:space-y-1.5">
+        <div className="pt-2 border-t border-[var(--border-paper)] space-y-2">
           <div className="flex items-baseline justify-between gap-2 flex-wrap">
             <div className="flex items-baseline gap-2 min-w-0">
-              <span className="font-serif text-base sm:text-lg xl:text-base xl:tracking-normal font-bold text-ink-primary">
+              <span className="font-serif text-base sm:text-lg font-bold text-ink-primary">
                 {activeRow.label}
               </span>
               <span className="text-xs font-mono text-ink-secondary">
@@ -622,7 +620,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
               return (
                 <div
                   key={`tile-${catId}`}
-                  className="px-2.5 py-1.5 xl:py-1 rounded-xl border border-[var(--border-paper)] flex items-center justify-between gap-1.5 min-w-0"
+                  className="px-2.5 py-1.5 rounded-xl border border-[var(--border-paper)] flex items-center justify-between gap-1.5 min-w-0"
                   style={{ backgroundColor: meta.tileBg }}
                 >
                   <span className="text-[10.5px] sm:text-[11px] font-sans font-semibold truncate" style={{ color: meta.ink }}>

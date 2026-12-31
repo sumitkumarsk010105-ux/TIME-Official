@@ -243,13 +243,13 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
   const cy = 0;
 
   return (
-    <div className="paper-card relative rounded-2xl p-5 sm:p-6 xl:p-2.5 border border-[var(--border-paper)] shadow-luxury-card dark:shadow-luxury-dark flex flex-col justify-between overflow-visible group/card bg-paper-card dark:bg-paper-darkcard xl:h-full">
+    <div className="paper-card relative rounded-2xl p-5 sm:p-6 xl:p-3 border border-[var(--border-paper)] shadow-luxury-card dark:shadow-luxury-dark flex flex-col justify-between overflow-visible group/card bg-paper-card dark:bg-paper-darkcard xl:h-full">
       {/* Subtle Luxury Corner Watermark */}
       <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-sky-500/[0.03] to-transparent pointer-events-none rounded-tr-2xl overflow-hidden" />
 
       {/* Chart Top Header */}
       <div
-        className={`flex items-center justify-between gap-2 pb-2.5 xl:pb-1.5 border-b border-[var(--border-paper-inner)] mb-2 xl:mb-1 relative ${
+        className={`flex items-center justify-between gap-2 pb-2.5 xl:pb-2 border-b border-[var(--border-paper-inner)] mb-2 xl:mb-1 relative ${
           isMenuOpen ? 'z-50' : 'z-20'
         }`}
       >
@@ -257,19 +257,19 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
           <div className="px-2.5 py-1 xl:px-2 xl:py-0.5 rounded-md bg-paper-inset border border-[var(--border-paper)] text-ink-secondary font-sans text-xs font-bold tracking-[0.14em] uppercase flex-shrink-0 shadow-2xs">
             DIAL {String(chartIndex + 1).padStart(2, '0')} / {String(Math.max(1, totalCharts)).padStart(2, '0')}
           </div>
-          <span className="font-serif italic text-ink-secondary text-sm hidden sm:inline xl:hidden 2xl:inline xl:truncate font-medium">
-            {monthName} {year}<span className="xl:hidden"> · Open-Arc Register</span>
+          <span className="font-serif italic text-ink-secondary text-sm hidden sm:inline xl:hidden 2xl:inline font-medium">
+            {monthName} {year} · Open-Arc Register
           </span>
         </div>
 
         {/* Action Controls & Header Menu */}
-        <div className="flex items-center gap-2 xl:gap-1.5 xl:flex-shrink-0">
+        <div className="flex items-center gap-2 xl:gap-1.5">
           <button
             onClick={() => onAddTaskToChart(chartIndex)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 xl:px-2.5 xl:py-1 rounded-lg border border-sky-600/40 text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950/40 font-sans text-xs font-semibold transition-all shadow-xs xl:whitespace-nowrap xl:flex-shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 xl:px-2.5 xl:py-1 rounded-lg border border-sky-600/40 text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950/40 font-sans text-xs font-semibold transition-all shadow-xs"
             title={habits.length < 5 ? "Add Habit Ring to this Dial" : "Add Habit to Next Dial"}
           >
-            <Plus className="w-3.5 h-3.5 xl:flex-shrink-0" />
+            <Plus className="w-3.5 h-3.5" />
             <span>Add Habit</span>
           </button>
 

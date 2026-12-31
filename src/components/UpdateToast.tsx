@@ -1,6 +1,5 @@
 import React from 'react';
-import { TimeLogo } from './TimeLogo';
-import { RefreshCw, X } from 'lucide-react';
+import { RefreshCw, Sparkles, X } from 'lucide-react';
 
 interface UpdateToastProps {
   onUpdate: () => void;
@@ -13,14 +12,14 @@ export const UpdateToast: React.FC<UpdateToastProps> = ({ onUpdate, onDismiss })
       <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 px-4 py-3 bg-paper-card text-ink-primary rounded-2xl shadow-2xl border border-[var(--border-paper)] backdrop-blur-md">
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-8 h-8 rounded-xl bg-[var(--gold-paper)] text-[var(--gold-ink)] flex items-center justify-center flex-shrink-0">
-            <TimeLogo className="w-6 h-6 text-ink-primary" decorative />
+            <Sparkles className="w-4 h-4 animate-pulse" />
           </div>
           <div className="min-w-0">
             <h4 className="text-xs font-bold font-sans text-ink-primary flex items-center gap-1.5">
-              Update available
+              New Update Available!
             </h4>
             <p className="text-[11px] text-ink-secondary font-sans">
-              Refresh to load the latest version.
+              A fresh update is ready to apply.
             </p>
           </div>
         </div>

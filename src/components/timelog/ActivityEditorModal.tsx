@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { X, Sparkles, Trash2, Clock, AlertTriangle } from 'lucide-react';
 import type { Activity, CustomSubject } from '../../types/timelog';
 import type { CategoryId } from '../../types';
-import { ActivityCategoryIcon } from '../ActivityCategoryIcon';
 import { CATEGORIES } from '../../types';
 import { classifyActivityTitle } from '../../utils/nlpClassifier';
 import { minuteToTimeString } from '../../utils/timelogStorage';
@@ -161,7 +160,7 @@ export const ActivityEditorModal: React.FC<ActivityEditorModalProps> = ({
         {/* Modal Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border-paper)] bg-paper-inset">
           <div className="flex items-center gap-2">
-            <div className="p-2 rounded-xl bg-sky-500/10 text-[var(--category-sleep-ink)] border border-sky-500/20">
+            <div className="p-2 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20">
               <Clock className="w-5 h-5" />
             </div>
             <div>
@@ -174,7 +173,6 @@ export const ActivityEditorModal: React.FC<ActivityEditorModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close activity editor"
             className="p-1.5 rounded-lg text-ink-muted hover:text-ink-primary"
           >
             <X className="w-5 h-5" />
@@ -202,9 +200,9 @@ export const ActivityEditorModal: React.FC<ActivityEditorModalProps> = ({
             {autoReason && (
               <div className="mt-1.5 flex items-center justify-between text-xs font-mono text-ink-muted">
                 <div className="flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-[var(--category-sleep-ink)] flex-shrink-0" />
+                  <Sparkles className="w-3.5 h-3.5 text-sky-500 flex-shrink-0" />
                   <span>
-                    Suggested category: <strong className="text-ink-primary dark:text-ink-darkprimary">{autoReason}</strong>
+                    Auto-decision: <strong className="text-ink-primary dark:text-ink-darkprimary">{autoReason}</strong>
                   </span>
                 </div>
                 {isManualOverride && (
@@ -217,7 +215,7 @@ export const ActivityEditorModal: React.FC<ActivityEditorModalProps> = ({
                       setAutoReason(result.reason);
                       setConfidence(result.confidence);
                     }}
-                    className="text-xs text-[var(--category-sleep-ink)] hover:underline"
+                    className="text-xs text-sky-500 hover:underline"
                   >
                     Reset to Auto
                   </button>
@@ -229,10 +227,10 @@ export const ActivityEditorModal: React.FC<ActivityEditorModalProps> = ({
           {/* 4 Category Selector Pills */}
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-ink-secondary dark:text-ink-darksecondary mb-1.5 flex items-center justify-between">
-              <span>Category</span>
+              <span>Category (Tap to Change / Override)</span>
               {isManualOverride && (
                 <span className="text-xs text-[var(--gold-ink)] font-mono font-normal">
-                  Selected manually
+                  Manual choice locked
                 </span>
               )}
             </label>
@@ -246,19 +244,24 @@ export const ActivityEditorModal: React.FC<ActivityEditorModalProps> = ({
                     key={catId}
                     type="button"
                     onClick={() => handleManualCategorySelect(catId)}
-                    aria-pressed={isSelected}
                     className={`p-2.5 rounded-xl border text-left flex items-center gap-2 transition-all ${
                       isSelected
-                        ? 'shadow-sm'
-                        : 'border-[var(--border-paper)] hover:border-[var(--border-paper-strong)] bg-paper-card'
+                        ? 'ring-2 ring-[var(--horo-lapis)] shadow-sm border-transparent'
+                        : 'border-[var(--border-paper)] hover:border-[var(--border-paper)] bg-paper-card'
                     }`}
                     style={{
-                      backgroundColor: isSelected ? `color-mix(in srgb, var(--category-${catId}-fill) 14%, var(--card-paper))` : undefined,
-                      borderColor: isSelected ? `var(--category-${catId}-mark)` : undefined,
+                      backgroundColor: isSelected ? `${cat.color}25` : undefined,
                     }}
                   >
-                    <ActivityCategoryIcon category={catId} />
-                    <span className="min-w-0 text-xs font-semibold leading-tight">{cat.badge}</span>
+                    <div
+                      className="w-3 h-3 rounded-full flex-shrink-0"
+                      style={{ backgroundColor: cat.color }}
+                    />
+                    <div className="min-w-0">
+                      <p className="font-sans text-xs font-bold leading-tight truncate" style={{ color: isSelected ? `var(--category-${cat.id}-ink)` : undefined }}>
+                        {cat.badge}
+                      </p>
+                    </div>
                   </button>
                 );
               })}
