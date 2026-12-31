@@ -750,9 +750,30 @@ hr {
     gap: .625rem;
   }
   .focus-secondary-panels > .focus-panel { margin-block: 0 !important; }
+  .focus-secondary-panels > .focus-todo-card {
+    display: flex;
+    flex-direction: column;
+    max-height: var(--focus-timer-h, none);
+    min-height: 0;
+  }
+  .focus-secondary-panels > .focus-todo-card > :not(.focus-list) {
+    flex-shrink: 0;
+  }
+  .focus-secondary-panels > .focus-todo-card > .focus-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+  }
   .focus-secondary-panels .focus-panel > :first-child { flex-wrap: wrap; }
-  .focus-todo-form { flex-direction: column; gap: .375rem; }
-  .focus-todo-form > div { gap: .375rem; }
+  .focus-todo-form { flex-direction: column; gap: .375rem; flex-shrink: 0; }
+  .focus-todo-form > input { flex: 0 0 auto; width: 100%; }
+  .focus-todo-form > div { flex-wrap: nowrap; gap: .375rem; width: 100%; }
+  .focus-todo-form > div > select { flex: 1 1 0; min-width: 0; padding-inline: .5rem; }
+  .focus-todo-form > div > div { flex: 1.25 1 0; min-width: 0; }
+  .focus-todo-form > div > div > input { flex: 1 1 0; width: 100%; min-width: 0; }
+  .focus-todo-form > div > div > select { flex: 0 0 auto; }
+  .focus-todo-form > div > button { flex: 0 0 auto; padding-inline: .625rem; }
   .focus-secondary-panels .focus-list .truncate,
   .focus-secondary-panels .focus-calculator-tile .truncate {
     white-space: normal;

@@ -119,6 +119,21 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [statusBanner, setStatusBanner] = useState<string>('');
   const completionChimeFiredRef = useRef<boolean>(false);
+  const timerCardRef = useRef<HTMLElement>(null);
+  const [timerCardHeight, setTimerCardHeight] = useState<number | null>(null);
+
+  useEffect(() => {
+    const el = timerCardRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const update = () => {
+      const h = Math.round(el.getBoundingClientRect().height);
+      if (h > 0) setTimerCardHeight((prev) => (prev === h ? prev : h));
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   // --- Card 2: To-Do List | Goals state ---
   const [rightTab, setRightTab] = useState<'todo' | 'goals'>('todo');
@@ -610,9 +625,13 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
 
       {/* Main Clean Layout: Card 1 (Timer) + Card 2 (Daily Plan) */}
       <CompactSections label="Focus sections" options={['Focus', 'Daily Plan', 'Calculator']} value={focusPanel} onChange={setFocusPanel} />
-      <div data-panel={focusPanel} className="focus-layout grid grid-cols-1 lg:grid-cols-12 gap-5 xl:gap-4 items-start">
+      <div
+        data-panel={focusPanel}
+        style={timerCardHeight ? ({ '--focus-timer-h': `${timerCardHeight}px` } as React.CSSProperties) : undefined}
+        className="focus-layout grid grid-cols-1 lg:grid-cols-12 gap-5 xl:gap-4 items-start"
+      >
         {/* CARD 1: Circular Radial Focus Timer / Stopwatch */}
-        <section className="lg:col-span-5 paper-card xl:p-4 xl:space-y-3 focus-timer-card rounded-2xl p-5 sm:p-6 border border-[var(--border-paper)] shadow-sm space-y-5 min-w-0">
+        <section ref={timerCardRef} className="lg:col-span-5 paper-card xl:p-4 xl:space-y-3 focus-timer-card rounded-2xl p-5 sm:p-6 border border-[var(--border-paper)] shadow-sm space-y-5 min-w-0">
           {/* 2 Simple Modes: Timer / Stopwatch */}
           <div className="grid grid-cols-2 p-1 rounded-xl bg-paper-inset border border-[var(--border-paper)]">
             <button
@@ -827,7 +846,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
         {/* Right Column: Card 2 (Daily Plan) + Card 3 (Compact Focus Calculator) */}
         <div className="focus-secondary-panels lg:col-span-7 space-y-5 xl:space-y-3 min-w-0">
           {/* CARD 2: Daily To-Do List | Goals (Days / Months / Years) */}
-          <section className="focus-panel paper-card rounded-2xl p-5 xl:p-4 xl:space-y-3 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-4 min-w-0">
+          <section className={`focus-panel ${rightTab === 'todo' ? 'focus-todo-card ' : ''}paper-card rounded-2xl p-5 xl:p-4 xl:space-y-3 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-4 min-w-0`}>
             {/* Switcher: To-Do List vs Goals */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <div className="inline-flex p-1 rounded-xl bg-paper-inset border border-[var(--border-paper)] self-start">
