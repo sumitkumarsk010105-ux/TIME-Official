@@ -1,0 +1,436 @@
+{
+  "1280x720": {
+    "24h": {
+      "blocks": 1,
+      "slotsPerRow": 24,
+      "trackW": 1150,
+      "slotW": 47.92,
+      "clippedLabels": 0,
+      "cardW": 1248,
+      "cardH": 299,
+      "overflowX": false
+    },
+    "30d": {
+      "blocks": 1,
+      "slotsPerRow": 31,
+      "trackW": 1150,
+      "slotW": 37.1,
+      "clippedLabels": 0,
+      "cardW": 1248,
+      "cardH": 299,
+      "overflowX": false
+    },
+    "35d": {
+      "blocks": 1,
+      "slotsPerRow": 36,
+      "trackW": 1150,
+      "slotW": 31.94,
+      "clippedLabels": 0,
+      "cardW": 1248,
+      "cardH": 299,
+      "overflowX": false
+    },
+    "40d": {
+      "blocks": 1,
+      "slotsPerRow": 41,
+      "trackW": 1150,
+      "slotW": 28.05,
+      "clippedLabels": 0,
+      "cardW": 1248,
+      "cardH": 299,
+      "overflowX": false
+    },
+    "45d": {
+      "blocks": 2,
+      "slotsPerRow": 24,
+      "trackW": 1150,
+      "slotW": 47.92,
+      "clippedLabels": 0,
+      "cardW": 1248,
+      "cardH": 501,
+      "overflowX": false
+    },
+    "60d": {
+      "blocks": 2,
+      "slotsPerRow": 31,
+      "trackW": 1150,
+      "slotW": 37.1,
+      "clippedLabels": 0,
+      "cardW": 1248,
+      "cardH": 501,
+      "overflowX": false
+    }
+  },
+  "1366x768": {
+    "24h": {
+      "blocks": 1,
+      "slotsPerRow": 24,
+      "trackW": 1182,
+      "slotW": 49.25,
+      "clippedLabels": 0,
+      "cardW": 1280,
+      "cardH": 299,
+      "overflowX": false
+    },
+    "30d": {
+      "blocks": 1,
+      "slotsPerRow": 31,
+      "trackW": 1182,
+      "slotW": 38.13,
+      "clippedLabels": 0,
+      "cardW": 1280,
+      "cardH": 299,
+      "overflowX": false
+    },
+    "35d": {
+      "blocks": 1,
+      "slotsPerRow": 36,
+      "trackW": 1182,
+      "slotW": 32.83,
+      "clippedLabels": 0,
+      "cardW": 1280,
+      "cardH": 299,
+      "overflowX": false
+    },
+    "40d": {
+      "blocks": 1,
+      "slotsPerRow": 41,
+      "trackW": 1182,
+      "slotW": 28.83,
+      "clippedLabels": 0,
+      "cardW": 1280,
+      "cardH": 299,
+      "overflowX": false
+    },
+    "45d": {
+      "blocks": 2,
+      "slotsPerRow": 24,
+      "trackW": 1182,
+      "slotW": 49.25,
+      "clippedLabels": 0,
+      "cardW": 1280,
+      "cardH": 501,
+      "overflowX": false
+    },
+    "60d": {
+      "blocks": 2,
+      "slotsPerRow": 31,
+      "trackW": 1182,
+      "slotW": 38.13,
+      "clippedLabels": 0,
+      "cardW": 1280,
+      "cardH": 501,
+      "overflowX": false
+    }
+  },
+  "1440x900": {
+    "24h": {
+      "blocks": 1,
+      "slotsPerRow": 24,
+      "trackW": 1182,
+      "slotW": 49.25,
+      "clippedLabels": 0,
+      "cardW": 1280,
+      "cardH": 299,
+      "overflowX": false
+    },
+    "30d": {
+      "blocks": 1,
+      "slotsPerRow": 31,
+      "trackW": 1182,
+      "slotW": 38.13,
+      "clippedLabels": 0,
+      "cardW": 1280,
+      "cardH": 299,
+      "overflowX": false
+    },
+    "35d": {
+      "blocks": 1,
+      "slotsPerRow": 36,
+      "trackW": 1182,
+      "slotW": 32.83,
+      "clippedLabels": 0,
+      "cardW": 1280,
+      "cardH": 299,
+      "overflowX": false
+    },
+    "40d": {
+      "blocks": 1,
+      "slotsPerRow": 41,
+      "trackW": 1182,
+      "slotW": 28.83,
+      "clippedLabels": 0,
+      "cardW": 1280,
+      "cardH": 299,
+      "overflowX": false
+    },
+    "45d": {
+      "blocks": 2,
+      "slotsPerRow": 24,
+      "trackW": 1182,
+      "slotW": 49.25,
+      "clippedLabels": 0,
+      "cardW": 1280,
+      "cardH": 501,
+      "overflowX": false
+    },
+    "60d": {
+      "blocks": 2,
+      "slotsPerRow": 31,
+      "trackW": 1182,
+      "slotW": 38.13,
+      "clippedLabels": 0,
+      "cardW": 1280,
+      "cardH": 501,
+      "overflowX": false
+    }
+  },
+  "1536x864": {
+    "24h": {
+      "blocks": 1,
+      "slotsPerRow": 24,
+      "trackW": 1182,
+      "slotW": 49.25,
+      "clippedLabels": 0,
+      "cardW": 1280,
+      "cardH": 299,
+      "overflowX": false
+    },
+    "30d": {
+      "blocks": 1,
+      "slotsPerRow": 31,
+      "trackW": 1182,
+      "slotW": 38.13,
+      "clippedLabels": 0,
+      "cardW": 1280,
+      "cardH": 299,
+      "overflowX": false
+    },
+    "35d": {
+      "blocks": 1,
+      "slotsPerRow": 36,
+      "trackW": 1182,
+      "slotW": 32.83,
+      "clippedLabels": 0,
+      "cardW": 1280,
+      "cardH": 299,
+      "overflowX": false
+    },
+    "40d": {
+      "blocks": 1,
+      "slotsPerRow": 41,
+      "trackW": 1182,
+      "slotW": 28.83,
+      "clippedLabels": 0,
+      "cardW": 1280,
+      "cardH": 299,
+      "overflowX": false
+    },
+    "45d": {
+      "blocks": 2,
+      "slotsPerRow": 24,
+      "trackW": 1182,
+      "slotW": 49.25,
+      "clippedLabels": 0,
+      "cardW": 1280,
+      "cardH": 501,
+      "overflowX": false
+    },
+    "60d": {
+      "blocks": 2,
+      "slotsPerRow": 31,
+      "trackW": 1182,
+      "slotW": 38.13,
+      "clippedLabels": 0,
+      "cardW": 1280,
+      "cardH": 501,
+      "overflowX": false
+    }
+  },
+  "1600x900": {
+    "24h": {
+      "blocks": 1,
+      "slotsPerRow": 24,
+      "trackW": 1182,
+      "slotW": 49.25,
+      "clippedLabels": 0,
+      "cardW": 1280,
+      "cardH": 299,
+      "overflowX": false
+    },
+    "30d": {
+      "blocks": 1,
+      "slotsPerRow": 31,
+      "trackW": 1182,
+      "slotW": 38.13,
+      "clippedLabels": 0,
+      "cardW": 1280,
+      "cardH": 299,
+      "overflowX": false
+    },
+    "35d": {
+      "blocks": 1,
+      "slotsPerRow": 36,
+      "trackW": 1182,
+      "slotW": 32.83,
+      "clippedLabels": 0,
+      "cardW": 1280,
+      "cardH": 299,
+      "overflowX": false
+    },
+    "40d": {
+      "blocks": 1,
+      "slotsPerRow": 41,
+      "trackW": 1182,
+      "slotW": 28.83,
+      "clippedLabels": 0,
+      "cardW": 1280,
+      "cardH": 299,
+      "overflowX": false
+    },
+    "45d": {
+      "blocks": 2,
+      "slotsPerRow": 24,
+      "trackW": 1182,
+      "slotW": 49.25,
+      "clippedLabels": 0,
+      "cardW": 1280,
+      "cardH": 501,
+      "overflowX": false
+    },
+    "60d": {
+      "blocks": 2,
+      "slotsPerRow": 31,
+      "trackW": 1182,
+      "slotW": 38.13,
+      "clippedLabels": 0,
+      "cardW": 1280,
+      "cardH": 501,
+      "overflowX": false
+    }
+  },
+  "1920x1080": {
+    "24h": {
+      "blocks": 1,
+      "slotsPerRow": 24,
+      "trackW": 1182,
+      "slotW": 49.25,
+      "clippedLabels": 0,
+      "cardW": 1280,
+      "cardH": 299,
+      "overflowX": false
+    },
+    "30d": {
+      "blocks": 1,
+      "slotsPerRow": 31,
+      "trackW": 1182,
+      "slotW": 38.13,
+      "clippedLabels": 0,
+      "cardW": 1280,
+      "cardH": 299,
+      "overflowX": false
+    },
+    "35d": {
+      "blocks": 1,
+      "slotsPerRow": 36,
+      "trackW": 1182,
+      "slotW": 32.83,
+      "clippedLabels": 0,
+      "cardW": 1280,
+      "cardH": 299,
+      "overflowX": false
+    },
+    "40d": {
+      "blocks": 1,
+      "slotsPerRow": 41,
+      "trackW": 1182,
+      "slotW": 28.83,
+      "clippedLabels": 0,
+      "cardW": 1280,
+      "cardH": 299,
+      "overflowX": false
+    },
+    "45d": {
+      "blocks": 2,
+      "slotsPerRow": 24,
+      "trackW": 1182,
+      "slotW": 49.25,
+      "clippedLabels": 0,
+      "cardW": 1280,
+      "cardH": 501,
+      "overflowX": false
+    },
+    "60d": {
+      "blocks": 2,
+      "slotsPerRow": 31,
+      "trackW": 1182,
+      "slotW": 38.13,
+      "clippedLabels": 0,
+      "cardW": 1280,
+      "cardH": 501,
+      "overflowX": false
+    }
+  },
+  "2560x1440": {
+    "24h": {
+      "blocks": 1,
+      "slotsPerRow": 24,
+      "trackW": 1182,
+      "slotW": 49.25,
+      "clippedLabels": 0,
+      "cardW": 1280,
+      "cardH": 299,
+      "overflowX": false
+    },
+    "30d": {
+      "blocks": 1,
+      "slotsPerRow": 31,
+      "trackW": 1182,
+      "slotW": 38.13,
+      "clippedLabels": 0,
+      "cardW": 1280,
+      "cardH": 299,
+      "overflowX": false
+    },
+    "35d": {
+      "blocks": 1,
+      "slotsPerRow": 36,
+      "trackW": 1182,
+      "slotW": 32.83,
+      "clippedLabels": 0,
+      "cardW": 1280,
+      "cardH": 299,
+      "overflowX": false
+    },
+    "40d": {
+      "blocks": 1,
+      "slotsPerRow": 41,
+      "trackW": 1182,
+      "slotW": 28.83,
+      "clippedLabels": 0,
+      "cardW": 1280,
+      "cardH": 299,
+      "overflowX": false
+    },
+    "45d": {
+      "blocks": 2,
+      "slotsPerRow": 24,
+      "trackW": 1182,
+      "slotW": 49.25,
+      "clippedLabels": 0,
+      "cardW": 1280,
+      "cardH": 501,
+      "overflowX": false
+    },
+    "60d": {
+      "blocks": 2,
+      "slotsPerRow": 31,
+      "trackW": 1182,
+      "slotW": 38.13,
+      "clippedLabels": 0,
+      "cardW": 1280,
+      "cardH": 501,
+      "overflowX": false
+    }
+  }
+}

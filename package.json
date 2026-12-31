@@ -10,7 +10,7 @@
     "lint": "tsc --noEmit",
     "preview": "vite preview",
     "electron:start": "electron .",
-    "electron:build": "npm run build && electron-builder --win"
+    "electron:build": "npm run build && electron-builder --win nsis"
   },
   "build": {
     "appId": "com.time.chronometer",
@@ -23,19 +23,34 @@
       "electron/**/*",
       "public/desktop_icon.ico"
     ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "sumitkumarsk010105-ux",
+        "repo": "TIME-Official"
+      }
+    ],
     "win": {
       "target": [
         {
-          "target": "portable",
+          "target": "nsis",
           "arch": [
             "x64"
           ]
         }
       ],
-      "icon": "public/desktop_icon.ico"
+      "icon": "public/desktop_icon.ico",
+      "artifactName": "TIME-Setup-${version}.exe"
     },
-    "portable": {
-      "artifactName": "TIME.exe"
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "TIME",
+      "installerIcon": "public/desktop_icon.ico",
+      "uninstallerIcon": "public/desktop_icon.ico",
+      "installerHeaderIcon": "public/desktop_icon.ico"
     }
   },
   "dependencies": {
@@ -48,6 +63,7 @@
     "@types/canvas-confetti": "^1.9.0",
     "canvas-confetti": "^1.9.4",
     "clsx": "^2.1.1",
+    "electron-updater": "^6.8.11",
     "jspdf": "^4.2.1",
     "lucide-react": "^1.77.0",
     "nodemailer": "^10.6.1",
@@ -63,6 +79,8 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
     "autoprefixer": "^10.7.0",
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0",
     "playwright": "^1.66.0",
     "postcss": "^8.5.33",
     "tailwindcss": "^3.4.19",

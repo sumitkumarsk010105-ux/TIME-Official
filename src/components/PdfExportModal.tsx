@@ -65,7 +65,7 @@ const FORMATS = [
 
 const headingClass = 'block text-xs font-mono font-bold uppercase tracking-wider text-ink-secondary';
 const panelClass = 'space-y-3 rounded-2xl border border-[var(--border-paper)] bg-paper-light p-3';
-const inputClass = 'w-full min-w-0 rounded-xl border border-[var(--border-paper)] bg-paper-card p-2 text-xs font-medium [color-scheme:light] dark:[color-scheme:dark]';
+const inputClass = 'w-full min-w-0 rounded-xl border border-[var(--border-paper)] bg-paper-card p-2 text-xs font-medium';
 const optionClass = 'min-w-0 rounded-xl border border-[var(--border-paper)] bg-paper-card p-2 text-center text-xs font-semibold text-ink-primary transition-colors hover:border-[var(--horo-lapis)] aria-pressed:border-[var(--horo-lapis)] aria-pressed:bg-[color-mix(in_srgb,var(--horo-lapis)_12%,var(--card-paper))]';
 
 export const PdfExportModal: React.FC<PdfExportModalProps> = ({
@@ -141,7 +141,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
               Export Report
             </h2>
           </div>
-          <button type="button" aria-label="Close report options" onClick={onClose} className="rounded-xl p-1.5 text-ink-secondary hover:bg-paper-light">
+          <button type="button" aria-label="Close report options" onClick={onClose} className="rounded-xl p-1.5 text-ink-secondary hover:bg-paper-hover">
             <X className="h-5 w-5" />
           </button>
         </header>
@@ -265,7 +265,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
         </div>
 
         <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-[var(--border-paper)] px-4 py-3.5 sm:px-6">
-          <button type="button" onClick={onClose} className="rounded-xl px-3 py-2 text-xs font-semibold text-ink-secondary hover:bg-paper-light">
+          <button type="button" onClick={onClose} className="rounded-xl px-3 py-2 text-xs font-semibold text-ink-secondary hover:bg-paper-hover">
             Cancel
           </button>
           <button type="button" onClick={handlePrint} disabled={scope === 'month' && (!Number.isInteger(selectedYear) || selectedYear < 1 || selectedYear > 9999)} className="flex items-center gap-2 rounded-xl bg-[var(--ink-primary)] px-4 py-2.5 text-xs font-bold text-[var(--card-paper)] transition-opacity hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-50">

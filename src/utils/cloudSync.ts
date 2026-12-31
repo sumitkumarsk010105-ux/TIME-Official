@@ -311,3 +311,39 @@ export async function cloudPushWorkspace(
     return { success: false, error: err?.message || 'Failed to sync cloud workspace.' };
   }
 }
+
+/**
+ * Subscribe to instant WebSocket updates for this user's workspace via Supabase Realtime.
+ * Delivers cross-device changes in ~50–200ms with zero polling overhead.
+ */
+export function cloudSubscribeWorkspace(
+  userId: string,
+  onRemoteUpdate: (payload: CloudWorkspacePayload, updatedAt: number) => void
+): () => void {
+  const client = getSupabaseClient();
+  if (!client || !userId) return () => {};
+
+  const channel = client
+    .channel(`workspace-sync:${userId}`)
+    .on(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table: 'user_workspaces',
+        filter: `user_id=eq.${userId}`,
+      },
+      (change: any) => {
+        const row = change?.new;
+        if (!row || !row.payload) return;
+        const updatedAt = row.updated_at ? new Date(row.updated_at).getTime() : Date.now();
+        const payload = row.payload as CloudWorkspacePayload;
+        onRemoteUpdate({ ...payload, lastUpdated: updatedAt || payload.lastUpdated || 0 }, updatedAt);
+      }
+    )
+    .subscribe();
+
+  return () => {
+    void client.removeChannel(channel);
+  };
+}

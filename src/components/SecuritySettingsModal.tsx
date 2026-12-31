@@ -100,19 +100,19 @@ export const SecuritySettingsModal: React.FC<SecuritySettingsModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-sm flex flex-col bg-paper-card dark:bg-paper-darkcard rounded-2xl shadow-2xl border border-zinc-200 dark:border-zinc-800 text-ink-primary dark:text-ink-darkprimary overflow-hidden"
+        className="relative w-full max-w-sm xl:max-h-[92dvh] xl:overflow-y-auto flex flex-col bg-paper-card dark:bg-paper-darkcard rounded-2xl shadow-2xl border border-[var(--border-paper)] text-ink-primary dark:text-ink-darkprimary overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 bg-stone-50/50 dark:bg-zinc-900/40">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--border-paper)] bg-paper-inset">
           <div className="flex items-center gap-2">
-            <Lock className="w-4 h-4 text-[#D2AF26]" />
+            <Lock className="w-4 h-4 text-[var(--gold-ink)]" />
             <h3 className="font-serif font-bold text-base">App Security Lock</h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded-lg text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 transition-colors"
+            className="p-1 rounded-lg text-ink-muted hover:text-ink-primary transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -121,13 +121,13 @@ export const SecuritySettingsModal: React.FC<SecuritySettingsModalProps> = ({
         {/* Form Body */}
         <form onSubmit={handleSave} className="p-5 space-y-4 text-xs font-sans">
           {/* Main Toggle */}
-          <div className="flex items-center justify-between p-3 rounded-xl bg-stone-100/60 dark:bg-zinc-900/60 border border-stone-200/80 dark:border-zinc-800">
+          <div className="flex items-center justify-between p-3 rounded-xl bg-paper-inset border border-[var(--border-paper)]">
             <div className="space-y-0.5 pr-2">
-              <span className="font-semibold text-stone-900 dark:text-stone-100 flex items-center gap-1.5">
-                {isEnabled ? <Lock className="w-3.5 h-3.5 text-[#D2AF26]" /> : <Unlock className="w-3.5 h-3.5 text-stone-400" />}
+              <span className="font-semibold text-ink-primary flex items-center gap-1.5">
+                {isEnabled ? <Lock className="w-3.5 h-3.5 text-[var(--gold-ink)]" /> : <Unlock className="w-3.5 h-3.5 text-ink-muted" />}
                 Require Passcode on Launch
               </span>
-              <p className="text-[11px] text-stone-500 dark:text-stone-400">
+              <p className="text-[11px] text-ink-muted">
                 {isEnabled ? 'App will ask for passcode whenever opened.' : 'App opens directly without passcode.'}
               </p>
             </div>
@@ -141,17 +141,17 @@ export const SecuritySettingsModal: React.FC<SecuritySettingsModalProps> = ({
                 }}
                 className="sr-only peer"
               />
-              <div className="w-10 h-5 bg-stone-300 peer-focus:outline-none rounded-full peer dark:bg-zinc-800 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-stone-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#D2AF26]"></div>
+              <div className="w-10 h-5 bg-paper-track peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-[var(--border-paper-inner)] after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-paper-card after:border-[var(--border-paper)] after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#D2AF26]"></div>
             </label>
           </div>
-          <p className="text-[11px] text-stone-500 dark:text-stone-400 leading-relaxed">
+          <p className="text-[11px] text-ink-muted leading-relaxed">
             Privacy note: This passcode locks the on-screen interface against casual access and is not cryptographic browser storage encryption.
           </p>
 
           {/* If Turning OFF and previously had a PIN -> verify current PIN */}
           {!isEnabled && config.enabled && (
             <div className="space-y-1.5 pt-1 animate-in fade-in duration-150">
-              <label className="font-semibold text-stone-700 dark:text-stone-300">
+              <label className="font-semibold text-ink-secondary">
                 Enter Current Passcode to Turn OFF:
               </label>
               <input
@@ -160,7 +160,7 @@ export const SecuritySettingsModal: React.FC<SecuritySettingsModalProps> = ({
                 value={currentPinCheck}
                 onChange={(e) => setCurrentPinCheck(e.target.value)}
                 placeholder="Current Passcode"
-                className="w-full px-3 py-2 text-center text-sm font-mono tracking-widest rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 focus:outline-none focus:ring-1 focus:ring-[#D2AF26]"
+                className="w-full px-3 py-2 text-center text-sm font-mono tracking-widest rounded-lg border border-[var(--border-paper)] bg-paper-card focus:outline-none focus:ring-1 focus:ring-[#D2AF26]"
               />
             </div>
           )}
@@ -169,7 +169,7 @@ export const SecuritySettingsModal: React.FC<SecuritySettingsModalProps> = ({
           {isEnabled && (!config.enabled || !config.pin || isEnabled) && (
             <div className="space-y-3 pt-1 animate-in fade-in duration-150">
               <div className="space-y-1">
-                <label className="font-semibold text-stone-700 dark:text-stone-300">
+                <label className="font-semibold text-ink-secondary">
                   {config.enabled && config.pin ? 'New Passcode (Leave blank to keep current):' : 'Set 4-Digit Passcode:'}
                 </label>
                 <input
@@ -180,13 +180,13 @@ export const SecuritySettingsModal: React.FC<SecuritySettingsModalProps> = ({
                   value={newPin}
                   onChange={(e) => setNewPin(e.target.value.replace(/\D/g, ''))}
                   placeholder={config.enabled && config.pin ? '•••• (Unchanged)' : 'Enter 4-8 digits'}
-                  className="w-full px-3 py-2 text-center text-sm font-mono tracking-widest rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 focus:outline-none focus:ring-1 focus:ring-[#D2AF26]"
+                  className="w-full px-3 py-2 text-center text-sm font-mono tracking-widest rounded-lg border border-[var(--border-paper)] bg-paper-card focus:outline-none focus:ring-1 focus:ring-[#D2AF26]"
                 />
               </div>
 
               {newPin.length > 0 && (
                 <div className="space-y-1">
-                  <label className="font-semibold text-stone-700 dark:text-stone-300">
+                  <label className="font-semibold text-ink-secondary">
                     Confirm Passcode:
                   </label>
                   <input
@@ -197,13 +197,13 @@ export const SecuritySettingsModal: React.FC<SecuritySettingsModalProps> = ({
                     value={confirmPin}
                     onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, ''))}
                     placeholder="Repeat passcode"
-                    className="w-full px-3 py-2 text-center text-sm font-mono tracking-widest rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 focus:outline-none focus:ring-1 focus:ring-[#D2AF26]"
+                    className="w-full px-3 py-2 text-center text-sm font-mono tracking-widest rounded-lg border border-[var(--border-paper)] bg-paper-card focus:outline-none focus:ring-1 focus:ring-[#D2AF26]"
                   />
                 </div>
               )}
 
               <div className="space-y-1">
-                <label className="text-stone-500 dark:text-stone-400">
+                <label className="text-ink-muted">
                   Passcode Hint (Optional):
                 </label>
                 <input
@@ -212,7 +212,7 @@ export const SecuritySettingsModal: React.FC<SecuritySettingsModalProps> = ({
                   value={hint}
                   onChange={(e) => setHint(e.target.value)}
                   placeholder="e.g. Birth year or ATM pin"
-                  className="w-full px-3 py-1.5 text-xs rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 focus:outline-none focus:ring-1 focus:ring-[#D2AF26]"
+                  className="w-full px-3 py-1.5 text-xs rounded-lg border border-[var(--border-paper)] bg-paper-card focus:outline-none focus:ring-1 focus:ring-[#D2AF26]"
                 />
               </div>
             </div>
@@ -237,7 +237,7 @@ export const SecuritySettingsModal: React.FC<SecuritySettingsModalProps> = ({
             className="w-full rounded-xl border border-[var(--border-paper)] px-3 py-2 text-left text-xs font-semibold text-ink-primary hover:bg-paper-light">
             Backup &amp; Restore and Daily Targets
           </button>
-          <div className="pt-2 flex items-center justify-between gap-2 border-t border-stone-200 dark:border-zinc-800">
+          <div className="pt-2 flex items-center justify-between gap-2 border-t border-[var(--border-paper)]">
             {config.enabled && (
               <button
                 type="button"
@@ -245,7 +245,7 @@ export const SecuritySettingsModal: React.FC<SecuritySettingsModalProps> = ({
                   onClose();
                   onLockNow();
                 }}
-                className="px-3 py-2 text-xs font-semibold rounded-xl text-[#D2AF26] dark:text-[#D2AF26] hover:bg-[#D2AF26]/10 dark:hover:bg-[#D2AF26]/15 border border-[#D2AF26]/30 transition-colors flex items-center gap-1"
+                className="px-3 py-2 text-xs font-semibold rounded-xl text-[var(--gold-ink)] hover:bg-[#D2AF26]/10 dark:hover:bg-[#D2AF26]/15 border border-[#D2AF26]/30 transition-colors flex items-center gap-1"
               >
                 <Lock className="w-3.5 h-3.5" />
                 <span>Lock Now</span>
@@ -256,13 +256,13 @@ export const SecuritySettingsModal: React.FC<SecuritySettingsModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-3 py-2 text-xs font-medium text-stone-500 hover:text-stone-800 dark:hover:text-stone-200"
+                className="px-3 py-2 text-xs font-medium text-ink-muted hover:text-ink-primary"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 text-xs font-semibold rounded-xl bg-stone-900 hover:bg-stone-800 text-stone-50 dark:bg-stone-100 dark:hover:bg-white dark:text-stone-900 transition-all shadow-sm active:scale-95"
+                className="px-4 py-2 text-xs font-semibold rounded-xl bg-paper-action hover:bg-paper-action-hover text-[var(--card-paper)] transition-all shadow-sm active:scale-95"
               >
                 Save Settings
               </button>

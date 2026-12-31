@@ -4,17 +4,14 @@ interface TimeLogoProps {
   className?: string;
   decorative?: boolean;
   label?: string;
+  accentColor?: string;
 }
 
-/**
- * Crisp genuine vector brand logo matching the golden clock + bottom-right checkmark emblem.
- * Uses transparent background, zero shadows/gradients, and currentColor so clock hands and
- * hour markers adapt automatically to every active theme.
- */
 export const TimeLogo: React.FC<TimeLogoProps> = ({
   className = 'h-9 w-9 text-[var(--ink-primary)]',
   decorative = false,
   label = 'TIME Logo',
+  accentColor = '#F4B144',
 }) => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
@@ -25,29 +22,33 @@ export const TimeLogo: React.FC<TimeLogoProps> = ({
     aria-hidden={decorative ? true : undefined}
     aria-label={decorative ? undefined : label}
   >
+    {/* Subtle outer dial halo */}
+    <circle cx="50" cy="50" r="46" stroke={accentColor} strokeWidth="1.5" strokeOpacity="0.22" />
+    {/* Primary open bezel arc */}
     <path
-      d="M 56.4 90.0 A 40.5 40.5 0 1 1 90.4 53.0"
-      stroke="#F4B144"
-      strokeWidth="8.2"
+      d="M55 91.7A42 42 0 1 1 91.9 53"
+      stroke={accentColor}
+      strokeWidth="8.5"
       strokeLinecap="round"
     />
+    {/* Precision checkmark */}
     <path
-      d="M 58.0 73.5 L 66.8 82.2 L 85.6 64.8"
-      stroke="#F4B144"
-      strokeWidth="8.8"
+      d="M59 73.5 68.5 83 90 63"
+      stroke={accentColor}
+      strokeWidth="9"
       strokeLinecap="round"
       strokeLinejoin="round"
     />
-    <g stroke="currentColor" strokeWidth="3.8" strokeLinecap="round">
-      <line x1="50" y1="16.8" x2="50" y2="21.6" />
-      <line x1="83.2" y1="50" x2="78.4" y2="50" />
-      <line x1="50" y1="83.2" x2="50" y2="78.4" />
-      <line x1="16.8" y1="50" x2="21.6" y2="50" />
+    {/* Cardinal ticks */}
+    <g stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeOpacity="0.88">
+      <line x1="50" y1="16.5" x2="50" y2="21.5" />
+      <line x1="83.5" y1="50" x2="78.5" y2="50" />
+      <line x1="50" y1="83.5" x2="50" y2="78.5" />
+      <line x1="16.5" y1="50" x2="21.5" y2="50" />
     </g>
-    <g stroke="currentColor" strokeWidth="6.2" strokeLinecap="round" strokeLinejoin="round">
-      <line x1="50" y1="50" x2="50" y2="29.5" />
-      <line x1="50" y1="50" x2="68.5" y2="39.0" />
-    </g>
-    <circle cx="50" cy="50" r="5.2" fill="currentColor" />
+    {/* Hands */}
+    <path d="M50 29V50L69 39" stroke="currentColor" strokeWidth="6.6" strokeLinecap="round" strokeLinejoin="round" />
+    <circle cx="50" cy="50" r="5.4" fill="currentColor" />
+    <circle cx="50" cy="50" r="2.1" fill={accentColor} />
   </svg>
 );

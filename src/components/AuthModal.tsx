@@ -233,11 +233,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-md max-h-[90vh] flex flex-col bg-paper-card dark:bg-paper-darkcard rounded-2xl shadow-2xl border border-zinc-200 dark:border-zinc-800 text-ink-primary dark:text-ink-darkprimary overflow-hidden"
+        className="relative w-full max-w-md max-h-[90vh] flex flex-col bg-paper-card dark:bg-paper-darkcard rounded-2xl shadow-2xl border border-[var(--border-paper)] text-ink-primary dark:text-ink-darkprimary overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-zinc-200 dark:border-zinc-800 bg-stone-50/50 dark:bg-zinc-900/40">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border-paper)] bg-paper-inset">
           <div className="flex items-center gap-2.5">
             <div className="flex items-center justify-center flex-shrink-0">
               <TimeLogo className="w-8 h-8 text-[var(--ink-primary)]" decorative />
@@ -262,7 +262,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+            className="p-1.5 rounded-lg text-ink-muted hover:text-ink-primary hover:bg-paper-hover transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -280,12 +280,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </p>
             </div>
             {errorMessage && (
-              <div className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-xs font-medium">
+              <div className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-[var(--category-waste-ink)] text-xs font-medium">
                 {errorMessage}
               </div>
             )}
             {successToast && (
-              <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs font-medium">
+              <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-[var(--category-prod-ink)] text-xs font-medium">
                 {successToast}
               </div>
             )}
@@ -294,13 +294,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 Display Name (Local Browser Only)
               </label>
               <div className="relative">
-                <User className="absolute left-3 top-2.5 w-4 h-4 text-zinc-400" />
+                <User className="absolute left-3 top-2.5 w-4 h-4 text-ink-muted" />
                 <input
                   type="text"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="e.g. Alex"
-                  className="w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-ink-primary focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
+                  className="w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-[var(--border-paper)] bg-paper-card text-ink-primary focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
                   required
                 />
               </div>
@@ -315,7 +315,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         ) : (
         <>
         {/* Tab switch */}
-        <div className="flex border-b border-zinc-200 dark:border-zinc-800">
+        <div className="flex border-b border-[var(--border-paper)]">
           <button
             type="button"
             onClick={() => {
@@ -324,8 +324,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             }}
             className={`flex-1 py-3 text-xs font-semibold uppercase tracking-wider transition-colors ${
               tab === 'signin'
-                ? 'border-b-2 border-cyan-500 text-cyan-600 dark:text-cyan-400 bg-cyan-50/20 dark:bg-cyan-950/20'
-                : 'text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300'
+                ? 'border-b-2 border-cyan-500 text-[var(--category-sleep-ink)] bg-cyan-50/20 dark:bg-cyan-950/20'
+                : 'text-ink-muted hover:text-ink-primary'
             }`}
           >
             Sign In
@@ -338,8 +338,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             }}
             className={`flex-1 py-3 text-xs font-semibold uppercase tracking-wider transition-colors ${
               tab === 'register'
-                ? 'border-b-2 border-cyan-500 text-cyan-600 dark:text-cyan-400 bg-cyan-50/20 dark:bg-cyan-950/20'
-                : 'text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300'
+                ? 'border-b-2 border-cyan-500 text-[var(--category-sleep-ink)] bg-cyan-50/20 dark:bg-cyan-950/20'
+                : 'text-ink-muted hover:text-ink-primary'
             }`}
           >
             Register
@@ -367,7 +367,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     <Sparkles className="w-4 h-4 text-sky-500" />
                     Instant Demo Access
                   </p>
-                  <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">
+                  <p className="text-sm text-ink-muted mt-0.5">
                     Explore full features, multi-chart cascade & local demo
                   </p>
                 </div>
@@ -383,13 +383,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           )}
 
           {errorMessage && (
-            <div className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-xs font-medium">
+            <div className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-[var(--category-waste-ink)] text-xs font-medium">
               {errorMessage}
             </div>
           )}
 
           {successToast && (
-            <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs font-medium">
+            <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-[var(--category-prod-ink)] text-xs font-medium">
               {successToast}
             </div>
           )}
@@ -400,13 +400,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 {isCloudAvailable ? 'Email or Username' : 'Username'}
               </label>
               <div className="relative">
-                <User className="absolute left-3 top-2.5 w-4 h-4 text-zinc-400" />
+                <User className="absolute left-3 top-2.5 w-4 h-4 text-ink-muted" />
                 <input
                   type="text"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder={isCloudAvailable ? 'e.g. you@example.com or alex_01' : 'e.g. leonardo_da_vinci'}
-                  className="w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-ink-primary dark:text-ink-darkprimary focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
+                  className="w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-[var(--border-paper)] bg-paper-card text-ink-primary dark:text-ink-darkprimary focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
                   required
                 />
               </div>
@@ -417,13 +417,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 Password {tab === 'register' && '(minimum 6 characters)'}
               </label>
               <div className="relative">
-                <KeyRound className="absolute left-3 top-2.5 w-4 h-4 text-zinc-400" />
+                <KeyRound className="absolute left-3 top-2.5 w-4 h-4 text-ink-muted" />
                 <input
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-ink-primary dark:text-ink-darkprimary focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
+                  className="w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-[var(--border-paper)] bg-paper-card text-ink-primary dark:text-ink-darkprimary focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
                   required
                 />
               </div>
@@ -435,13 +435,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   Confirm Password
                 </label>
                 <div className="relative">
-                  <KeyRound className="absolute left-3 top-2.5 w-4 h-4 text-zinc-400" />
+                  <KeyRound className="absolute left-3 top-2.5 w-4 h-4 text-ink-muted" />
                   <input
                     type="password"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-ink-primary dark:text-ink-darkprimary focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
+                    className="w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-[var(--border-paper)] bg-paper-card text-ink-primary dark:text-ink-darkprimary focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
                     required
                   />
                 </div>
@@ -455,21 +455,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             >
               <button
                 type="button"
-                className="mt-0.5 text-cyan-600 dark:text-cyan-400 focus:outline-none"
+                className="mt-0.5 text-[var(--category-sleep-ink)] focus:outline-none"
               >
                 {agreedToTerms ? (
-                  <CheckSquare className="w-4 h-4 text-cyan-500" />
+                  <CheckSquare className="w-4 h-4 text-[var(--category-sleep-ink)]" />
                 ) : (
-                  <Square className="w-4 h-4 text-zinc-400" />
+                  <Square className="w-4 h-4 text-ink-muted" />
                 )}
               </button>
-              <span className="text-sm text-zinc-500 dark:text-zinc-400 leading-tight">
+              <span className="text-sm text-ink-muted leading-tight">
                 I agree to the{' '}
-                <span className="text-cyan-600 dark:text-cyan-400 underline">
+                <span className="text-[var(--category-sleep-ink)] underline">
                   User Agreement
                 </span>{' '}
                 and{' '}
-                <span className="text-cyan-600 dark:text-cyan-400 underline">
+                <span className="text-[var(--category-sleep-ink)] underline">
                   Privacy Policy
                 </span>
                 . Data is stored safely and accessible offline.
@@ -479,7 +479,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full mt-2 py-2.5 px-4 text-sm font-semibold rounded-xl bg-ink-primary hover:bg-zinc-800 dark:bg-white dark:hover:bg-zinc-100 text-white dark:text-zinc-950 transition-all shadow-md active:scale-95 disabled:opacity-60 flex items-center justify-center gap-2"
+              className="w-full mt-2 py-2.5 px-4 text-sm font-semibold rounded-xl bg-ink-primary hover:bg-paper-action-hover text-[var(--card-paper)] transition-all shadow-md active:scale-95 disabled:opacity-60 flex items-center justify-center gap-2"
             >
               {isLoading && <Loader2 className="w-4 h-4 animate-spin text-current" />}
               <span>{tab === 'signin' ? 'Sign In to Account' : 'Create My Account'}</span>
@@ -490,12 +490,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         )}
 
         {/* Sticky footer with guest info */}
-        <div className="px-6 py-3 border-t border-zinc-200 dark:border-zinc-800 bg-stone-50 dark:bg-zinc-900/60 flex items-center justify-between text-sm text-zinc-500 dark:text-zinc-400 flex-shrink-0">
+        <div className="px-6 py-3 border-t border-[var(--border-paper)] bg-paper-inset flex items-center justify-between text-sm text-ink-muted flex-shrink-0">
           <span>Guest mode active by default</span>
           <button
             type="button"
             onClick={onClose}
-            className="text-cyan-600 dark:text-cyan-400 hover:underline font-medium"
+            className="text-[var(--category-sleep-ink)] hover:underline font-medium"
           >
             Continue as Guest
           </button>

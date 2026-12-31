@@ -33,12 +33,20 @@ function toIsoDate(d: Date): string {
   return `${yy}-${mm}-${dd}`;
 }
 
-function cellBgClass(prodMins: number): string {
-  if (prodMins <= 0) return 'bg-stone-200/70 dark:bg-zinc-800/80';
-  if (prodMins < 60) return 'bg-emerald-200 dark:bg-emerald-950/90';
-  if (prodMins < 180) return 'bg-emerald-400 dark:bg-emerald-700';
-  if (prodMins < 360) return 'bg-emerald-600 dark:bg-emerald-500';
-  return 'bg-emerald-800 dark:bg-emerald-400';
+const HEATMAP_COLORS = [
+  'var(--heatmap-0)',
+  'var(--heatmap-1)',
+  'var(--heatmap-2)',
+  'var(--heatmap-3)',
+  'var(--heatmap-4)',
+];
+
+function cellColor(prodMins: number): string {
+  if (prodMins <= 0) return HEATMAP_COLORS[0];
+  if (prodMins < 60) return HEATMAP_COLORS[1];
+  if (prodMins < 180) return HEATMAP_COLORS[2];
+  if (prodMins < 360) return HEATMAP_COLORS[3];
+  return HEATMAP_COLORS[4];
 }
 
 export const ConsistencyHeatmap: React.FC<ConsistencyHeatmapProps> = React.memo(({
@@ -125,7 +133,7 @@ export const ConsistencyHeatmap: React.FC<ConsistencyHeatmapProps> = React.memo(
   }, [rangeDays, currentDate, activities]);
 
   return (
-    <section className="paper-card w-full min-w-0 overflow-hidden rounded-2xl p-4 sm:p-5 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-3 text-ink-primary">
+    <section className="paper-card w-full min-w-0 overflow-hidden rounded-2xl p-3 sm:p-4 xl:p-3.5 xl:h-full xl:flex xl:flex-col xl:justify-between bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-2.5 xl:space-y-2 text-ink-primary">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div className="min-w-0">
           <h3 className="font-serif text-base sm:text-lg font-bold text-ink-primary flex items-center gap-2">
@@ -137,7 +145,7 @@ export const ConsistencyHeatmap: React.FC<ConsistencyHeatmapProps> = React.memo(
           </p>
         </div>
 
-        <div className="inline-flex p-0.5 rounded-xl bg-stone-200/70 dark:bg-zinc-900 border border-[var(--border-paper)] self-start">
+        <div className="inline-flex p-0.5 rounded-xl bg-paper-track border border-[var(--border-paper)] self-start">
           <button
             type="button"
             onClick={() => setRangeDays(90)}
@@ -164,10 +172,13 @@ export const ConsistencyHeatmap: React.FC<ConsistencyHeatmapProps> = React.memo(
       </div>
 
       {/* Scrollable Heatmap Grid (never shakes mobile page!) */}
-      <div className="w-full max-w-full overflow-x-auto overscroll-x-contain pb-1">
-        <div className="inline-flex flex-col gap-1 min-w-max">
+      <div className="heatmap-scroll w-full max-w-full overflow-x-auto overscroll-x-contain pb-1">
+        <div
+          className={`heatmap-grid inline-flex flex-col gap-1 min-w-max ${rangeDays === 365 ? 'heatmap-year' : ''}`}
+          style={{ '--hm-cols': weeks.length } as React.CSSProperties}
+        >
           {/* Month labels */}
-          <div className="flex items-center gap-1 pl-7 h-3.5 text-[10px] font-mono text-ink-secondary relative">
+          <div className="heatmap-months flex items-center gap-1 pl-7 h-3.5 text-[10px] font-mono text-ink-secondary relative">
             {weeks.map((_, idx) => {
               const marker = monthMarkers.find((m) => m.colIndex === idx);
               return (
@@ -178,17 +189,24 @@ export const ConsistencyHeatmap: React.FC<ConsistencyHeatmapProps> = React.memo(
             })}
           </div>
 
-          <div className="flex gap-1">
+          <div className="heatmap-weeks flex gap-1">
             {/* Weekday labels */}
-            <div className="flex flex-col justify-between pr-1.5 text-[9px] font-mono text-ink-secondary select-none w-6">
+            <div className="flex xl:hidden flex-col justify-between pr-1.5 text-[9px] font-mono text-ink-secondary select-none w-6">
               <span>Mon</span>
               <span>Wed</span>
               <span>Fri</span>
               <span>Sun</span>
             </div>
+            {/* Date.getDay() starts each column on Sunday. */}
+            <div className="heatmap-days hidden xl:grid font-mono text-[11px] text-ink-secondary select-none">
+              <span>Sun</span>
+              <span className="row-start-3">Tue</span>
+              <span className="row-start-5">Thu</span>
+              <span className="row-start-7">Sat</span>
+            </div>
 
             {weeks.map((week, wIdx) => (
-              <div key={wIdx} className="flex flex-col gap-1">
+              <div key={wIdx} className="heatmap-week flex flex-col gap-1">
                 {week.map((cell, dIdx) =>
                   cell ? (
                     <button
@@ -198,8 +216,9 @@ export const ConsistencyHeatmap: React.FC<ConsistencyHeatmapProps> = React.memo(
                       onMouseEnter={() => setSelectedCell(cell)}
                       title={`${formatToDDMMYYYY(cell.date)} · Prod: ${fmtHoursShort(cell.prodMins)} · Logged: ${fmtHoursShort(cell.totalMins)}`}
                       aria-label={`${formatToDDMMYYYY(cell.date)}: ${fmtHoursShort(cell.prodMins)} productive`}
-                      className={`w-3 h-3 rounded-[3px] transition-transform hover:scale-125 focus:outline-none ${cellBgClass(cell.prodMins)} ${
-                        selectedCell?.date === cell.date ? 'ring-1 ring-[#D2AF26]' : ''
+                      style={{ backgroundColor: cellColor(cell.prodMins) }}
+                      className={`w-3 h-3 rounded-[3px] border border-[var(--border-paper-inner)] transition-transform hover:scale-125 ${
+                        selectedCell?.date === cell.date ? 'ring-2 ring-[var(--gold-ink)]' : ''
                       }`}
                     />
                   ) : (
@@ -216,11 +235,9 @@ export const ConsistencyHeatmap: React.FC<ConsistencyHeatmapProps> = React.memo(
       <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-ink-secondary pt-0.5">
         <div className="flex items-center gap-1">
           <span>Less</span>
-          <span className="w-2.5 h-2.5 rounded-[2px] bg-stone-200/70 dark:bg-zinc-800/80" />
-          <span className="w-2.5 h-2.5 rounded-[2px] bg-emerald-200 dark:bg-emerald-950/90" />
-          <span className="w-2.5 h-2.5 rounded-[2px] bg-emerald-400 dark:bg-emerald-700" />
-          <span className="w-2.5 h-2.5 rounded-[2px] bg-emerald-600 dark:bg-emerald-500" />
-          <span className="w-2.5 h-2.5 rounded-[2px] bg-emerald-800 dark:bg-emerald-400" />
+          {HEATMAP_COLORS.map((color) => (
+            <span key={color} className="w-2.5 h-2.5 rounded-[2px] border border-[var(--border-paper-inner)]" style={{ backgroundColor: color }} />
+          ))}
           <span>More</span>
         </div>
 

@@ -5,18 +5,51 @@
 .habit-reorder-active,
 .habit-reorder-active * {
   cursor: grabbing !important;
+  touch-action: none !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
 }
 
 @layer base {
   :root {
+    color-scheme: light;
     --paper-background-image: radial-gradient(ellipse 80% 45% at 50% -10%, rgba(210, 175, 38, 0.10), transparent 70%);
     --bg-paper: #EEF2F6; /* Nordic Frost - Crisp, airy, zero glare */
     --card-paper: #FFFFFF; /* Pure Frost Cards */
-    --border-paper: rgba(15, 23, 42, 0.10);
-    --border-paper-inner: rgba(15, 23, 42, 0.06);
+    --border-paper: rgba(15, 23, 42, 0.18);
+    --border-paper-inner: rgba(15, 23, 42, 0.12);
     --ink-primary: #0F172A;
     --ink-secondary: #475569;
-    --ink-muted: #64748B;
+    --ink-muted: #4E5C70;
+    --border-paper-strong: color-mix(in srgb, var(--ink-primary) 38%, transparent);
+    --paper-inset: color-mix(in srgb, var(--ink-primary) 4%, var(--card-paper));
+    --paper-hover: color-mix(in srgb, var(--ink-primary) 9%, var(--card-paper));
+    --paper-track: color-mix(in srgb, var(--ink-primary) 10%, var(--card-paper));
+    --paper-action: color-mix(in srgb, var(--ink-primary) 92%, var(--card-paper));
+    --paper-action-hover: color-mix(in srgb, var(--ink-primary) 83%, var(--card-paper));
+    --gold-ink: #745315;
+    --gold-logo-mid: #B38624;
+    --gold-logo-end: #906515;
+    --gold-paper: color-mix(in srgb, #EBC565 19%, var(--card-paper));
+    --gold-border: color-mix(in srgb, #C39129 64%, transparent);
+    --category-prod-ink: #286448;
+    --category-fitness-ink: #634692;
+    --category-sleep-ink: #226381;
+    --category-waste-ink: #963951;
+    --category-prod-mark: #309775;
+    --category-fitness-mark: #956AC4;
+    --category-sleep-mark: #418DB6;
+    --category-waste-mark: #CB6782;
+    --category-prod-fill: #63C79A;
+    --category-fitness-fill: #B39CF7;
+    --category-sleep-fill: #6EBCE8;
+    --category-waste-fill: #EA8596;
+    --chart-grid: var(--ruled-line);
+    --heatmap-0: var(--paper-hover);
+    --heatmap-1: color-mix(in srgb, #8FDDB4 60%, var(--card-paper));
+    --heatmap-2: #8DD4AC;
+    --heatmap-3: #57B88D;
+    --heatmap-4: #328B68;
     --ruled-line: rgba(100, 116, 139, 0.14);
     --gilt-accent: #0D9488; /* Deep Teal */
     --horo-lapis: #2563EB; /* Royal Blue */
@@ -31,7 +64,7 @@
     --border-paper-inner: rgba(24, 24, 27, 0.12);
     --ink-primary: #18181B;
     --ink-secondary: #52525B;
-    --ink-muted: #71717A;
+    --ink-muted: #585864;
     --ruled-line: rgba(24, 24, 27, 0.12);
   }
 
@@ -42,7 +75,7 @@
     --border-paper-inner: rgba(76, 79, 105, 0.14);
     --ink-primary: #4C4F69;
     --ink-secondary: #5C5F77;
-    --ink-muted: #6C6F85;
+    --ink-muted: #5E6178;
     --ruled-line: rgba(76, 79, 105, 0.14);
   }
 
@@ -51,9 +84,9 @@
     --card-paper: #FDF6E3;
     --border-paper: rgba(92, 106, 114, 0.28);
     --border-paper-inner: rgba(92, 106, 114, 0.16);
-    --ink-primary: #5C6A72;
-    --ink-secondary: #708089;
-    --ink-muted: #829181;
+    --ink-primary: #46545B;
+    --ink-secondary: #4F5D64;
+    --ink-muted: #505E50;
     --ruled-line: rgba(92, 106, 114, 0.16);
   }
 
@@ -64,7 +97,7 @@
     --border-paper-inner: rgba(60, 56, 54, 0.16);
     --ink-primary: #3C3836;
     --ink-secondary: #504945;
-    --ink-muted: #7C6F64;
+    --ink-muted: #615348;
     --ruled-line: rgba(60, 56, 54, 0.16);
     --gilt-accent: #876318;
   }
@@ -75,8 +108,8 @@
     --border-paper: rgba(56, 58, 66, 0.24);
     --border-paper-inner: rgba(56, 58, 66, 0.14);
     --ink-primary: #383A42;
-    --ink-secondary: #696C77;
-    --ink-muted: #A0A1A7;
+    --ink-secondary: #545762;
+    --ink-muted: #595B65;
     --ruled-line: rgba(56, 58, 66, 0.14);
   }
 
@@ -85,22 +118,44 @@
     --card-paper: #FDF6E3;
     --border-paper: rgba(88, 110, 117, 0.28);
     --border-paper-inner: rgba(88, 110, 117, 0.16);
-    --ink-primary: #586E75;
-    --ink-secondary: #657B83;
-    --ink-muted: #93A1A1;
+    --ink-primary: #455C63;
+    --ink-secondary: #4E636B;
+    --ink-muted: #4D6060;
     --ruled-line: rgba(88, 110, 117, 0.16);
   }
 
   .dark {
+    color-scheme: dark;
     --paper-background-image: radial-gradient(ellipse 80% 45% at 50% -10%, rgba(210, 175, 38, 0.08), transparent 70%);
     --bg-paper: #0B0C0E;
     --card-paper: #16181D;
     --border-paper: rgba(255, 255, 255, 0.22);
     --border-paper-inner: rgba(255, 255, 255, 0.14);
     --ink-primary: #F5F4F0;
-    --ink-secondary: #A8A29E;
-    --ink-muted: #78716C;
-    --ruled-line: rgba(255, 255, 255, 0.06);
+    --ink-secondary: #B3ADA9;
+    --ink-muted: color-mix(in srgb, var(--ink-primary) 87%, var(--card-paper));
+    --paper-action: color-mix(in srgb, var(--ink-primary) 81%, var(--card-paper));
+    --paper-action-hover: color-mix(in srgb, var(--ink-primary) 88%, var(--card-paper));
+    --gold-ink: #DCC17C;
+    --gold-logo-mid: #E6BC51;
+    --gold-logo-end: #DCA34B;
+    --category-prod-ink: #A6CDB8;
+    --category-fitness-ink: #C8B5E7;
+    --category-sleep-ink: #A8CBDF;
+    --category-waste-ink: #E4A8B5;
+    --category-prod-mark: #70BE9B;
+    --category-fitness-mark: #B395DC;
+    --category-sleep-mark: #78B7DB;
+    --category-waste-mark: #D98399;
+    --category-prod-fill: #61BB95;
+    --category-fitness-fill: #AA92DB;
+    --category-sleep-fill: #72B1D6;
+    --category-waste-fill: #D78095;
+    --heatmap-1: color-mix(in srgb, #72C09D 34%, var(--card-paper));
+    --heatmap-2: color-mix(in srgb, #72C09D 53%, var(--card-paper));
+    --heatmap-3: color-mix(in srgb, #72C09D 72%, var(--card-paper));
+    --heatmap-4: #72C09D;
+    --ruled-line: rgba(255, 255, 255, 0.14);
     --gilt-accent: #D2AF26;
     --horo-lapis: #38BDF8;
     --horo-oxblood: #FB7185;
@@ -111,7 +166,7 @@
     --bg-paper: #121212;
     --card-paper: #1E1E1E;
     --ink-primary: #E4E4E7;
-    --ink-secondary: #A1A1AA;
+    --ink-secondary: #B0B0B8;
   }
 
   .dark[data-dark-theme="catppuccin"] {
@@ -125,7 +180,7 @@
     --bg-paper: #282A36;
     --card-paper: #21222C;
     --ink-primary: #F8F8F2;
-    --ink-secondary: #BD93F9;
+    --ink-secondary: #C8A8EC;
   }
 
   .dark[data-dark-theme="everforest"] {
@@ -146,7 +201,7 @@
     --bg-paper: #272822;
     --card-paper: #1E1F1C;
     --ink-primary: #F8F8F2;
-    --ink-secondary: #A6E22E;
+    --ink-secondary: #B7CB79;
   }
 
   .dark[data-dark-theme="nord"] {
@@ -159,7 +214,7 @@
   .dark[data-dark-theme="onedark"] {
     --bg-paper: #282C34;
     --card-paper: #21252B;
-    --ink-primary: #ABB2BF;
+    --ink-primary: #BAC1CD;
     --ink-secondary: #61AFEF;
   }
 
@@ -173,8 +228,8 @@
   .dark[data-dark-theme="solarized"] {
     --bg-paper: #002B36;
     --card-paper: #073642;
-    --ink-primary: #93A1A1;
-    --ink-secondary: #839496;
+    --ink-primary: #BFCCCC;
+    --ink-secondary: #AABCBF;
   }
 
   .dark[data-dark-theme="vesper"] {
@@ -182,17 +237,6 @@
     --card-paper: #181818;
     --ink-primary: #FFFFFF;
     --ink-secondary: #FFC799;
-  }
-
-  :root:not(.dark)[data-light-theme] {
-    --border-paper: rgba(15, 23, 42, 0.16);
-    --border-paper-inner: rgba(15, 23, 42, 0.10);
-  }
-
-  .dark[data-dark-theme] {
-    --border-paper: rgba(255, 255, 255, 0.16);
-    --border-paper-inner: rgba(255, 255, 255, 0.10);
-    --ink-muted: #94A3B8;
   }
 
   body {
@@ -230,6 +274,250 @@
   }
 }
 
+:is(select, datalist) option {
+  background-color: var(--card-paper);
+  color: var(--ink-primary);
+}
+
+:is(input, textarea)::placeholder {
+  color: var(--ink-muted);
+  opacity: 1;
+}
+
+:is(input, textarea, select).border {
+  border-color: var(--border-paper-strong);
+}
+
+:is(button, a[href], input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--horo-lapis);
+  outline-offset: 2px;
+}
+
+.quote-paper {
+  background: linear-gradient(to right, var(--gold-paper), var(--card-paper));
+}
+
+.brand-wordmark {
+  background-image: linear-gradient(to right, var(--gold-ink), var(--gold-logo-mid), var(--gold-logo-end));
+  background-clip: text;
+  color: transparent;
+}
+
+.focus-view,
+.focus-nav-active {
+  --focus-ink: #59408B;
+  --focus-action: #6845A3;
+  --focus-action-ink: #FFFDFE;
+  --focus-lavender: #BFA6F2;
+  --focus-blue: #A0CDEA;
+  --focus-wash: color-mix(in srgb, var(--focus-lavender) 21%, var(--card-paper));
+  --focus-sky: color-mix(in srgb, var(--focus-blue) 23%, var(--card-paper));
+  --focus-edge: color-mix(in srgb, var(--focus-ink) 29%, var(--card-paper));
+  --focus-track: color-mix(in srgb, var(--focus-lavender) 51%, var(--card-paper));
+}
+
+.dark .focus-view,
+.dark .focus-nav-active {
+  --focus-ink: #D6C3F8;
+  --focus-action: #C7ADEF;
+  --focus-action-ink: #2A1B41;
+  --focus-lavender: #AC91D6;
+  --focus-blue: #7EADD7;
+  --focus-wash: color-mix(in srgb, var(--focus-lavender) 16%, var(--card-paper));
+  --focus-sky: color-mix(in srgb, var(--focus-blue) 16%, var(--card-paper));
+  --focus-edge: color-mix(in srgb, var(--focus-ink) 34%, var(--card-paper));
+  --focus-track: color-mix(in srgb, var(--focus-lavender) 34%, var(--card-paper));
+}
+
+.focus-nav-active,
+.focus-choice {
+  background-color: var(--focus-wash);
+  color: var(--focus-ink);
+  border-color: var(--focus-edge);
+}
+
+.focus-timer-card {
+  background: linear-gradient(155deg, var(--focus-wash), var(--card-paper) 58%);
+}
+
+.focus-dial {
+  background: radial-gradient(circle, var(--card-paper) 40%, var(--focus-wash) 72%, transparent 73%);
+}
+
+.focus-submit {
+  background-color: var(--focus-action);
+  color: var(--focus-action-ink);
+}
+
+.focus-submit:hover {
+  background-color: color-mix(in srgb, var(--focus-action) 89%, var(--card-paper));
+}
+
+.focus-view .quote-paper {
+  --gold-ink: var(--focus-ink);
+  --gold-paper: var(--focus-sky);
+  --gold-border: var(--focus-edge);
+}
+
+/* 24h Time Diary — Soft Sage Emerald Signature Palette */
+.diary-view {
+  --diary-ink: #1F5F43;
+  --diary-sage: #63C79A;
+  --diary-wash: color-mix(in srgb, var(--diary-sage) 18%, var(--card-paper));
+  --diary-edge: color-mix(in srgb, var(--diary-ink) 26%, var(--card-paper));
+}
+
+.dark .diary-view {
+  --diary-ink: #A3E4C4;
+  --diary-sage: #58B88C;
+  --diary-wash: color-mix(in srgb, var(--diary-sage) 16%, var(--card-paper));
+  --diary-edge: color-mix(in srgb, var(--diary-ink) 32%, var(--card-paper));
+}
+
+.diary-choice {
+  background-color: var(--diary-wash);
+  color: var(--diary-ink);
+  border: 1px solid var(--diary-edge);
+}
+
+.diary-view .quote-paper {
+  --gold-ink: var(--diary-ink);
+  --gold-paper: var(--diary-wash);
+  --gold-border: var(--diary-edge);
+}
+
+/* Analytics / Stats — Calm Ocean Sky Signature Palette */
+.analytics-view,
+.analytics-nav-active {
+  --stats-ink: #1A567B;
+  --stats-sky: #6EBCE8;
+  --stats-wash: color-mix(in srgb, var(--stats-sky) 20%, var(--card-paper));
+  --stats-edge: color-mix(in srgb, var(--stats-ink) 26%, var(--card-paper));
+}
+
+.dark .analytics-view,
+.dark .analytics-nav-active {
+  --stats-ink: #A6D9F5;
+  --stats-sky: #61AEDA;
+  --stats-wash: color-mix(in srgb, var(--stats-sky) 16%, var(--card-paper));
+  --stats-edge: color-mix(in srgb, var(--stats-ink) 32%, var(--card-paper));
+}
+
+.analytics-nav-active {
+  background-color: var(--stats-wash);
+  color: var(--stats-ink);
+  border-color: var(--stats-edge);
+}
+
+.analytics-view .quote-paper {
+  --gold-ink: var(--stats-ink);
+  --gold-paper: var(--stats-wash);
+  --gold-border: var(--stats-edge);
+}
+
+/* =========================================================
+ * GLOBAL MODE-SIGNATURE DESIGN SYSTEM
+ * Each mode keeps the shared editorial typography & calm
+ * tactile shapes while owning its own soft pastel accent,
+ * micro-pattern texture, and crisp focus ring.
+ * ========================================================= */
+
+h1, h2, h3 {
+  text-wrap: balance;
+}
+
+.font-mono {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 1. Habit Tracker — Warm Gold (plain clean background) */
+.habits-view {
+  --mode-ink: var(--gold-ink);
+  --mode-accent: var(--gold-ink);
+  --mode-wash: color-mix(in srgb, var(--gold-paper) 45%, transparent);
+  --mode-edge: color-mix(in srgb, var(--gold-ink) 28%, var(--border-paper));
+}
+
+.habits-view .paper-card {
+  border-top: 2px solid color-mix(in srgb, var(--gold-ink) 28%, var(--border-paper));
+}
+
+.habits-view .paper-card:hover {
+  border-color: var(--mode-edge);
+}
+
+/* 2. 24h Time Diary — Soft Sage Emerald (plain clean background) */
+.diary-view {
+  --mode-ink: var(--diary-ink);
+  --mode-accent: var(--diary-sage);
+  --mode-wash: var(--diary-wash);
+  --mode-edge: var(--diary-edge);
+}
+
+.diary-view .paper-card {
+  border-top: 2px solid color-mix(in srgb, var(--diary-sage) 48%, var(--border-paper));
+}
+
+.diary-view .paper-card:hover {
+  border-color: var(--diary-edge);
+}
+
+/* 3. Focus & Daily Plan — Soft Lavender + Sky (plain clean background) */
+.focus-view {
+  --mode-ink: var(--focus-ink);
+  --mode-accent: var(--focus-lavender);
+  --mode-wash: var(--focus-wash);
+  --mode-edge: var(--focus-edge);
+}
+
+.focus-view .paper-card {
+  border-top: 2px solid color-mix(in srgb, var(--focus-lavender) 52%, var(--border-paper));
+}
+
+.focus-view .paper-card:hover {
+  border-color: var(--focus-edge);
+}
+
+/* 4. Analytics / Stats — Calm Ocean Sky (plain clean background) */
+.analytics-view {
+  --mode-ink: var(--stats-ink);
+  --mode-accent: var(--stats-sky);
+  --mode-wash: var(--stats-wash);
+  --mode-edge: var(--stats-edge);
+}
+
+.analytics-view .paper-card {
+  border-top: 2px solid color-mix(in srgb, var(--stats-sky) 50%, var(--border-paper));
+}
+
+.analytics-view .paper-card:hover {
+  border-color: var(--stats-edge);
+}
+
+/* Cohesive editorial shape & button tactile feel */
+.habits-view .paper-card,
+.diary-view .paper-card,
+.focus-view .paper-card,
+.analytics-view .paper-card {
+  border-radius: 1.25rem;
+}
+
+/* Shared mode-aware heading & focus ring harmony */
+.habits-view h1,
+.diary-view h1,
+.focus-view h1,
+.analytics-view h2 {
+  letter-spacing: -0.015em;
+}
+
+.habits-view :is(button, input, select, textarea):focus-visible,
+.diary-view :is(button, input, select, textarea):focus-visible,
+.focus-view :is(button, input, select, textarea):focus-visible,
+.analytics-view :is(button, input, select, textarea):focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--mode-accent) 65%, transparent);
+  outline-offset: 2px;
+}
+
 /* Master Haute Horlogerie Card Architecture - Pure Tactile Craftsmanship, Zero Neon */
 .paper-card,
 .master-card {
@@ -238,64 +526,46 @@
   border: 1px solid var(--border-paper);
   content-visibility: auto;
   contain-intrinsic-size: auto 420px;
-  box-shadow: 
-    0 1px 3px rgba(0, 0, 0, 0.05),
-    0 10px 28px -4px rgba(28, 25, 23, 0.08);
-  transition: border-color 200ms ease, box-shadow 200ms ease;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 1px 2px rgba(0, 0, 0, 0.04),
+    0 8px 24px -6px rgba(28, 25, 23, 0.07);
+  transition: border-color 180ms ease, box-shadow 180ms ease;
 }
 
 .paper-card:hover,
 .master-card:hover {
-  border-color: rgba(30, 27, 24, 0.42);
-  box-shadow: 
-    0 2px 6px rgba(0, 0, 0, 0.06),
-    0 18px 38px -6px rgba(28, 25, 23, 0.12);
+  border-color: var(--border-paper-strong);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    0 2px 6px rgba(0, 0, 0, 0.05),
+    0 14px 32px -6px rgba(28, 25, 23, 0.11);
 }
 
 .dark .paper-card,
 .dark .master-card {
-  border: 1px solid rgba(255, 255, 255, 0.22) !important;
-  box-shadow: 
-    0 2px 4px rgba(0, 0, 0, 0.4),
-    0 12px 30px -4px rgba(0, 0, 0, 0.6);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 2px 4px rgba(0, 0, 0, 0.35),
+    0 12px 28px -6px rgba(0, 0, 0, 0.55);
 }
 
 .dark .paper-card:hover,
 .dark .master-card:hover {
-  border-color: rgba(255, 255, 255, 0.34) !important;
-  box-shadow: 
-    0 4px 12px rgba(0, 0, 0, 0.5),
-    0 20px 40px -6px rgba(0, 0, 0, 0.8);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 4px 10px rgba(0, 0, 0, 0.45),
+    0 18px 36px -6px rgba(0, 0, 0, 0.72);
 }
 
-/* Sharp Structural Contrast in Dark Mode */
-.dark hr {
-  border-color: rgba(255, 255, 255, 0.16) !important;
-}
-
-.dark [class*="dark:border-zinc-800"],
-.dark [class*="dark:border-stone-800"] {
-  border-color: rgba(255, 255, 255, 0.16);
-}
-
-.dark [class*="dark:border-zinc-700"],
-.dark [class*="dark:border-stone-700"] {
-  border-color: rgba(255, 255, 255, 0.22);
-}
-
-/* Elevated Inner Box Surfaces in Dark Mode for Clear Layering */
-.dark .paper-card [class*="dark:bg-zinc-900/"],
-.dark .paper-card [class*="dark:bg-stone-900/"] {
-  background-color: rgba(255, 255, 255, 0.045);
+hr {
+  border-color: var(--border-paper);
 }
 
 /* Haute Horlogerie Milled Bezel & Complication Dial */
 .bezel-ring {
-  background: radial-gradient(circle, var(--card-paper) 60%, rgba(245, 243, 238, 0.6) 100%);
+  background: radial-gradient(circle, var(--card-paper) 60%, var(--paper-inset) 100%);
   border: 1px solid var(--border-paper);
-}
-.dark .bezel-ring {
-  background: radial-gradient(circle, var(--card-paper) 60%, rgba(24, 23, 21, 0.8) 100%);
 }
 
 /* Watch Pusher Tactile Feedback */
@@ -330,6 +600,215 @@
 }
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(120, 113, 108, 0.5);
+}
+
+/* The right-hand Quick Mark rail appears at Tailwind's xl breakpoint. */
+@media screen and (min-width: 1280px) {
+  html { scroll-padding-top: 4.75rem; }
+
+  /* Keep the laptop Analytics controls on one calm, readable row. */
+  .analytics-view .analytics-toolbar {
+    display: grid;
+    grid-template-columns: max-content minmax(22rem, 1fr);
+    align-items: center;
+    column-gap: 1.5rem;
+  }
+  .analytics-view .analytics-toolbar .quote-paper {
+    max-width: none;
+    width: 100%;
+  }
+  .analytics-view .analytics-trends-toolbar {
+    flex-direction: row;
+    align-items: center;
+    gap: .75rem;
+  }
+  .analytics-view .analytics-trends-toolbar > :last-child {
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+
+  /* Keep the unified desktop header aligned across Habit Tracker, Flow, and Analytics. */
+  header:has(~ :is(.analytics-view, .focus-view, .diary-view)) { max-width: 1408px; }
+  /* A backdrop filter otherwise confines fixed menu dismissals to the header. */
+  header:has(.fixed.inset-0) {
+    backdrop-filter: none;
+    transition-property: color, background-color, border-color;
+  }
+  header :is(button, select):focus-visible,
+  .quote-paper:focus-visible,
+  .mark-card label:focus-within {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+
+  /* Keep the quotation, author and audio controls compact and visible on desktop. */
+  main .quote-paper {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: .625rem;
+    padding: .3125rem .75rem;
+  }
+  main .quote-paper > div:first-child {
+    flex: 1 1 auto;
+    min-width: 0;
+    align-items: center;
+    gap: .5rem;
+  }
+  main .quote-paper > div + div {
+    margin-top: 0;
+    flex: 0 0 auto;
+    gap: .5rem;
+  }
+  main .quote-paper > div + div > span {
+    white-space: nowrap;
+    font-size: .75rem;
+  }
+  main .quote-paper p {
+    font-size: .8125rem;
+    line-height: 1.25;
+  }
+  main .quote-paper p + svg {
+    margin-top: 0;
+  }
+
+  /* A final unpaired dial shares its row with marking and planning.
+     Keep the original DOM order and drag handles, with no placeholder column. */
+  .habits-view:has(.solo-dial) {
+    display: grid;
+    grid-template-columns: minmax(0, 48fr) minmax(0, 52fr);
+    align-content: start;
+    gap: .75rem;
+  }
+  .habits-view:has(.solo-dial) > * { margin-top: 0; }
+  .habits-view:has(.solo-dial) :is(.dial-section, .dial-list, .solo-dial) {
+    display: contents;
+  }
+  .habits-view:has(.solo-dial) > :first-child,
+  .dial-caption,
+  .dial-pair {
+    grid-column: 1 / -1;
+  }
+  .habits-view:has(.solo-dial) .dial-caption { margin-block: -.25rem; }
+  .solo-dial > [id^="dial-card-"] { grid-row: span 2; }
+  .solo-dial .mark-rail { align-self: start; }
+  .habits-view:has(.solo-dial) .routine-cards {
+    grid-column: 2;
+    grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
+  }
+  .routine-cards > .paper-card { min-width: 0; }
+  .routine-cards h3 { font-size: 1rem; }
+  .routine-cards > .paper-card > div:first-child button {
+    padding-inline: .625rem;
+    white-space: nowrap;
+  }
+
+  /* Compact desktop Focus & Analytics vertical density. */
+  .focus-view .focus-timer-card {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .mark-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: .5rem;
+  }
+  .mark-date {
+    justify-content: flex-end;
+    border-bottom: 0;
+  }
+  .mark-card > :is(.mark-labels, .mark-rows) { grid-column: 1 / -1; }
+  .mark-labels { border-top: 1px solid var(--border-paper); }
+  .mark-row .truncate {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
+  }
+  .solo-dial .mark-row { padding-block: .375rem; }
+
+  /* Resize grips stay at the edges so short entries can use the full line. */
+  .diary-view .activity-block {
+    max-height: var(--diary-block-max-h, none);
+  }
+  .diary-view .activity-block > .cursor-ns-resize {
+    position: absolute;
+    height: .25rem;
+  }
+  .diary-view .activity-block > .cursor-ns-resize:first-child { top: 0; }
+  .diary-view .activity-block > .cursor-ns-resize:last-child { bottom: 0; }
+
+  /* Month captions and days share one responsive column pitch so 90d & 1y fill the card cleanly. */
+  .heatmap-scroll {
+    overflow-x: visible;
+  }
+  .heatmap-grid {
+    --cell-gap: .3rem;
+    --hm-day-col: 1.75rem;
+    width: 100%;
+    min-width: 0;
+    padding: .125rem 0;
+  }
+  .heatmap-year {
+    --cell-gap: 2px;
+  }
+  .heatmap-months, .heatmap-weeks, .heatmap-week {
+    gap: var(--cell-gap);
+    font-size: .6875rem;
+  }
+  .heatmap-months {
+    display: grid;
+    grid-template-columns: repeat(var(--hm-cols, 13), minmax(0, 1fr));
+    padding-left: calc(var(--hm-day-col) + var(--cell-gap));
+    width: 100%;
+  }
+  .heatmap-months > div {
+    width: auto;
+    min-width: 0;
+    overflow: visible;
+  }
+  .heatmap-weeks {
+    display: grid;
+    grid-template-columns: var(--hm-day-col) repeat(var(--hm-cols, 13), minmax(0, 1fr));
+    width: 100%;
+  }
+  .heatmap-week {
+    width: auto;
+    min-width: 0;
+  }
+  /* The first month can have as little as one week before the next label. */
+  .heatmap-year .heatmap-months > div:first-child {
+    display: flex;
+    justify-content: flex-start;
+    padding-right: .125rem;
+  }
+  .heatmap-week > * {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    max-height: 1.5rem;
+  }
+  .heatmap-year .heatmap-week > * {
+    aspect-ratio: auto;
+    height: 1.0625rem;
+    max-height: none;
+  }
+  .heatmap-days {
+    display: grid;
+    grid-template-rows: repeat(7, 1fr);
+    gap: var(--cell-gap);
+    align-items: center;
+    width: var(--hm-day-col);
+  }
+}
+
+/* Leave the Start action in reach on shorter laptop viewports. */
+@media screen and (min-width: 1280px) and (max-height: 720px) {
+  .focus-dial { width: 12rem; height: 12rem; }
+  .focus-dial .text-4xl { font-size: 1.875rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {

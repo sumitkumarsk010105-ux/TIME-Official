@@ -1,0 +1,46 @@
+{
+  "workflows": [
+    "PASS: Quick Mark mark habit done",
+    "PASS: Quick Mark previous date & Today navigation",
+    "PASS: Weekly Fri label dead-center (offset=0px)",
+    "PASS: Add Habit modal open & Escape close",
+    "PASS: Focus Goals tab rendered cleanly"
+  ],
+  "zoomChecks": [
+    {
+      "zoom": "80%",
+      "cssViewport": "1708x960",
+      "habitsOverflowX": false,
+      "analyticsOverflowX": false
+    },
+    {
+      "zoom": "90%",
+      "cssViewport": "1518x853",
+      "habitsOverflowX": false,
+      "analyticsOverflowX": false
+    },
+    {
+      "zoom": "100%",
+      "cssViewport": "1366x768",
+      "habitsOverflowX": false,
+      "analyticsOverflowX": false
+    },
+    {
+      "zoom": "110%",
+      "cssViewport": "1242x698",
+      "habitsOverflowX": false,
+      "analyticsOverflowX": false
+    },
+    {
+      "zoom": "125%",
+      "cssViewport": "1093x614",
+      "habitsOverflowX": false,
+      "analyticsOverflowX": false
+    }
+  ],
+  "themes": [
+    "PASS: Everforest light theme",
+    "PASS: Tokyo Night dark theme"
+  ],
+  "consoleErrors": []
+}

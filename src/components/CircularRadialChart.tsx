@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   MoreVertical,
   Plus,
@@ -108,6 +108,13 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
     y: number;
   } | null>(null);
 
+  // Auto-dismiss cell tooltip after 2.2s so it never gets stuck on mobile touchscreens
+  useEffect(() => {
+    if (!hoveredCell) return;
+    const timer = window.setTimeout(() => setHoveredCell(null), 2200);
+    return () => window.clearTimeout(timer);
+  }, [hoveredCell]);
+
   // Month & Day calculations
   const { year, monthIndex } = parseMonthKey(monthKey);
   const { isCurrentMonth, currentDay, monthName } = useMemo(() => {
@@ -120,8 +127,26 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
 
   const angleStep = TOTAL_ARC_RAD / daysInMonth;
 
-  // Precompute all 150 wedge SVG paths & perimeter positions once per daysInMonth
-  const { ringWedges, dayDividers, perimeterPositions } = useMemo(() => {
+  // Subtle ring-scaled oval dimensions so inner rings get smaller ovals, outer rings get slightly larger ovals,
+  // and no two neighbouring ovals ever touch in any ring (equal visual gap across all 5 rings).
+  const ringOvalSizes = useMemo(() => {
+    const outerMidR = (RING_CONFIG[0].inner + RING_CONFIG[0].outer) / 2;
+    const innerMidR = (RING_CONFIG[RING_CONFIG.length - 1].inner + RING_CONFIG[RING_CONFIG.length - 1].outer) / 2;
+    const gap = 4.6; // consistent visual gap between neighbouring ovals
+    return RING_CONFIG.map((ring) => {
+      const midR = (ring.inner + ring.outer) / 2;
+      const t = outerMidR > innerMidR ? (midR - innerMidR) / (outerMidR - innerMidR) : 0; // 0 inner -> 1 outer
+      const arcSpacing = midR * angleStep;
+      const ry = Number((5.2 + t * 1.5).toFixed(2)); // subtle radial thickness: 5.2px inner -> 6.7px outer
+      const maxNoTouchRx = Math.max(4.5, (arcSpacing - gap) / 2);
+      const targetRx = ry * (1.22 + t * 0.34); // gentle tangential elongation along the circle
+      const rx = Number(Math.min(maxNoTouchRx, targetRx).toFixed(2));
+      return { rx, ry };
+    });
+  }, [angleStep]);
+
+  // Precompute all hit-target wedges, oval centers, tangent rotation & perimeter positions once per daysInMonth
+  const { ringWedges, perimeterPositions } = useMemo(() => {
     const rw = RING_CONFIG.map((ring) =>
       Array.from({ length: daysInMonth }, (_, dayIdx) => {
         const startRad = START_ANGLE_RAD + dayIdx * angleStep;
@@ -131,16 +156,10 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
         return {
           wedgePath: describeWedge(50, 0, ring.inner, ring.outer, startRad, endRad),
           centerPoint: arcPoint(50, 0, midR, midRad),
+          tangentDeg: (midRad * 180) / Math.PI + 90,
         };
       })
     );
-    const dd = Array.from({ length: daysInMonth + 1 }, (_, idx) => {
-      const rad = START_ANGLE_RAD + idx * angleStep;
-      return {
-        pInner: arcPoint(50, 0, RING_CONFIG[RING_CONFIG.length - 1].inner, rad),
-        pOuter: arcPoint(50, 0, RING_CONFIG[0].outer, rad),
-      };
-    });
     const pp = Array.from({ length: daysInMonth }, (_, dayIdx) => {
       const midRad = START_ANGLE_RAD + (dayIdx + 0.5) * angleStep;
       return {
@@ -148,7 +167,7 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
         deg: (midRad * 180) / Math.PI + 90,
       };
     });
-    return { ringWedges: rw, dayDividers: dd, perimeterPositions: pp };
+    return { ringWedges: rw, perimeterPositions: pp };
   }, [daysInMonth, angleStep]);
 
   // Efficiency / Progress calculations
@@ -176,6 +195,7 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
       : 0;
 
   const handleCellClick = (habit: Habit, day: number) => {
+    setHoveredCell(null);
     const { status, isAutoFilledMissed } = getEffectiveCellStatus(
       habit,
       day,
@@ -223,56 +243,56 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
   const cy = 0;
 
   return (
-    <div className="paper-card relative rounded-2xl p-5 sm:p-6 border border-stone-200/80 dark:border-zinc-800/80 shadow-luxury-card dark:shadow-luxury-dark flex flex-col justify-between overflow-visible group/card bg-paper-card dark:bg-paper-darkcard">
+    <div className="paper-card relative rounded-2xl p-5 sm:p-6 xl:p-2.5 border border-[var(--border-paper)] shadow-luxury-card dark:shadow-luxury-dark flex flex-col justify-between overflow-visible group/card bg-paper-card dark:bg-paper-darkcard xl:h-full">
       {/* Subtle Luxury Corner Watermark */}
       <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-sky-500/[0.03] to-transparent pointer-events-none rounded-tr-2xl overflow-hidden" />
 
       {/* Chart Top Header */}
       <div
-        className={`flex items-center justify-between gap-2 pb-2.5 border-b border-stone-100 dark:border-zinc-800/80 mb-2 relative ${
+        className={`flex items-center justify-between gap-2 pb-2.5 xl:pb-1.5 border-b border-[var(--border-paper-inner)] mb-2 xl:mb-1 relative ${
           isMenuOpen ? 'z-50' : 'z-20'
         }`}
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="px-2.5 py-1 rounded-md bg-stone-100 dark:bg-stone-800/90 border border-stone-200/80 dark:border-stone-700/80 text-stone-700 dark:text-stone-300 font-sans text-xs font-bold tracking-[0.14em] uppercase flex-shrink-0 shadow-2xs">
+          <div className="px-2.5 py-1 xl:px-2 xl:py-0.5 rounded-md bg-paper-inset border border-[var(--border-paper)] text-ink-secondary font-sans text-xs font-bold tracking-[0.14em] uppercase flex-shrink-0 shadow-2xs">
             DIAL {String(chartIndex + 1).padStart(2, '0')} / {String(Math.max(1, totalCharts)).padStart(2, '0')}
           </div>
-          <span className="font-serif italic text-stone-600 dark:text-stone-300 text-sm hidden sm:inline font-medium">
-            {monthName} {year} · Open-Arc Register
+          <span className="font-serif italic text-ink-secondary text-sm hidden sm:inline xl:hidden 2xl:inline xl:truncate font-medium">
+            {monthName} {year}<span className="xl:hidden"> · Open-Arc Register</span>
           </span>
         </div>
 
         {/* Action Controls & Header Menu */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 xl:gap-1.5 xl:flex-shrink-0">
           <button
             onClick={() => onAddTaskToChart(chartIndex)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-600/40 text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950/40 font-sans text-xs font-semibold transition-all shadow-xs"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 xl:px-2.5 xl:py-1 rounded-lg border border-sky-600/40 text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950/40 font-sans text-xs font-semibold transition-all shadow-xs xl:whitespace-nowrap xl:flex-shrink-0"
             title={habits.length < 5 ? "Add Habit Ring to this Dial" : "Add Habit to Next Dial"}
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-3.5 h-3.5 xl:flex-shrink-0" />
             <span>Add Habit</span>
           </button>
 
           <div className="relative">
             <button
               onClick={() => setIsMenuOpen(!isMenuOpen)}
-              className="p-1.5 rounded-lg border border-stone-200 dark:border-zinc-800 text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors"
+              className="p-1.5 rounded-lg border border-[var(--border-paper)] text-ink-secondary hover:bg-paper-hover transition-colors"
               title="Dial options"
             >
               <MoreVertical className="w-4 h-4" />
             </button>
 
             {isMenuOpen && (
-              <div className="absolute right-0 top-full mt-1.5 w-60 rounded-xl bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 shadow-xl py-1.5 z-50 animate-in fade-in zoom-in-95">
+              <div className="absolute right-0 top-full mt-1.5 w-60 rounded-xl bg-paper-card border border-[var(--border-paper)] shadow-xl py-1.5 z-50 animate-in fade-in zoom-in-95">
                 {onCopyFromPrevMonth && (
                   <button
                     onClick={() => {
                       setIsMenuOpen(false);
                       onCopyFromPrevMonth();
                     }}
-                    className="w-full text-left px-3.5 py-2 text-xs font-medium text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-zinc-800 flex items-center gap-2"
+                    className="w-full text-left px-3.5 py-2 text-xs font-medium text-ink-secondary hover:bg-paper-hover flex items-center gap-2"
                   >
-                    <Copy className="w-3.5 h-3.5 text-stone-500" />
+                    <Copy className="w-3.5 h-3.5 text-ink-muted" />
                     Copy from Previous Month
                   </button>
                 )}
@@ -282,17 +302,17 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
                       setIsMenuOpen(false);
                       onCopyToOtherMonth(habits);
                     }}
-                    className="w-full text-left px-3.5 py-2 text-xs font-medium text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-zinc-800 flex items-center gap-2"
+                    className="w-full text-left px-3.5 py-2 text-xs font-medium text-ink-secondary hover:bg-paper-hover flex items-center gap-2"
                   >
-                    <Copy className="w-3.5 h-3.5 text-stone-500" />
+                    <Copy className="w-3.5 h-3.5 text-ink-muted" />
                     Copy to Another Month...
                   </button>
                 )}
 
                 {/* Individual Habit Delete list */}
                 {habits.length > 0 && (
-                  <div className="border-t border-stone-200 dark:border-zinc-800 pt-1 my-1">
-                    <div className="px-3.5 py-1 text-[10px] font-mono uppercase tracking-wider text-stone-400">
+                  <div className="border-t border-[var(--border-paper)] pt-1 my-1">
+                    <div className="px-3.5 py-1 text-[10px] font-mono uppercase tracking-wider text-ink-muted">
                       Delete Habit
                     </div>
                     {habits.map((h, i) => (
@@ -302,10 +322,10 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
                           setIsMenuOpen(false);
                           onDeleteHabit(h.id);
                         }}
-                        className="w-full text-left px-3.5 py-1.5 text-xs text-stone-700 dark:text-stone-200 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 flex items-center justify-between group/del"
+                        className="w-full text-left px-3.5 py-1.5 text-xs text-ink-secondary hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 flex items-center justify-between group/del"
                       >
                         <span className="truncate max-w-[170px]">{i + 1}. {h.name}</span>
-                        <Trash2 className="w-3.5 h-3.5 text-stone-400 group-hover/del:text-red-500 flex-shrink-0" />
+                        <Trash2 className="w-3.5 h-3.5 text-ink-muted group-hover/del:text-red-500 flex-shrink-0" />
                       </button>
                     ))}
                   </div>
@@ -320,7 +340,7 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
                         onDeleteChart(chartIndex);
                       }
                     }}
-                    className="w-full text-left px-3.5 py-2 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center gap-2 border-t border-stone-200 dark:border-zinc-800"
+                    className="w-full text-left px-3.5 py-2 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center gap-2 border-t border-[var(--border-paper)]"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     {totalCharts > 1 ? `Delete Dial ${chartIndex + 1}` : 'Delete / Clear Dial'}
@@ -349,7 +369,7 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
       </div>
 
       {/* Main Dial Viewport: Seamless Left Ruled Habit Lines Connected to Concentric Open-Arc */}
-      <div className="relative w-full aspect-[4/2.95] max-w-[680px] mx-auto flex items-center justify-center p-0.5">
+      <div className="relative w-full aspect-[4/2.95] xl:aspect-[62/53] max-w-[680px] mx-auto flex items-center justify-center p-0.5 xl:my-auto">
         <svg
           viewBox="-300 -265 620 530"
           className="w-full h-full select-none"
@@ -381,7 +401,7 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
                   x2={lineXEnd}
                   y2={lineY + 9}
                   stroke="currentColor"
-                  className="text-stone-300 dark:text-zinc-700/80"
+                  className="text-ink-muted"
                   strokeWidth="1"
                 />
 
@@ -417,7 +437,7 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
                         x={lineXStart + 36}
                         y={lineY}
                         dominantBaseline="central"
-                        className="font-serif font-bold text-xs sm:text-sm fill-stone-900 dark:fill-stone-100 hover:fill-[#0284C7] dark:hover:fill-sky-400 transition-colors"
+                        className="font-serif font-bold text-xs sm:text-sm fill-[var(--ink-primary)] hover:fill-[#0284C7] dark:hover:fill-sky-400 transition-colors"
                       >
                         {habit.name}
                       </text>
@@ -453,7 +473,7 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
                     x={lineXStart + 36}
                     y={lineY}
                     dominantBaseline="central"
-                    className="font-sans italic text-xs font-medium fill-stone-400 dark:fill-stone-500 cursor-pointer hover:fill-sky-600 transition-colors"
+                    className="font-sans italic text-xs font-medium fill-[var(--ink-muted)] cursor-pointer hover:fill-sky-600 transition-colors"
                     onClick={() => onAddTaskToChart(chartIndex)}
                   >
                     Habit {firstRingIndex + idx + 1}
@@ -468,46 +488,65 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
             const habit = habits[ringIdx];
 
             return (
-              <g key={`arc-ring-${ringIdx}`} data-habit-drop-index={firstRingIndex + ringIdx}>
-                {/* Arc baseline background guide */}
+              <g
+                key={`arc-ring-${ringIdx}`}
+                data-habit-drop-index={firstRingIndex + ringIdx}
+                data-habit-drag-id={habit?.id}
+              >
+                {/* Subtle concentric track band guide (no harsh cell grid lines) */}
                 <path
                   d={describeWedge(cx, cy, ring.inner, ring.outer, START_ANGLE_RAD, START_ANGLE_RAD + TOTAL_ARC_RAD)}
-                  fill="none"
-                  stroke="currentColor"
-                  className="text-stone-300 dark:text-zinc-700/60"
-                  strokeWidth="1"
+                  fill="var(--paper-inset)"
+                  fillOpacity="0.45"
+                  stroke="var(--border-paper)"
+                  strokeWidth="0.7"
                 />
 
-                {/* Day wedges around the arc */}
+                {/* Tangential Oval Outline cells scaled per ring */}
                 {Array.from({ length: daysInMonth }, (_, dayIdx) => {
                   const day = dayIdx + 1;
-                  const { wedgePath, centerPoint } = ringWedges[ringIdx][dayIdx];
+                  const { wedgePath, centerPoint, tangentDeg } = ringWedges[ringIdx][dayIdx];
+                  const { rx, ry } = ringOvalSizes[ringIdx];
 
                   const { status, isBeforeCreation } = habit
                     ? getEffectiveCellStatus(habit, day, monthKey, logs[habit.id]?.[day])
                     : { status: 'blank' as CellState, isBeforeCreation: false };
 
-                  let cellFillClass = 'fill-white dark:fill-zinc-950/80';
-                  let cellStrokeClass = 'stroke-stone-300 dark:stroke-zinc-800';
+                  // Pending = empty oval with clearly visible existing outline
+                  let ovalFillClass = 'fill-none';
+                  let ovalStrokeClass = 'stroke-[var(--border-paper-strong)]';
+                  let ovalStrokeWidth = 1.6;
 
                   if (status === 'completed') {
-                    cellFillClass = 'fill-[#0284C7] dark:fill-sky-500';
-                    cellStrokeClass = 'stroke-[#0369A1] dark:stroke-sky-400';
+                    // Done = fully filled oval using existing color
+                    ovalFillClass = 'fill-[var(--category-sleep-mark)]';
+                    ovalStrokeClass = 'stroke-[var(--category-sleep-ink)]';
+                    ovalStrokeWidth = 1;
                   } else if (status === 'missed') {
-                    cellFillClass = 'fill-[#BE123C] dark:fill-rose-600';
-                    cellStrokeClass = 'stroke-[#9F1239] dark:stroke-rose-500';
+                    // Missed = fully filled oval using existing color
+                    ovalFillClass = 'fill-[var(--category-waste-mark)]';
+                    ovalStrokeClass = 'stroke-[var(--category-waste-ink)]';
+                    ovalStrokeWidth = 1;
                   } else if (isBeforeCreation) {
-                    cellFillClass = 'fill-[#F5F5F4] dark:fill-zinc-900/90';
-                    cellStrokeClass = 'stroke-stone-200 dark:stroke-zinc-800/80';
+                    ovalFillClass = 'fill-none';
+                    ovalStrokeClass = 'stroke-[var(--ruled-line)]';
+                    ovalStrokeWidth = 1.2;
                   }
+
+                  const isTodayCol = isCurrentMonth && day === currentDay;
+                  const rotateAttr = `rotate(${tangentDeg.toFixed(2)} ${centerPoint.x.toFixed(2)} ${centerPoint.y.toFixed(2)})`;
 
                   return (
                     <g
-                      key={`wedge-${ringIdx}-${day}`}
-                      className="cursor-pointer hover:opacity-90"
+                      key={`oval-${ringIdx}-${day}`}
+                      className="cursor-pointer group/oval"
                       onClick={() => habit && handleCellClick(habit, day)}
                       onMouseEnter={(e) => {
                         if (!habit) return;
+                        // Skip synthetic hover tooltips on touchscreens so tapping never keeps it reappearing
+                        if (typeof window !== 'undefined' && window.matchMedia('(hover: none)').matches) {
+                          return;
+                        }
                         const rect = e.currentTarget.getBoundingClientRect();
                         setHoveredCell({
                           habit,
@@ -520,22 +559,32 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
                       }}
                       onMouseLeave={() => setHoveredCell(null)}
                     >
-                      <path
-                        d={wedgePath}
-                        strokeWidth="1"
-                        className={`${cellFillClass} ${cellStrokeClass} transition-colors duration-150`}
-                      />
-                      {isBeforeCreation && (
-                        <text
-                          x={centerPoint.x}
-                          y={centerPoint.y}
-                          textAnchor="middle"
-                          dominantBaseline="central"
-                          className="font-sans text-xs font-medium fill-stone-600 dark:fill-zinc-500 select-none pointer-events-none"
-                        >
-                          –
-                        </text>
+                      {/* Invisible full-slot wedge hit target for easy tapping/clicking */}
+                      <path d={wedgePath} fill="transparent" />
+                      {/* Optional subtle tangential outline highlight for today's date */}
+                      {isTodayCol && (
+                        <ellipse
+                          cx={centerPoint.x}
+                          cy={centerPoint.y}
+                          rx={rx + 2}
+                          ry={ry + 2}
+                          transform={rotateAttr}
+                          fill="none"
+                          stroke="var(--category-sleep-ink)"
+                          strokeOpacity="0.45"
+                          strokeWidth="1"
+                          className="pointer-events-none"
+                        />
                       )}
+                      <ellipse
+                        cx={centerPoint.x}
+                        cy={centerPoint.y}
+                        rx={isBeforeCreation ? rx * 0.72 : rx}
+                        ry={isBeforeCreation ? ry * 0.72 : ry}
+                        transform={rotateAttr}
+                        strokeWidth={ovalStrokeWidth}
+                        className={`${ovalFillClass} ${ovalStrokeClass} transition-colors duration-150 group-hover/oval:opacity-85`}
+                      />
                     </g>
                   );
                 })}
@@ -561,26 +610,14 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
             );
           })}
 
-          {/* Radial Day Separator Lines across all concentric tracks */}
-          {dayDividers.map(({ pInner, pOuter }, idx) => (
-              <line
-                key={`day-div-${idx}`}
-                x1={pInner.x}
-                y1={pInner.y}
-                x2={pOuter.x}
-                y2={pOuter.y}
-                stroke="#a8a29e"
-                strokeWidth={idx === 0 || idx === daysInMonth ? 2 : 0.8}
-                className="dark:stroke-zinc-600 pointer-events-none"
-              />
-          ))}
+          {/* Clean open-arc start/end caps (no distracting cell grid lines) */}
 
           {/* Outer Perimeter Bezel Track for Day Numbers with Subtle Accent */}
           <path
             d={describeWedge(cx, cy, 236, 264, START_ANGLE_RAD, START_ANGLE_RAD + TOTAL_ARC_RAD)}
             fill="none"
             stroke="currentColor"
-            className="text-stone-300 dark:text-sky-500/20"
+            className="text-[var(--border-paper-strong)]"
             strokeWidth="1.2"
           />
 
@@ -601,7 +638,7 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
                     cx={pos.x}
                     cy={pos.y}
                     r="15"
-                    fill="#0284C7"
+                    fill="var(--category-sleep-ink)"
                     className="opacity-95"
                   />
                 )}
@@ -615,8 +652,8 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
                   fontWeight="900"
                   className={`font-mono tabular-nums transition-all ${
                     isToday
-                      ? 'fill-white'
-                      : 'fill-stone-800 dark:fill-stone-200 group-hover:fill-sky-500'
+                      ? 'fill-[var(--card-paper)]'
+                      : 'fill-[var(--ink-primary)] group-hover:fill-sky-500'
                   }`}
                 >
                   {String(day).padStart(2, '0')}
@@ -630,14 +667,14 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
             cx={cx}
             cy={cy}
             r="80"
-            className="fill-stone-100 dark:fill-zinc-900/95 stroke-stone-200 dark:stroke-sky-500/25"
+            className="fill-[var(--paper-inset)] stroke-[var(--border-paper)]"
             strokeWidth="2"
           />
           <text
             x={cx}
             y={cy - 24}
             textAnchor="middle"
-            className="font-sans text-[10px] uppercase font-bold tracking-[0.22em] fill-sky-600 dark:fill-sky-400"
+            className="font-sans text-[10px] uppercase font-bold tracking-[0.22em] fill-[var(--category-sleep-ink)]"
           >
             COMPLETION %
           </text>
@@ -645,7 +682,7 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
             x={cx}
             y={cy + 8}
             textAnchor="middle"
-            className="font-serif font-black text-3xl sm:text-4xl fill-stone-900 dark:fill-stone-100 tabular-nums tracking-tight"
+            className="font-serif font-black text-3xl sm:text-4xl fill-[var(--ink-primary)] tabular-nums tracking-tight"
           >
             {chartPercentage}%
           </text>
@@ -654,7 +691,7 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
             y={cy + 28}
             textAnchor="middle"
             fontSize="10"
-            className="font-mono fill-emerald-600 dark:fill-emerald-400 font-bold uppercase tracking-wider"
+            className="font-mono fill-[var(--category-prod-ink)] font-bold uppercase tracking-wider"
           >
             {totalCompletedCells} / {totalTrackableCells} COMPLETED
           </text>
@@ -662,28 +699,28 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
 
         {/* Hover Tooltip Box */}
         {hoveredCell && !dropTarget && (
-          <div className="absolute top-2 left-1/2 -translate-x-1/2 pointer-events-none z-30 bg-stone-900/95 dark:bg-black/95 backdrop-blur-md text-white rounded-xl px-3.5 py-2 shadow-xl border border-stone-700/60 dark:border-zinc-800 max-w-[260px] text-center animate-in fade-in duration-150">
+          <div className="absolute top-2 left-1/2 -translate-x-1/2 pointer-events-none z-30 bg-paper-card text-ink-primary rounded-xl px-3.5 py-2 shadow-xl border border-[var(--border-paper)] max-w-[260px] text-center animate-in fade-in duration-150">
             <div className="flex items-center justify-center gap-1.5 mb-0.5">
-              <span className="font-mono text-xs font-bold text-sky-400">
+              <span className="font-mono text-xs font-bold text-[var(--category-sleep-ink)]">
                 DAY {hoveredCell.day}
               </span>
             </div>
-            <p className="font-serif font-bold text-xs sm:text-sm text-white truncate max-w-[230px]">
+            <p className="font-serif font-bold text-xs sm:text-sm text-ink-primary truncate max-w-[230px]">
               {hoveredCell.habit.name}
             </p>
             <div className="mt-1 flex items-center justify-center gap-1.5 text-xs font-mono">
               {hoveredCell.isBefore ? (
-                <span className="text-stone-400 dark:text-zinc-400 font-medium">– Pre-Creation Period</span>
+                <span className="text-ink-muted font-medium">– Pre-Creation Period</span>
               ) : hoveredCell.status === 'completed' ? (
-                <span className="text-cyan-400 font-semibold flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-cyan-400" /> Completed
+                <span className="text-[var(--category-sleep-ink)] font-semibold flex items-center gap-1">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[var(--category-sleep-ink)]" /> Completed
                 </span>
               ) : hoveredCell.status === 'missed' ? (
-                <span className="text-rose-400 font-semibold flex items-center gap-1">
-                  <XCircle className="w-3.5 h-3.5 text-rose-400" /> Missed
+                <span className="text-[var(--category-waste-ink)] font-semibold flex items-center gap-1">
+                  <XCircle className="w-3.5 h-3.5 text-[var(--category-waste-ink)]" /> Missed
                 </span>
               ) : (
-                <span className="text-stone-400 font-medium">Blank</span>
+                <span className="text-ink-muted font-medium">Blank</span>
               )}
             </div>
           </div>

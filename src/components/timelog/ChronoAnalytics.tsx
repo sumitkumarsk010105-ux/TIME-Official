@@ -1,12 +1,15 @@
-import React, { useMemo, useState, useRef, useEffect } from 'react';
+﻿import React, { useMemo, useState } from 'react';
 import {
   FileDown,
   TrendingUp,
+  ArrowRight,
+  X,
   Calendar,
 } from 'lucide-react';
 import type { Activity } from '../../types/timelog';
 import { getTodayDateString, loadDayActivities } from '../../utils/timelogStorage';
 import type { CuratedQuote } from '../../data/quotes';
+import { ActivityCategoryIcon } from '../ActivityCategoryIcon';
 import { QuoteBanner } from '../QuoteBanner';
 import { ConsistencyHeatmap } from './ConsistencyHeatmap';
 import { PlanGoalsSummaryCard } from './PlanGoalsSummaryCard';
@@ -51,78 +54,11 @@ interface ChronoAnalyticsProps {
   targets: DailyTargets;
 }
 
-interface CategoryVisualSpec {
-  key: TargetCategory;
-  minutesField: 'prodMinutes' | 'fitnessMinutes' | 'sleepMinutes' | 'wasteMinutes';
-  label: string;
-  hourlyTitle: string;
-  colorHex: string;
-  gradId: string;
-  dotClass: string;
-  cardClass: string;
-  titleClass: string;
-  valueClass: string;
-  pctClass: string;
-  pillClass: string;
-}
-
-const CATEGORY_SPECS: ReadonlyArray<CategoryVisualSpec> = [
-  {
-    key: 'prod',
-    minutesField: 'prodMinutes',
-    label: 'Productive',
-    hourlyTitle: 'Productive Time by Hour (24h Timeline)',
-    colorHex: '#10B981',
-    gradId: 'prodGrad',
-    dotClass: 'bg-emerald-600',
-    cardClass: 'border-emerald-200 dark:border-emerald-900/40 bg-emerald-50/40 dark:bg-emerald-950/20',
-    titleClass: 'text-emerald-800 dark:text-emerald-300',
-    valueClass: 'text-emerald-700 dark:text-emerald-400',
-    pctClass: 'text-emerald-600 dark:text-emerald-400',
-    pillClass: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
-  },
-  {
-    key: 'fitness',
-    minutesField: 'fitnessMinutes',
-    label: 'Fitness & Wellness',
-    hourlyTitle: 'Fitness & Wellness by Hour (24h Timeline)',
-    colorHex: '#8B5CF6',
-    gradId: 'fitnessGrad',
-    dotClass: 'bg-purple-500',
-    cardClass: 'border-purple-200 dark:border-purple-900/40 bg-purple-50/40 dark:bg-purple-950/20',
-    titleClass: 'text-purple-800 dark:text-purple-300',
-    valueClass: 'text-purple-700 dark:text-purple-400',
-    pctClass: 'text-purple-600 dark:text-purple-400',
-    pillClass: 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20',
-  },
-  {
-    key: 'sleep',
-    minutesField: 'sleepMinutes',
-    label: 'Sleep & Recovery',
-    hourlyTitle: 'Sleep & Recovery by Hour (24h Timeline)',
-    colorHex: '#0EA5E9',
-    gradId: 'sleepGrad',
-    dotClass: 'bg-sky-500',
-    cardClass: 'border-sky-200 dark:border-sky-900/40 bg-sky-50/40 dark:bg-sky-950/20',
-    titleClass: 'text-sky-800 dark:text-sky-300',
-    valueClass: 'text-sky-700 dark:text-sky-400',
-    pctClass: 'text-sky-600 dark:text-sky-400',
-    pillClass: 'bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20',
-  },
-  {
-    key: 'waste',
-    minutesField: 'wasteMinutes',
-    label: 'Procrastination',
-    hourlyTitle: 'Procrastination by Hour (24h Timeline)',
-    colorHex: '#E11D48',
-    gradId: 'wasteGrad',
-    dotClass: 'bg-rose-600',
-    cardClass: 'border-red-200 dark:border-red-900/40 bg-red-50/40 dark:bg-red-950/20',
-    titleClass: 'text-red-800 dark:text-red-300',
-    valueClass: 'text-red-700 dark:text-red-400',
-    pctClass: 'text-red-600 dark:text-red-400',
-    pillClass: 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20',
-  },
+const CATEGORY_SPECS: ReadonlyArray<{ key: TargetCategory; label: string }> = [
+  { key: 'prod', label: 'Productive' },
+  { key: 'fitness', label: 'Fitness & Wellness' },
+  { key: 'sleep', label: 'Sleep & Recovery' },
+  { key: 'waste', label: 'Procrastination' },
 ];
 
 function badgeClassesForStatus(evaluated: EvaluatedTargetStatus): string {
@@ -134,28 +70,15 @@ function badgeClassesForStatus(evaluated: EvaluatedTargetStatus): string {
     case 'emerald':
       return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30';
     case 'amber':
-      return 'bg-[#D2AF26]/15 text-[#9A7408] dark:text-[#D2AF26] border border-[#D2AF26]/35';
+      return 'bg-[#D2AF26]/15 text-[var(--gold-ink)] border border-[#D2AF26]/35';
     case 'orange':
       return 'bg-orange-500/15 text-orange-700 dark:text-orange-400 border border-orange-500/30';
     case 'rose':
-      return `bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-500/40${evaluated.tier === 'zombie' ? ' animate-pulse' : ''}`;
+      return 'bg-rose-500/10 text-[var(--category-waste-ink)] border border-rose-500/30';
     case 'neutral':
     default:
-      return 'bg-stone-500/10 text-stone-700 dark:text-stone-300 border border-stone-400/25';
+      return 'bg-paper-inset text-ink-secondary border border-[var(--border-paper)]';
   }
-}
-
-function estimateInitialChartWidth(twoCols: boolean): number {
-  if (typeof window === 'undefined') return 320;
-  const vw = window.innerWidth;
-  const containerPad = vw >= 1024 ? 64 : vw >= 640 ? 48 : 32;
-  const maxContainer = vw >= 1280 ? 1152 : 1024;
-  const containerW = Math.min(vw - containerPad, maxContainer - containerPad);
-  const cols = twoCols && vw >= 1024 ? 2 : 1;
-  const gapPx = cols === 2 ? 16 : 0;
-  const cardW = (containerW - gapPx) / cols;
-  const cardPad = vw >= 640 ? 40 : 32;
-  return Math.max(220, Math.floor(cardW - cardPad));
 }
 
 export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
@@ -169,7 +92,6 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
   dailyPlans = {},
   goals = [],
 }) => {
-  const [analyticsSubTab, setAnalyticsSubTab] = useState<'overview' | 'trends' | 'plans'>('overview');
   const [selectedPreset, setSelectedPreset] = useState<'today' | 7 | 30 | 'custom'>(7);
   const [customStartDate, setCustomStartDate] = useState(() => {
     const d = new Date(`${currentDate}T12:00:00`);
@@ -187,56 +109,6 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
       setShowCustomPicker(false);
     }
   );
-
-  const [activeTooltip, setActiveTooltip] = useState<{
-    cardKey: string;
-    idx: number;
-    label: string;
-    val: number;
-    colorHex: string;
-    x: number;
-    y: number;
-    pinned?: boolean;
-  } | null>(null);
-
-  // Two-column layout for 7-day periods or custom ranges <= 7 days; single-column for 24h or >7 days
-  const useTwoColumnGrid = useMemo(() => {
-    if (selectedPreset === 7) return true;
-    if (selectedPreset === 'custom') {
-      return computeCustomRangeWindow(customStartDate, customEndDate).dayCount <= 7;
-    }
-    return false;
-  }, [selectedPreset, customStartDate, customEndDate]);
-
-  // Dynamic card content width observer
-  const cardsContainerRef = useRef<HTMLDivElement>(null);
-  const [chartWidth, setChartWidth] = useState<number>(() => estimateInitialChartWidth(useTwoColumnGrid));
-
-  useEffect(() => {
-    if (!cardsContainerRef.current) return;
-    const updateWidth = () => {
-      const el = cardsContainerRef.current;
-      if (!el) return;
-      const containerWidth = el.clientWidth;
-      if (containerWidth > 100) {
-        const cols = useTwoColumnGrid && window.innerWidth >= 1024 ? 2 : 1;
-        const gapPx = cols === 2 ? 16 : 0;
-        const cardW = (containerWidth - gapPx) / cols;
-        const pad = window.innerWidth >= 640 ? 40 : 32;
-        const next = Math.max(220, Math.floor(cardW - pad));
-        setChartWidth((prev) => (Math.abs(next - prev) >= 4 ? next : prev));
-      }
-    };
-
-    updateWidth();
-    const ro = new ResizeObserver(updateWidth);
-    ro.observe(cardsContainerRef.current);
-    window.addEventListener('resize', updateWidth);
-    return () => {
-      ro.disconnect();
-      window.removeEventListener('resize', updateWidth);
-    };
-  }, [useTwoColumnGrid]);
 
   const todayBreakdown = useMemo(() => computeTodayBreakdown(activities), [activities]);
 
@@ -405,475 +277,52 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
     return `${h}h ${m}m`;
   };
 
-  const renderTrendSvg = (
-    spec: CategoryVisualSpec,
-    maxDataMins: number
-  ) => {
-    const isHourly = selectedPreset === 'today';
-    const configuredRange = !isHourly ? targets[spec.key] : null;
-    const configuredLabel = configuredRange ? targetLabel(spec.key, targets) : null;
-    const maxMins = configuredRange ? Math.max(maxDataMins, configuredRange.max) : maxDataMins;
+  const compactDailyRows = useMemo(
+    () =>
+      trendData.days.map((d) => ({
+        date: d.dateStr,
+        dayLabel: d.dayLabel,
+        isToday: d.isToday,
+        prod: d.prodMinutes,
+        fitness: d.fitnessMinutes,
+        sleep: d.sleepMinutes,
+        waste: d.wasteMinutes,
+      })),
+    [trendData.days]
+  );
 
-    const labelsList = isHourly
-      ? trendData.hourly24.map((h) => h.label)
-      : trendData.days.map((d) => d.dayLabel);
-    const maxLabelChars = Math.max(5, ...labelsList.map((s) => s.length));
+  const compactHourlyRows = useMemo(
+    () =>
+      trendData.hourly24.map((h, hour) => ({
+        hour,
+        prod: h.prod,
+        fitness: h.fitness,
+        sleep: h.sleep,
+        waste: h.waste,
+      })),
+    [trendData.hourly24]
+  );
 
-    const yTopPlot = 24;
-    const yBasePlot = 114;
-    const plotH = yBasePlot - yTopPlot; // 90px plotting height
-    const yMidPlot = yTopPlot + plotH / 2; // 69
-    const xLeft = 64;
-    const rightMargin = 28;
-    const estAvailPlot = Math.max(220, chartWidth - 76 - rightMargin);
-    const axisLayout = computeAxisLabelLayout(estAvailPlot, labelsList.length, maxLabelChars, 12.5);
-
-    const xPlotStart = Math.max(
-      76,
-      axisLayout.angleDeg !== 0 ? Math.ceil(axisLayout.leftOverflowReach + 24) : 76
-    );
-    const svgHeight = yBasePlot + axisLayout.bottomPadding;
-
-    const pointCount = labelsList.length;
-    const requiredMinWidth = xPlotStart + Math.max(1, pointCount - 1) * axisLayout.minPointSpacing + rightMargin;
-    const w = Math.max(chartWidth, requiredMinWidth);
-    const xRight = w - 16;
-    const xPlotEnd = w - rightMargin;
-    const plotSpan = Math.max(1, xPlotEnd - xPlotStart);
-    const isAngled = axisLayout.angleDeg !== 0;
-    const labelY = isAngled ? yBasePlot + 17 : yBasePlot + 26;
-
-    const active = activeTooltip?.cardKey === spec.minutesField ? activeTooltip : null;
-
-    const handlePointClick = (
-      idx: number,
-      label: string,
-      val: number,
-      x: number,
-      y: number
-    ) => {
-      setActiveTooltip((curr) => {
-        if (curr && curr.cardKey === spec.minutesField && curr.idx === idx && curr.pinned) {
-          return null;
-        }
-        return {
-          cardKey: spec.minutesField,
-          idx,
-          label,
-          val,
-          colorHex: spec.colorHex,
-          x,
-          y,
-          pinned: true,
-        };
-      });
-    };
-
-    if (isHourly) {
-      const hourlyField = spec.key;
-      const pts = trendData.hourly24.map((h, i) => {
-        const x = (i / 23) * plotSpan + xPlotStart;
-        const ratio = Math.min(1, h[hourlyField] / 60);
-        const y = yBasePlot - ratio * plotH;
-        return { x, y, val: h[hourlyField], axisLabel: h.label, tooltipLabel: h.tooltipLabel };
-      });
-
-      const { linePath: pathD, areaPath: areaD } = buildSmoothCurvePaths(
-        pts,
-        xPlotStart,
-        xPlotEnd,
-        yBasePlot,
-        yTopPlot
-      );
-
-      return (
-        <div className="w-full max-w-full overflow-x-auto overscroll-x-contain pt-1 pb-1">
-          <div className="relative overflow-hidden" style={{ width: `${w}px`, minWidth: '100%', height: `${svgHeight + 6}px` }}>
-            <svg
-              className="analytics-trend-svg w-full h-full"
-              data-axis-angle={String(axisLayout.angleDeg)}
-              viewBox={`0 0 ${w} ${svgHeight}`}
-              onClick={() => setActiveTooltip(null)}
-            >
-              <defs>
-                <linearGradient id={spec.gradId} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={spec.colorHex} stopOpacity="0.28" />
-                  <stop offset="100%" stopColor={spec.colorHex} stopOpacity="0.0" />
-                </linearGradient>
-              </defs>
-
-              <line x1={xLeft} y1={yTopPlot} x2={xRight} y2={yTopPlot} stroke="var(--border-paper)" strokeDasharray="3 3" strokeWidth="1" />
-              <text x={xLeft - 10} y={yTopPlot + 4} textAnchor="end" className="text-[12px] sm:text-[13px] font-mono font-semibold select-none pointer-events-none" fill="var(--ink-primary)" fillOpacity="0.82">
-                60m
-              </text>
-
-              <line x1={xLeft} y1={yMidPlot} x2={xRight} y2={yMidPlot} stroke="var(--border-paper)" strokeDasharray="3 3" strokeWidth="1" />
-              <text x={xLeft - 10} y={yMidPlot + 4} textAnchor="end" className="text-[12px] sm:text-[13px] font-mono font-semibold select-none pointer-events-none" fill="var(--ink-primary)" fillOpacity="0.82">
-                30m
-              </text>
-
-              <line x1={xLeft} y1={yBasePlot} x2={xRight} y2={yBasePlot} stroke="var(--border-paper)" strokeWidth="1.25" />
-              <text x={xLeft - 10} y={yBasePlot + 4} textAnchor="end" className="text-[12px] sm:text-[13px] font-mono font-semibold select-none pointer-events-none" fill="var(--ink-primary)" fillOpacity="0.82">
-                0m
-              </text>
-
-              <path d={areaD} fill={`url(#${spec.gradId})`} />
-              <path d={pathD} fill="none" stroke={spec.colorHex} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-
-              {active && (
-                <line
-                  x1={active.x}
-                  y1={yTopPlot - 4}
-                  x2={active.x}
-                  y2={yBasePlot + 2}
-                  stroke={spec.colorHex}
-                  strokeWidth="1.2"
-                  strokeDasharray="2 2"
-                  opacity="0.85"
-                  className="pointer-events-none"
-                />
-              )}
-
-              {pts.map((p, idx) => {
-                const isHovered = active?.idx === idx;
-                return (
-                  <g key={`hr-${idx}`}>
-                    <line
-                      x1={p.x}
-                      y1={yBasePlot + 2}
-                      x2={p.x}
-                      y2={yBasePlot + 7}
-                      stroke="var(--border-paper)"
-                      strokeWidth="1"
-                      className="pointer-events-none"
-                    />
-                    <text
-                      x={p.x}
-                      y={labelY}
-                      textAnchor={axisLayout.textAnchor}
-                      transform={isAngled ? `rotate(${axisLayout.angleDeg} ${p.x} ${labelY})` : undefined}
-                      className="font-mono text-[12px] sm:text-[12.5px] font-medium select-none pointer-events-none"
-                      fill="var(--ink-primary)"
-                      fillOpacity="0.86"
-                    >
-                      {p.axisLabel}
-                    </text>
-
-                    <circle
-                      cx={p.x}
-                      cy={p.y}
-                      r={isHovered ? 6 : p.val > 0 ? 4 : 2.5}
-                      fill={isHovered || p.val > 0 ? spec.colorHex : 'var(--card-paper)'}
-                      stroke={spec.colorHex}
-                      strokeWidth={isHovered ? 3 : 1.75}
-                      className="pointer-events-none transition-[fill,stroke-width] duration-150"
-                    />
-                    <circle
-                      cx={p.x}
-                      cy={p.y}
-                      r="16"
-                      fill="transparent"
-                      className="cursor-pointer"
-                      onPointerEnter={(e) => {
-                        if (e.pointerType !== 'touch') {
-                          setActiveTooltip({
-                            cardKey: spec.minutesField,
-                            idx,
-                            label: p.tooltipLabel,
-                            val: p.val,
-                            colorHex: spec.colorHex,
-                            x: p.x,
-                            y: p.y,
-                            pinned: false,
-                          });
-                        }
-                      }}
-                      onPointerLeave={(e) => {
-                        if (e.pointerType !== 'touch') {
-                          setActiveTooltip((curr) => (curr?.pinned ? curr : null));
-                        }
-                      }}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handlePointClick(idx, p.tooltipLabel, p.val, p.x, p.y);
-                      }}
-                    />
-                  </g>
-                );
-              })}
-
-              {active && (
-                <g
-                  transform={`translate(${Math.min(Math.max(active.x, 84), w - 84)}, ${Math.max(active.y - 32, 20)})`}
-                  className="pointer-events-none transition-all duration-75"
-                >
-                  <rect
-                    x="-76"
-                    y="-17"
-                    width="152"
-                    height="27"
-                    rx="6"
-                    className="fill-stone-900/95 dark:fill-zinc-950/95 stroke-stone-700/80 dark:stroke-zinc-700 shadow-xl"
-                    strokeWidth="1.2"
-                  />
-                  <text
-                    x="0"
-                    y="1"
-                    textAnchor="middle"
-                    className="font-mono text-[12px] font-bold fill-white tracking-wide"
-                  >
-                    <tspan className="fill-stone-300 font-medium">{active.label} · </tspan>
-                    <tspan fill={spec.colorHex}>{fmtHours(active.val)}</tspan>
-                  </text>
-                </g>
-              )}
-            </svg>
-          </div>
-        </div>
-      );
-    }
-
-    const pts = trendData.days.map((d, i) => {
-      const val = d[spec.minutesField];
-      const x = (i / (trendData.days.length - 1 || 1)) * plotSpan + xPlotStart;
-      const ratio = maxMins > 0 ? val / maxMins : 0;
-      const y = yBasePlot - ratio * plotH;
-      return { x, y, val, date: d.dayLabel, isToday: d.isToday };
-    });
-
-    const { linePath: pathD, areaPath: areaD } = buildSmoothCurvePaths(
-      pts,
-      xPlotStart,
-      xPlotEnd,
-      yBasePlot,
-      yTopPlot
-    );
-
-    return (
-      <div className="w-full max-w-full overflow-x-auto overscroll-x-contain pt-1 pb-1">
-        <div className="relative overflow-hidden" style={{ width: `${w}px`, minWidth: '100%', height: `${svgHeight + 6}px` }}>
-          <svg
-            className="analytics-trend-svg w-full h-full"
-            data-axis-angle={String(axisLayout.angleDeg)}
-            viewBox={`0 0 ${w} ${svgHeight}`}
-            onClick={() => setActiveTooltip(null)}
-          >
-            <defs>
-              <linearGradient id={spec.gradId} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={spec.colorHex} stopOpacity="0.28" />
-                <stop offset="100%" stopColor={spec.colorHex} stopOpacity="0.0" />
-              </linearGradient>
-            </defs>
-
-            <line x1={xLeft} y1={yTopPlot} x2={xRight} y2={yTopPlot} stroke="var(--border-paper)" strokeDasharray="3 3" strokeWidth="1" />
-            <text x={xLeft - 10} y={yTopPlot + 4} textAnchor="end" className="text-[12px] sm:text-[13px] font-mono font-semibold select-none pointer-events-none" fill="var(--ink-primary)" fillOpacity="0.82">
-              {fmtHours(maxMins)}
-            </text>
-
-            <line x1={xLeft} y1={yMidPlot} x2={xRight} y2={yMidPlot} stroke="var(--border-paper)" strokeDasharray="3 3" strokeWidth="1" />
-            <text x={xLeft - 10} y={yMidPlot + 4} textAnchor="end" className="text-[12px] sm:text-[13px] font-mono font-semibold select-none pointer-events-none" fill="var(--ink-primary)" fillOpacity="0.82">
-              {fmtHours(Math.round(maxMins / 2))}
-            </text>
-
-            <line x1={xLeft} y1={yBasePlot} x2={xRight} y2={yBasePlot} stroke="var(--border-paper)" strokeWidth="1.25" />
-            <text x={xLeft - 10} y={yBasePlot + 4} textAnchor="end" className="text-[12px] sm:text-[13px] font-mono font-semibold select-none pointer-events-none" fill="var(--ink-primary)" fillOpacity="0.82">
-              0h
-            </text>
-
-            {/* Target Reference Lines & Shading — ONLY rendered when user configured a target for this category */}
-            {configuredRange && configuredLabel && maxMins > 0 && (() => {
-              const yMaxTarget = Math.max(
-                yTopPlot,
-                Math.min(yBasePlot, yBasePlot - (Math.min(configuredRange.max, maxMins) / maxMins) * plotH)
-              );
-              const yMinTarget = Math.max(
-                yTopPlot,
-                Math.min(yBasePlot, yBasePlot - (Math.min(configuredRange.min, maxMins) / maxMins) * plotH)
-              );
-              const showBand = configuredRange.max > configuredRange.min || spec.key === 'waste';
-              const bandHeight =
-                spec.key === 'waste'
-                  ? Math.max(0, yBasePlot - yMaxTarget)
-                  : Math.max(2, yMinTarget - yMaxTarget);
-
-              return (
-                <g className="pointer-events-none select-none">
-                  {showBand && bandHeight > 0 && (
-                    <rect
-                      x={xPlotStart}
-                      y={yMaxTarget}
-                      width={plotSpan}
-                      height={bandHeight}
-                      fill={spec.colorHex}
-                      fillOpacity="0.09"
-                      rx="3"
-                    />
-                  )}
-                  <line
-                    x1={xPlotStart}
-                    y1={yMaxTarget}
-                    x2={xPlotEnd}
-                    y2={yMaxTarget}
-                    stroke={spec.colorHex}
-                    strokeWidth="1.3"
-                    strokeDasharray="4 4"
-                    strokeOpacity="0.6"
-                  />
-                  {spec.key !== 'waste' && configuredRange.min > 0 && configuredRange.min !== configuredRange.max && (
-                    <line
-                      x1={xPlotStart}
-                      y1={yMinTarget}
-                      x2={xPlotEnd}
-                      y2={yMinTarget}
-                      stroke={spec.colorHex}
-                      strokeWidth="1.2"
-                      strokeDasharray="4 4"
-                      strokeOpacity="0.45"
-                    />
-                  )}
-                  <text
-                    x={xPlotEnd - 4}
-                    y={Math.max(16, yMaxTarget - 5)}
-                    textAnchor="end"
-                    className="font-mono text-[11px] sm:text-[12px] font-bold"
-                    fill={spec.colorHex}
-                    fillOpacity="0.92"
-                  >
-                    {spec.key === 'waste' ? `Limit: ${configuredLabel}` : `Target: ${configuredLabel}`}
-                  </text>
-                </g>
-              );
-            })()}
-
-            <path d={areaD} fill={`url(#${spec.gradId})`} />
-            <path d={pathD} fill="none" stroke={spec.colorHex} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-
-            {active && (
-              <line
-                x1={active.x}
-                y1={yTopPlot - 4}
-                x2={active.x}
-                y2={yBasePlot + 2}
-                stroke={spec.colorHex}
-                strokeWidth="1.2"
-                strokeDasharray="2 2"
-                opacity="0.85"
-                className="pointer-events-none"
-              />
-            )}
-
-            {pts.map((p, idx) => {
-              const isHovered = active?.idx === idx;
-              return (
-                <g key={`day-${pointCount}-${idx}`}>
-                  <line
-                    x1={p.x}
-                    y1={yBasePlot + 2}
-                    x2={p.x}
-                    y2={yBasePlot + 7}
-                    stroke={p.isToday ? '#10B981' : 'var(--border-paper)'}
-                    strokeWidth={p.isToday ? '1.6' : '1'}
-                    className="pointer-events-none"
-                  />
-
-                  <text
-                    x={p.x}
-                    y={labelY}
-                    textAnchor={axisLayout.textAnchor}
-                    transform={isAngled ? `rotate(${axisLayout.angleDeg} ${p.x} ${labelY})` : undefined}
-                    className={`font-mono text-[12px] sm:text-[12.5px] select-none pointer-events-none ${
-                      p.isToday ? 'font-bold fill-emerald-600 dark:fill-emerald-400' : 'font-medium'
-                    }`}
-                    fill={p.isToday ? undefined : 'var(--ink-primary)'}
-                    fillOpacity={p.isToday ? 1 : 0.86}
-                  >
-                    {p.date}
-                  </text>
-
-                  <circle
-                    cx={p.x}
-                    cy={p.y}
-                    r={isHovered ? 6.5 : p.isToday ? 5 : 3.75}
-                    fill={isHovered || p.isToday ? spec.colorHex : 'var(--card-paper)'}
-                    stroke={spec.colorHex}
-                    strokeWidth={isHovered ? 3 : 2}
-                    className="pointer-events-none transition-[fill,stroke-width] duration-150"
-                  />
-                  <circle
-                    cx={p.x}
-                    cy={p.y}
-                    r="18"
-                    fill="transparent"
-                    className="cursor-pointer"
-                    onPointerEnter={(e) => {
-                      if (e.pointerType !== 'touch') {
-                        setActiveTooltip({
-                          cardKey: spec.minutesField,
-                          idx,
-                          label: p.date,
-                          val: p.val,
-                          colorHex: spec.colorHex,
-                          x: p.x,
-                          y: p.y,
-                          pinned: false,
-                        });
-                      }
-                    }}
-                    onPointerLeave={(e) => {
-                      if (e.pointerType !== 'touch') {
-                        setActiveTooltip((curr) => (curr?.pinned ? curr : null));
-                      }
-                    }}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handlePointClick(idx, p.date, p.val, p.x, p.y);
-                    }}
-                  />
-                </g>
-              );
-            })}
-
-            {active && (
-              <g
-                transform={`translate(${Math.min(Math.max(active.x, 84), w - 84)}, ${Math.max(active.y - 32, 20)})`}
-                className="pointer-events-none transition-all duration-75"
-              >
-                <rect
-                  x="-76"
-                  y="-17"
-                  width="152"
-                  height="27"
-                  rx="6"
-                  className="fill-stone-900/95 dark:fill-zinc-950/95 stroke-stone-700/80 dark:stroke-zinc-700 shadow-xl"
-                  strokeWidth="1.2"
-                />
-                <text
-                  x="0"
-                  y="1"
-                  textAnchor="middle"
-                  className="font-mono text-[12px] font-bold fill-white tracking-wide"
-                >
-                  <tspan className="fill-stone-300 font-medium">{active.label}: </tspan>
-                  <tspan fill={spec.colorHex}>{fmtHours(active.val)}</tspan>
-                </text>
-              </g>
-            )}
-          </svg>
-        </div>
-      </div>
-    );
-  };
+  const compactTotals = useMemo(
+    () => ({
+      prod: selectedPreset === 'today' ? todayBreakdown.totals.prod : trendData.totalProd,
+      fitness: selectedPreset === 'today' ? todayBreakdown.totals.fitness : trendData.totalFitness,
+      sleep: selectedPreset === 'today' ? todayBreakdown.totals.sleep : trendData.totalSleep,
+      waste: selectedPreset === 'today' ? todayBreakdown.totals.waste : trendData.totalWaste,
+    }),
+    [selectedPreset, todayBreakdown.totals, trendData.totalProd, trendData.totalFitness, trendData.totalSleep, trendData.totalWaste]
+  );
 
   return (
-    <div className="space-y-6 w-full min-w-0 overflow-x-hidden">
+    <div className="space-y-3.5 sm:space-y-4 xl:space-y-2 w-full min-w-0 overflow-x-hidden">
       {/* Top Header Toolbar */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-3 border-b border-[var(--border-paper)]">
+      <div className="analytics-toolbar flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pb-2.5 xl:pb-1.5 border-b border-[var(--border-paper)]">
         <div className="flex-shrink-0">
-          <h2 className="font-serif text-xl sm:text-2xl font-bold text-ink-primary flex items-center gap-2">
-            <span>Executive Performance Dashboard</span>
+          <h2 className="font-serif text-lg sm:text-xl font-bold text-ink-primary">
+            Stats
           </h2>
-          <p className="text-xs sm:text-sm text-ink-secondary font-sans mt-0.5">
-            Unified Single-View · Daily Breakdown & Multi-Day Momentum
+          <p className="text-[11px] sm:text-xs text-ink-secondary font-sans">
+            Daily overview, trends, consistency &amp; plans
           </p>
         </div>
 
@@ -881,116 +330,84 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
           <QuoteBanner
             quote={quote}
             onNext={onNextQuote}
-            className="flex-1 min-w-0 max-w-xl"
+            className="flex-1 min-w-0 max-w-xl xl:max-w-3xl"
           />
         )}
       </div>
 
-      {/* Clean 3-Way Analytics Sub-Tab Switcher */}
-      <div className="inline-flex p-1 rounded-xl bg-stone-200/70 dark:bg-zinc-900 border border-[var(--border-paper)] max-w-full overflow-x-auto">
-        {(
-          [
-            ['overview', 'Overview'],
-            ['trends', 'Trends'],
-            ['plans', 'Plans & Goals'],
-          ] as const
-        ).map(([tabKey, label]) => (
-          <button
-            key={tabKey}
-            type="button"
-            onClick={() => setAnalyticsSubTab(tabKey)}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-sans whitespace-nowrap transition-all ${
-              analyticsSubTab === tabKey
-                ? 'bg-paper-card text-ink-primary shadow-sm font-bold border border-[#D2AF26]/50'
-                : 'text-ink-secondary hover:text-ink-primary font-medium'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {/* ================= TAB 1: OVERVIEW (Distribution + Heatmap) ================= */}
-      {analyticsSubTab === 'overview' && (
-      <div className="space-y-5">
-      {/* ================= SECTION 1: TODAY AT A GLANCE ================= */}
-      <div className="paper-card rounded-2xl p-4 sm:p-5 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-3.5">
-        <div className="flex items-center justify-between flex-wrap gap-2">
-          <span className="font-sans text-xs sm:text-sm font-bold uppercase tracking-wider text-ink-secondary flex items-center gap-2">
-            <Calendar className="w-4 h-4" /> Today's Distribution ({formatToDDMMYYYY(currentDate)})
+      {/* ================= 1. DAILY OVERVIEW (Full Width, Compact) ================= */}
+      <section className="paper-card rounded-2xl p-3 sm:p-4 xl:py-2.5 xl:px-3.5 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-2.5 xl:space-y-2">
+        <div className="flex items-center justify-between flex-wrap gap-1.5">
+          <span className="font-sans text-[11px] sm:text-xs font-bold uppercase tracking-wider text-ink-secondary flex items-center gap-1.5">
+            <Calendar className="w-3.5 h-3.5" />
+            <span>Daily Overview · {formatToDDMMYYYY(currentDate)}</span>
           </span>
-          <div className="flex items-center flex-wrap gap-1.5">
-            <span className="font-sans text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-paper-light text-ink-secondary border border-[var(--border-paper)]">
-              Logged: {fmtHours(todayBreakdown.totalLogged)}
+          <div className="flex items-center flex-wrap gap-1.5 text-[10.5px] font-mono">
+            <span className="px-2 py-0.5 rounded-full bg-paper-light text-ink-secondary border border-[var(--border-paper)]">
+              Logged: <strong className="text-ink-primary">{fmtHours(todayBreakdown.totalLogged)}</strong>
             </span>
-            <span className="font-sans text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-paper-light text-ink-muted border border-[var(--border-paper)]">
+            <span className="px-2 py-0.5 rounded-full bg-paper-light text-ink-muted border border-[var(--border-paper)]">
               Unlogged: {fmtHours(todayBreakdown.unlogged)}
             </span>
-            <span className="font-sans text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+            <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 font-bold">
               Efficiency: {todayBreakdown.productivityScore}%
             </span>
           </div>
         </div>
 
-        {/* 4 Clean Metric Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        {/* 4 Compact Inline Category Stats */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {CATEGORY_SPECS.map((spec) => {
             const m = todayBreakdown.totals[spec.key];
             const evaluated = evaluateCategoryStatus(spec.key, m, targets);
             return (
               <div
                 key={spec.key}
-                className={`p-3 rounded-xl border ${spec.cardClass} flex flex-col justify-between gap-1.5`}
+                className="px-2.5 py-2.5 xl:py-1.5 rounded-xl border flex items-center justify-between gap-2 min-w-0"
+                style={{
+                  backgroundColor: `color-mix(in srgb, var(--category-${spec.key}-fill) 12%, var(--card-paper))`,
+                  borderColor: `color-mix(in srgb, var(--category-${spec.key}-mark) 36%, var(--card-paper))`,
+                }}
               >
-                <div className="flex items-center justify-between gap-1.5">
-                  <p className={`font-sans text-xs font-bold ${spec.titleClass}`}>
-                    {spec.label}
-                  </p>
+                <div className="min-w-0 leading-tight">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <ActivityCategoryIcon category={spec.key} />
+                    <span className="font-sans text-xs font-semibold leading-tight">
+                      {spec.label}
+                    </span>
+                  </div>
                   {evaluated && (
-                    <span className={`text-[10px] font-black px-2 py-0.5 rounded-full whitespace-nowrap ${badgeClassesForStatus(evaluated)}`}>
+                    <span className={`inline-block mt-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-lg ${badgeClassesForStatus(evaluated)}`}>
                       {evaluated.cardBadge}
                     </span>
                   )}
                 </div>
-                <div className="flex items-end justify-between">
-                  <p className={`font-mono text-lg sm:text-xl font-black ${spec.valueClass}`}>
+                <div className="text-right flex-shrink-0 leading-tight">
+                  <p className="font-mono text-xs sm:text-sm font-bold tabular-nums" style={{ color: `var(--category-${spec.key}-ink)` }}>
                     {fmtHours(m)}
                   </p>
-                  <div className="text-right">
-                    <span className={`font-mono text-xs font-bold ${spec.pctClass}`}>
-                      {Math.round((m / 1440) * 100)}%
-                    </span>
-                    <p className="text-[10px] text-ink-muted">of 24h</p>
-                  </div>
+                  <p className="font-mono text-[11px] text-ink-secondary">
+                    {Math.round((m / 1440) * 100)}%
+                  </p>
                 </div>
               </div>
             );
           })}
         </div>
-      </div>
+      </section>
 
-      {/* Standalone Consistency Heatmap (easy 2-line remove if ever unwanted) */}
-      <ConsistencyHeatmap currentDate={currentDate} activities={activities} />
-      </div>
-      )}
-
-      {/* ================= TAB 3: PLANS & GOALS SUMMARY ================= */}
-      {analyticsSubTab === 'plans' && (
-        <PlanGoalsSummaryCard dailyPlans={dailyPlans} goals={goals} />
-      )}
-
-      {/* ================= TAB 2: TRENDS (4 Trend Curves) ================= */}
-      {analyticsSubTab === 'trends' && (
-      <div className="space-y-3">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pb-1">
-          <h3 className="font-serif text-lg sm:text-xl font-bold text-ink-primary flex items-center gap-2 flex-shrink-0">
-            <TrendingUp className="w-4 h-4 text-emerald-500" />
-            <span>
-              {selectedPreset === 'today'
-                ? 'Current Day 24-Hour Velocity Curves'
-                : `Consistency & Trend Curves (${trendData.dayCount} Days)`}
+      {/* ================= 2. TRENDS (Full Width, Wrapped Multi-Track Bars) ================= */}
+      <div className="space-y-2 xl:space-y-1.5">
+        <div className="analytics-trends-toolbar flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-baseline gap-2 min-w-0">
+            <h3 className="font-serif text-base sm:text-lg font-bold text-ink-primary flex items-center gap-1.5 flex-shrink-0">
+              <TrendingUp className="w-4 h-4 text-[var(--category-prod-ink)]" />
+              <span>Trends</span>
+            </h3>
+            <span className="text-[11px] font-mono text-ink-secondary whitespace-nowrap">
+              {selectedPreset === 'today' ? 'Last 24 hours' : `Last ${trendData.dayCount} days`}
             </span>
-          </h3>
+          </div>
 
           {/* Preset Buttons & Export PDF */}
           <div className="flex items-center gap-2 py-0.5 flex-wrap sm:flex-nowrap">
@@ -1001,7 +418,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
                   setSelectedPreset('today');
                   setShowCustomPicker(false);
                 }}
-                className={`px-2.5 sm:px-3 py-1 text-xs font-sans font-medium rounded-full whitespace-nowrap transition-all ${
+                className={`px-2 sm:px-3 py-1 text-[11px] sm:text-xs font-sans font-medium rounded-full whitespace-nowrap transition-all ${
                   selectedPreset === 'today'
                     ? 'bg-[var(--ink-primary)] text-[var(--card-paper)] font-bold shadow-xs'
                     : 'text-ink-secondary hover:text-ink-primary'
@@ -1017,7 +434,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
                     setSelectedPreset(d);
                     setShowCustomPicker(false);
                   }}
-                  className={`px-2.5 sm:px-3 py-1 text-xs font-sans font-medium rounded-full whitespace-nowrap transition-all ${
+                  className={`px-2 sm:px-3 py-1 text-[11px] sm:text-xs font-sans font-medium rounded-full whitespace-nowrap transition-all ${
                     selectedPreset === d
                       ? 'bg-[var(--ink-primary)] text-[var(--card-paper)] font-bold shadow-xs'
                       : 'text-ink-secondary hover:text-ink-primary'
@@ -1032,7 +449,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
                   setSelectedPreset('custom');
                   setShowCustomPicker((prev) => !prev);
                 }}
-                className={`px-2.5 sm:px-3 py-1 text-xs font-sans font-medium rounded-full whitespace-nowrap transition-all flex items-center gap-1 ${
+                className={`px-2 sm:px-3 py-1 text-[11px] sm:text-xs font-sans font-medium rounded-full whitespace-nowrap transition-all flex items-center gap-1 ${
                   selectedPreset === 'custom'
                     ? 'bg-[var(--ink-primary)] text-[var(--card-paper)] font-bold shadow-xs'
                     : 'text-ink-secondary hover:text-ink-primary'
@@ -1042,7 +459,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
                 <span>
                   {selectedPreset === 'custom'
                     ? `${formatToDDMMYYYY(customStartDate)} - ${formatToDDMMYYYY(customEndDate)}`
-                    : 'Custom Range'}
+                    : 'Custom'}
                 </span>
               </button>
             </div>
@@ -1069,7 +486,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
             <div className="relative z-10 w-full max-w-sm bg-paper-card border border-[var(--border-paper)] rounded-2xl shadow-2xl p-5 space-y-4 text-ink-primary">
               <div className="flex items-center justify-between pb-3 border-b border-[var(--border-paper)]">
                 <div className="flex items-center gap-2">
-                  <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                  <div className="p-2 rounded-xl bg-paper-inset text-[var(--category-prod-ink)]">
                     <Calendar className="w-4 h-4" />
                   </div>
                   <div>
@@ -1077,16 +494,17 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
                       Select Custom Date Range
                     </h4>
                     <p className="text-[11px] font-sans text-ink-secondary">
-                      Analyze curves for any timeline up to 60 days
+                      Analyze trends for any timeline up to 60 days
                     </p>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowCustomPicker(false)}
+                  aria-label="Close date range"
                   className="p-1 text-ink-muted hover:text-ink-primary rounded-lg hover:bg-paper-light text-sm transition-colors"
                 >
-                  ✕
+                  <X className="w-4 h-4" aria-hidden="true" />
                 </button>
               </div>
 
@@ -1105,7 +523,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
                         setSelectedPreset('custom');
                       }
                     }}
-                    className="w-full px-3 py-2 text-sm font-mono rounded-xl border border-[var(--border-paper)] bg-paper-light text-ink-primary focus:outline-none focus:ring-2 focus:ring-emerald-500 [color-scheme:light] dark:[color-scheme:dark]"
+                    className="w-full px-3 py-2 text-sm font-mono rounded-xl border border-[var(--border-paper)] bg-paper-light text-ink-primary focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
 
@@ -1123,16 +541,16 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
                         setSelectedPreset('custom');
                       }
                     }}
-                    className="w-full px-3 py-2 text-sm font-mono rounded-xl border border-[var(--border-paper)] bg-paper-light text-ink-primary focus:outline-none focus:ring-2 focus:ring-emerald-500 [color-scheme:light] dark:[color-scheme:dark]"
+                    className="w-full px-3 py-2 text-sm font-mono rounded-xl border border-[var(--border-paper)] bg-paper-light text-ink-primary focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
               </div>
 
               <div className="pt-2 flex items-center justify-between gap-2 border-t border-[var(--border-paper)]">
                 <div className="text-[11px] font-mono text-ink-secondary">
-                  <span className="text-emerald-500 font-bold">{formatToDDMMYYYY(customStartDate)}</span>
-                  {' → '}
-                  <span className="text-emerald-500 font-bold">{formatToDDMMYYYY(customEndDate)}</span>
+                  <span className="text-[var(--category-prod-ink)] font-bold">{formatToDDMMYYYY(customStartDate)}</span>
+                  <ArrowRight className="inline h-3.5 w-3.5 mx-1" aria-hidden="true" />
+                  <span className="text-[var(--category-prod-ink)] font-bold">{formatToDDMMYYYY(customEndDate)}</span>
                 </div>
                 <button
                   type="button"
@@ -1149,36 +567,22 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
           </div>
         )}
 
-        {/* Zero-Scroll Unified Trends Card (fits 24h, 7d, 30d & Custom on 1 phone screen!) */}
+        {/* Zero-Scroll Unified Trends Card (Wrapped Equal-Grid Bars) */}
         <CompactTrendsCard
           isHourly={selectedPreset === 'today'}
-          dailyRows={trendData.days.map((d) => ({
-            date: d.dateStr,
-            dayLabel: d.dayLabel,
-            isToday: d.isToday,
-            prod: d.prodMinutes,
-            fitness: d.fitnessMinutes,
-            sleep: d.sleepMinutes,
-            waste: d.wasteMinutes,
-          }))}
-          hourlyRows={trendData.hourly24.map((h, hour) => ({
-            hour,
-            prod: h.prod,
-            fitness: h.fitness,
-            sleep: h.sleep,
-            waste: h.waste,
-          }))}
-          totals={{
-            prod: selectedPreset === 'today' ? todayBreakdown.totals.prod : trendData.totalProd,
-            fitness: selectedPreset === 'today' ? todayBreakdown.totals.fitness : trendData.totalFitness,
-            sleep: selectedPreset === 'today' ? todayBreakdown.totals.sleep : trendData.totalSleep,
-            waste: selectedPreset === 'today' ? todayBreakdown.totals.waste : trendData.totalWaste,
-          }}
+          dailyRows={compactDailyRows}
+          hourlyRows={compactHourlyRows}
+          totals={compactTotals}
           dayCount={trendData.dayCount}
           targets={targets}
         />
       </div>
-      )}
+
+      {/* ================= 3. CONSISTENCY & 4. PLANS & GOALS (Side by Side on Laptop, Stacked on Mobile) ================= */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 xl:gap-3 items-start xl:items-stretch">
+        <ConsistencyHeatmap currentDate={currentDate} activities={activities} />
+        <PlanGoalsSummaryCard dailyPlans={dailyPlans} goals={goals} />
+      </div>
     </div>
   );
 });

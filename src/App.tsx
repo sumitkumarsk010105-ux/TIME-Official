@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { triggerConfetti } from './utils/confetti';
-import { Plus, Search, X } from 'lucide-react';
+import { Clock, Plus, Search, Timer, X } from 'lucide-react';
 import { CURATED_QUOTES, getDailyQuoteIndex } from './data/quotes';
 import { QuoteBanner } from './components/QuoteBanner';
 import { CATEGORIES } from './types';
@@ -13,6 +13,7 @@ import type {
   UserProfile,
   UndoItem,
   CategoryId,
+  HabitIconMode,
 } from './types';
 import type { Activity, CustomSubject, TimeDiaryProfile } from './types/timelog';
 import {
@@ -37,6 +38,14 @@ import {
 } from './utils/timelogStorage';
 import { clearWorkspaceIndexedDb } from './utils/indexedDbStorage';
 import {
+  cellMutationKey,
+  cloneHabitLog,
+  createSerializedPushRunner,
+  mergeMonthLogsWithPending,
+  pruneAckedMutations,
+  type PendingCellMutation,
+} from './utils/habitSyncMerge';
+import {
   clearDailyPlansStorage,
   loadAllDailyPlans,
   loadGoals,
@@ -47,7 +56,7 @@ import {
 } from './utils/dailyPlanStorage';
 import { SvgPatterns } from './components/SvgPatterns';
 import { TimeLogo } from './components/TimeLogo';
-import { Header, ActiveAppMode, ChronoTab } from './components/Header';
+import { Header, type ActiveAppMode } from './components/Header';
 import { CircularRadialChart, HABITS_PER_DIAL } from './components/CircularRadialChart';
 import { HabitReorderGrid } from './components/HabitReorderGrid';
 import { MonthlyAnalytics } from './components/MonthlyAnalytics';
@@ -67,6 +76,7 @@ import {
   cloudLogout,
   cloudPullWorkspace,
   cloudPushWorkspace,
+  cloudSubscribeWorkspace,
   cloudSubscribeAuthChanges,
   type CloudWorkspacePayload,
 } from './utils/cloudSync';
@@ -138,31 +148,52 @@ const MONTH_NAMES = [
   'December',
 ];
 
-export const App: React.FC = () => {
-  // App Mode Switcher: 'radial' (Circular Habit Tracker) vs 'chrono' (24-Hour Time Diary)
-  const [appMode, setAppMode] = useState<ActiveAppMode>(() => {
-    try {
-      const saved = localStorage.getItem('active_app_mode');
-      if (saved === 'radial' || saved === 'chrono') return saved;
-    } catch {
-      // ignore
-    }
-    return 'radial';
-  });
+type FlowView = 'diary' | 'focus';
 
-  const handleSwitchAppMode = (mode: ActiveAppMode) => {
-    setQuoteIndex((prev) => (prev + 1) % CURATED_QUOTES.length);
-    setAppMode(mode);
+interface AppNavigation {
+  appMode: ActiveAppMode;
+  flowView: FlowView;
+}
+
+const APP_MODE_KEY = 'active_app_mode';
+
+function loadAppNavigation(): AppNavigation {
+  try {
+    const saved = localStorage.getItem(APP_MODE_KEY);
+    // Older installs saved Diary and Focus as separate top-level destinations.
+    if (saved === 'focus' || saved === 'flow:focus') return { appMode: 'flow', flowView: 'focus' };
+    if (saved === 'chrono' || saved === 'flow') return { appMode: 'flow', flowView: 'diary' };
+    if (saved === 'analytics') return { appMode: 'analytics', flowView: 'diary' };
+  } catch {
+    // The app still supports navigation when storage is unavailable.
+  }
+  return { appMode: 'radial', flowView: 'diary' };
+}
+
+export const App: React.FC = () => {
+  const [{ appMode, flowView }, setNavigation] = useState(loadAppNavigation);
+  const [hasOpenedFocus, setHasOpenedFocus] = useState(flowView === 'focus');
+
+  const navigate = (next: AppNavigation) => {
+    setNavigation(next);
     try {
-      localStorage.setItem('active_app_mode', mode);
+      const saved = next.appMode === 'flow' && next.flowView === 'focus' ? 'flow:focus' : next.appMode;
+      localStorage.setItem(APP_MODE_KEY, saved);
     } catch {
-      // ignore
+      // The in-memory selection still applies.
     }
   };
 
-  const handleSwitchChronoTab = (tab: ChronoTab) => {
+  const handleSwitchAppMode = (mode: ActiveAppMode) => {
+    if (mode === appMode) return;
     setQuoteIndex((prev) => (prev + 1) % CURATED_QUOTES.length);
-    setChronoTab(tab);
+    navigate({ appMode: mode, flowView });
+  };
+
+  const handleSwitchFlowView = (view: FlowView) => {
+    if (view === flowView) return;
+    if (view === 'focus') setHasOpenedFocus(true);
+    navigate({ appMode: 'flow', flowView: view });
   };
 
   // User session state
@@ -224,8 +255,9 @@ export const App: React.FC = () => {
 
     setupMidnightAlarm();
 
-    // 1-Second Precision Heartbeat
+    // 1-minute safety check (midnightTimer handles exact midnight rollover, visibility/focus handle wakes)
     const heartbeatInterval = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
       const liveNow = new Date();
       if (
         liveNow.getDate() !== currentRealTime.getDate() ||
@@ -237,7 +269,7 @@ export const App: React.FC = () => {
         setCurrentMonthIndex(liveNow.getMonth());
         setChronoDate(getTodayDateString(liveNow));
       }
-    }, 1000);
+    }, 60000);
 
     // Device Wake / Tab Focus Listener
     const handleWake = () => {
@@ -285,6 +317,16 @@ export const App: React.FC = () => {
 
   // Compact Habit Search Query
   const [habitSearchQuery, setHabitSearchQuery] = useState('');
+
+  // Shared Quick Mark date across embedded desktop dial cards
+  const [quickMarkDay, setQuickMarkDay] = useState<number>(() =>
+    new Date().getDate()
+  );
+  useEffect(() => {
+    const now = new Date();
+    const sameMonth = now.getFullYear() === currentYear && now.getMonth() === currentMonthIndex;
+    setQuickMarkDay(sameMonth ? Math.min(daysInMonth, now.getDate()) : 1);
+  }, [monthKey, currentYear, currentMonthIndex, daysInMonth]);
 
   // Daily Curated Quote Index (rotates daily offline, clickable to cycle)
   const [quoteIndex, setQuoteIndex] = useState<number>(() => getDailyQuoteIndex());
@@ -369,37 +411,39 @@ export const App: React.FC = () => {
   // Listen for Service Worker updates
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;
+    let cancelled = false;
+    let attachedReg: ServiceWorkerRegistration | null = null;
+    const onUpdateFound = () => {
+      const newWorker = attachedReg?.installing;
+      if (!newWorker) return;
+      newWorker.addEventListener('statechange', () => {
+        if (!cancelled && newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+          setIsUpdateAvailable(true);
+        }
+      });
+    };
 
     navigator.serviceWorker.getRegistration().then((reg) => {
-      if (!reg) return;
+      if (cancelled || !reg) return;
+      attachedReg = reg;
       setSwRegistration(reg);
-
-      // Check if there is already a waiting service worker
-      if (reg.waiting) {
-        setIsUpdateAvailable(true);
-      }
-
-      // Detect when a new service worker is installed & waiting
-      reg.addEventListener('updatefound', () => {
-        const newWorker = reg.installing;
-        if (!newWorker) return;
-
-        newWorker.addEventListener('statechange', () => {
-          if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-            setIsUpdateAvailable(true);
-          }
-        });
-      });
+      if (reg.waiting) setIsUpdateAvailable(true);
+      reg.addEventListener('updatefound', onUpdateFound);
     });
 
-    // Check for updates periodically every 60 seconds
+    // Check for updates every 5 minutes (only while tab is visible)
     const interval = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
       navigator.serviceWorker.getRegistration().then((reg) => {
         reg?.update().catch(() => {});
       });
-    }, 60000);
+    }, 5 * 60 * 1000);
 
-    return () => clearInterval(interval);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+      attachedReg?.removeEventListener('updatefound', onUpdateFound);
+    };
   }, []);
 
   const handleApplyUpdate = () => {
@@ -446,18 +490,41 @@ export const App: React.FC = () => {
     [monthKey]
   );
 
+  const handleUpdateHabitIcon = useCallback(
+    (habitId: string, iconMode: HabitIconMode, iconName?: string) => {
+      const updated = habitsRef.current.map((h) =>
+        h.id === habitId
+          ? {
+              ...h,
+              iconMode,
+              iconName: iconMode === 'custom' ? iconName : undefined,
+            }
+          : h
+      );
+      habitsRef.current = updated;
+      setHabits(updated);
+      persistCurrentMonth(updated, logsRef.current, deadlinesRef.current, weeklyTasksRef.current);
+    },
+    [persistCurrentMonth]
+  );
+
   const handleToggleCell = (habitId: string, day: number, nextState: CellState) => {
-    setLogs((prev) => {
-      const updated = {
-        ...prev,
-        [habitId]: {
-          ...(prev[habitId] || {}),
-          [day]: nextState,
-        },
-      };
-      persistCurrentMonth(habits, updated, deadlines, weeklyTasks);
-      return updated;
+    const seq = ++localMutationSeqRef.current;
+    pendingCellMutationsRef.current.set(cellMutationKey(monthKey, habitId, day), {
+      monthKey,
+      habitId,
+      day,
+      state: nextState,
+      seq,
     });
+
+    const updated = cloneHabitLog(logsRef.current);
+    if (!updated[habitId]) updated[habitId] = {};
+    updated[habitId][day] = nextState;
+
+    logsRef.current = updated;
+    setLogs(updated);
+    persistCurrentMonth(habitsRef.current, updated, deadlinesRef.current, weeklyTasksRef.current);
 
     if (nextState === 'completed') {
       triggerConfetti({
@@ -473,17 +540,26 @@ export const App: React.FC = () => {
     day: number,
     action: 'complete_all' | 'miss_all' | 'reset_all'
   ) => {
-    setLogs((prev) => {
-      const updated = { ...prev };
-      habits.forEach((habit) => {
-        if (!updated[habit.id]) updated[habit.id] = {};
-        if (action === 'complete_all') updated[habit.id][day] = 'completed';
-        else if (action === 'miss_all') updated[habit.id][day] = 'missed';
-        else updated[habit.id][day] = 'blank';
+    const nextState: CellState =
+      action === 'complete_all' ? 'completed' : action === 'miss_all' ? 'missed' : 'blank';
+    const seq = ++localMutationSeqRef.current;
+    const updated = cloneHabitLog(logsRef.current);
+
+    habitsRef.current.forEach((habit) => {
+      pendingCellMutationsRef.current.set(cellMutationKey(monthKey, habit.id, day), {
+        monthKey,
+        habitId: habit.id,
+        day,
+        state: nextState,
+        seq,
       });
-      persistCurrentMonth(habits, updated, deadlines, weeklyTasks);
-      return updated;
+      if (!updated[habit.id]) updated[habit.id] = {};
+      updated[habit.id][day] = nextState;
     });
+
+    logsRef.current = updated;
+    setLogs(updated);
+    persistCurrentMonth(habitsRef.current, updated, deadlinesRef.current, weeklyTasksRef.current);
   };
 
   const chartsData = useMemo(() => {
@@ -538,12 +614,14 @@ export const App: React.FC = () => {
     setIsAddHabitModalOpen(true);
   };
 
-  // Add Habit directly with custom name and start date
+  // Add Habit directly with custom name, start date & optional icon preference
   const handleConfirmAddHabit = (
     name: string,
     category: CategoryId,
     startDay: number,
-    chartIndex: number
+    chartIndex: number,
+    iconMode?: HabitIconMode,
+    iconName?: string
   ) => {
     const effectiveStartDay =
       startDay > 0
@@ -563,12 +641,15 @@ export const App: React.FC = () => {
       createdAt: `${monthKey}-${startDayStr}`,
       monthKey,
       order: insertIndex,
+      ...(iconMode ? { iconMode } : {}),
+      ...(iconMode === 'custom' && iconName ? { iconName } : {}),
     };
 
     const newHabits = [...habits];
     newHabits[insertIndex] = newHabit;
+    habitsRef.current = newHabits;
     setHabits(newHabits);
-    persistCurrentMonth(newHabits, logs, deadlines, weeklyTasks);
+    persistCurrentMonth(newHabits, logsRef.current, deadlinesRef.current, weeklyTasksRef.current);
 
     const placedDialIndex = Math.floor(insertIndex / HABITS_PER_DIAL);
     if (placedDialIndex !== chartIndex || placedDialIndex >= chartsData.length) {
@@ -812,16 +893,9 @@ export const App: React.FC = () => {
   // ==========================================
   // 2. CHRONOINK (24H TIME DIARY) STATE
   // ==========================================
-  const [chronoTab, setChronoTab] = useState<ChronoTab>('timelog');
-
   useEffect(() => {
-    if (appMode !== 'chrono') return;
-    if (chronoTab === 'timelog') {
-      void loadChronoAnalytics();
-    } else {
-      void loadTimelineView();
-    }
-  }, [appMode, chronoTab]);
+    if (appMode === 'flow' && flowView === 'diary') void loadChronoAnalytics();
+  }, [appMode, flowView]);
   const [chronoActivities, setChronoActivities] = useState<Activity[]>([]);
   const [dailyPlans, setDailyPlans] = useState<Record<string, DailyPlanTask[]>>(() => loadAllDailyPlans());
   const [goals, setGoals] = useState<GoalItem[]>(() => loadGoals());
@@ -1019,6 +1093,40 @@ export const App: React.FC = () => {
   // Private Local Database + Optional Supabase Cloud Sync
   const lastSyncTimestampRef = useRef<number>(lastRestoreTime());
   const isSyncingRef = useRef<boolean>(false);
+  const isPushingRef = useRef<boolean>(false);
+  const lastPushCompletedAtRef = useRef<number>(0);
+  const clientInstanceIdRef = useRef<string>(
+    `c-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+  );
+
+  // Authoritative state refs (keeps click handlers pure and avoids stale closures)
+  const habitsRef = useRef<Habit[]>(habits);
+  const logsRef = useRef<HabitLog>(logs);
+  const deadlinesRef = useRef<TaskDeadline[]>(deadlines);
+  const weeklyTasksRef = useRef<WeeklyTask[]>(weeklyTasks);
+  useEffect(() => {
+    habitsRef.current = habits;
+  }, [habits]);
+  useEffect(() => {
+    logsRef.current = logs;
+  }, [logs]);
+  useEffect(() => {
+    deadlinesRef.current = deadlines;
+  }, [deadlines]);
+  useEffect(() => {
+    weeklyTasksRef.current = weeklyTasks;
+  }, [weeklyTasks]);
+
+  // Per-cell mutation ledger + loop-breaker + single-flight serialized push runner
+  const localMutationSeqRef = useRef<number>(0);
+  const ackedMutationSeqRef = useRef<number>(0);
+  const pendingCellMutationsRef = useRef<Map<string, PendingCellMutation>>(new Map());
+  const suppressAutoSyncRef = useRef<boolean>(false);
+  const runSinglePushRef = useRef<() => Promise<void>>(async () => {});
+  const pushRunnerRef = useRef<ReturnType<typeof createSerializedPushRunner> | null>(null);
+  if (!pushRunnerRef.current) {
+    pushRunnerRef.current = createSerializedPushRunner(() => runSinglePushRef.current());
+  }
 
   const clearLocalWorkspaceCache = useCallback(() => {
     try {
@@ -1044,6 +1152,13 @@ export const App: React.FC = () => {
     clearDailyPlansStorage();
     void clearWorkspaceIndexedDb();
     lastSyncTimestampRef.current = 0;
+    localMutationSeqRef.current = 0;
+    ackedMutationSeqRef.current = 0;
+    pendingCellMutationsRef.current.clear();
+    logsRef.current = {};
+    habitsRef.current = [];
+    deadlinesRef.current = [];
+    weeklyTasksRef.current = [];
     setHabits([]);
     setLogs({});
     setDeadlines([]);
@@ -1115,20 +1230,37 @@ export const App: React.FC = () => {
   const applyWorkspacePayload = useCallback(
     (sData: any, scopeOverride?: string) => {
       const effectiveScope = scopeOverride || targetScope;
+      // Prevent remote applies from triggering a rebound auto-sync push (breaks feedback loop!)
+      suppressAutoSyncRef.current = true;
+      const pending = pendingCellMutationsRef.current;
+      const acked = ackedMutationSeqRef.current;
+
       if (sData.monthsData) {
         Object.entries(sData.monthsData).forEach(([mKey, mVal]: [string, any]) => {
-          if (mVal) saveMonthData(mKey, mVal);
+          if (!mVal) return;
+          const mergedLogs = mergeMonthLogsWithPending(mKey, mVal.logs, pending, acked);
+          saveMonthData(mKey, { ...mVal, logs: mergedLogs });
         });
         if (sData.monthsData[monthKey]) {
           const m = sData.monthsData[monthKey];
+          const mergedLogs = mergeMonthLogsWithPending(monthKey, m.logs, pending, acked);
+          habitsRef.current = m.habits || [];
+          logsRef.current = mergedLogs;
+          deadlinesRef.current = m.deadlines || [];
+          weeklyTasksRef.current = m.weeklyTasks || [];
           setHabits(m.habits || []);
-          setLogs(m.logs || {});
+          setLogs(mergedLogs);
           setDeadlines(m.deadlines || []);
           setWeeklyTasks(m.weeklyTasks || []);
         }
       } else if (sData.habits) {
+        const mergedLogs = mergeMonthLogsWithPending(monthKey, sData.logs, pending, acked);
+        habitsRef.current = sData.habits || [];
+        logsRef.current = mergedLogs;
+        deadlinesRef.current = sData.deadlines || [];
+        weeklyTasksRef.current = sData.weeklyTasks || [];
         setHabits(sData.habits || []);
-        setLogs(sData.logs || {});
+        setLogs(mergedLogs);
         setDeadlines(sData.deadlines || []);
         setWeeklyTasks(sData.weeklyTasks || []);
       }
@@ -1167,27 +1299,53 @@ export const App: React.FC = () => {
     [targetScope, monthKey, chronoDate]
   );
 
-  // Sync to local database (desktop) or Supabase cloud
-  const syncToLocalDb = useCallback(async () => {
-    if (user.isGuest || !user.username || isBackupRestoring()) return;
+  // Single-flight push worker (always reads the latest payloadRef snapshot)
+  const buildWorkspacePayloadRef = useRef(buildWorkspacePayload);
+  buildWorkspacePayloadRef.current = buildWorkspacePayload;
+
+  const userRef = useRef(user);
+  userRef.current = user;
+
+  runSinglePushRef.current = async () => {
+    const activeUser = userRef.current;
+    if (activeUser.isGuest || !activeUser.username || isBackupRestoring()) return;
+    const pushSeq = localMutationSeqRef.current;
     try {
-      const payload = buildWorkspacePayload();
-      if (user.isCloud && isCloudSyncConfigured()) {
-        const res = await cloudPushWorkspace(user.id, user.username, payload);
-        if (res.success && res.updatedAt) {
-          lastSyncTimestampRef.current = res.updatedAt;
+      const payload = buildWorkspacePayloadRef.current();
+      if (activeUser.isCloud && isCloudSyncConfigured()) {
+        isPushingRef.current = true;
+        const taggedPayload = { ...payload, _clientId: clientInstanceIdRef.current } as any;
+        const res = await cloudPushWorkspace(activeUser.id, activeUser.username, taggedPayload);
+        lastPushCompletedAtRef.current = Date.now();
+        if (res.success) {
+          ackedMutationSeqRef.current = Math.max(ackedMutationSeqRef.current, pushSeq);
+          pruneAckedMutations(pendingCellMutationsRef.current, ackedMutationSeqRef.current);
+          if (res.updatedAt) {
+            lastSyncTimestampRef.current = Math.max(lastSyncTimestampRef.current, res.updatedAt);
+          }
         }
         return;
       }
       if (!isLocalDesktopRuntime()) return;
-      const res = await apiSyncUserData(user.username, payload as any);
-      if (res.success && res.lastUpdated) {
-        lastSyncTimestampRef.current = res.lastUpdated;
+      const res = await apiSyncUserData(activeUser.username, payload as any);
+      if (res.success) {
+        ackedMutationSeqRef.current = Math.max(ackedMutationSeqRef.current, pushSeq);
+        pruneAckedMutations(pendingCellMutationsRef.current, ackedMutationSeqRef.current);
+        if (res.lastUpdated) {
+          lastSyncTimestampRef.current = Math.max(lastSyncTimestampRef.current, res.lastUpdated);
+        }
       }
     } catch {
-      // offline / quiet
+      // Keep pendingCellMutations intact so the next push / reconnect safely retries
+    } finally {
+      isPushingRef.current = false;
     }
-  }, [user, buildWorkspacePayload]);
+  };
+
+  // Serialized push trigger (never allows overlapping out-of-order cloud pushes)
+  const syncToLocalDb = useCallback(async () => {
+    await pushRunnerRef.current?.schedule();
+  }, []);
 
   // Pull from local database (desktop) or Supabase cloud
   const pullFromLocalDb = useCallback(async () => {
@@ -1195,9 +1353,14 @@ export const App: React.FC = () => {
     try {
       isSyncingRef.current = true;
       if (user.isCloud && isCloudSyncConfigured()) {
+        if (isPushingRef.current || Date.now() - lastPushCompletedAtRef.current < 1500) return;
         const res = await cloudPullWorkspace(user.id);
-        if (isBackupRestoring()) return;
+        if (isBackupRestoring() || isPushingRef.current) return;
         if (res.success && res.data && res.updatedAt && res.updatedAt > lastSyncTimestampRef.current) {
+          if ((res.data as any)?._clientId === clientInstanceIdRef.current) {
+            lastSyncTimestampRef.current = Math.max(lastSyncTimestampRef.current, res.updatedAt);
+            return;
+          }
           lastSyncTimestampRef.current = res.updatedAt;
           applyWorkspacePayload(res.data);
         }
@@ -1266,12 +1429,29 @@ export const App: React.FC = () => {
     };
   }, []);
 
-  // Periodic polling for multi-device sync
+  // Instant Realtime WebSocket sync + calm safety fallback poll
   useEffect(() => {
     if (user.isGuest) return;
     if (!user.isCloud && !isLocalDesktopRuntime()) return;
     pullFromLocalDb();
-    const intervalMs = user.isCloud ? 15000 : 3500;
+
+    let unsubscribeRealtime = () => {};
+    if (user.isCloud && isCloudSyncConfigured() && user.id) {
+      unsubscribeRealtime = cloudSubscribeWorkspace(user.id, (remotePayload, updatedAt) => {
+        if (isBackupRestoring() || isPushingRef.current) return;
+        // Ignore echoes of our own writes so local clicks never flicker or revert
+        if ((remotePayload as any)?._clientId === clientInstanceIdRef.current) {
+          lastSyncTimestampRef.current = Math.max(lastSyncTimestampRef.current, updatedAt);
+          return;
+        }
+        if (updatedAt > lastSyncTimestampRef.current) {
+          lastSyncTimestampRef.current = updatedAt;
+          applyWorkspacePayload(remotePayload);
+        }
+      });
+    }
+
+    const intervalMs = user.isCloud ? 60000 : 10000;
     const interval = setInterval(() => {
       if (document.visibilityState === 'visible') {
         pullFromLocalDb();
@@ -1281,19 +1461,25 @@ export const App: React.FC = () => {
     window.addEventListener('focus', onFocusOrOnline);
     window.addEventListener('online', onFocusOrOnline);
     return () => {
+      unsubscribeRealtime();
       clearInterval(interval);
       window.removeEventListener('focus', onFocusOrOnline);
       window.removeEventListener('online', onFocusOrOnline);
     };
-  }, [user.isGuest, user.isCloud, user.username, pullFromLocalDb]);
+  }, [user.isGuest, user.isCloud, user.id, user.username, pullFromLocalDb, applyWorkspacePayload]);
 
-  // Debounced auto-sync to local DB or Supabase cloud on data change
+  // Fast debounced auto-sync (120ms for near-instant cross-device updates)
+  // Skips rebound pushes caused by applying remote updates (breaks feedback loop!)
   useEffect(() => {
+    if (suppressAutoSyncRef.current) {
+      suppressAutoSyncRef.current = false;
+      return;
+    }
     if (user.isGuest) return;
     if (!user.isCloud && !isLocalDesktopRuntime()) return;
-    const delayMs = user.isCloud ? 1200 : 600;
+    const delayMs = user.isCloud ? 120 : 250;
     const timer = setTimeout(() => {
-      syncToLocalDb();
+      void syncToLocalDb();
     }, delayMs);
     return () => clearTimeout(timer);
   }, [habits, logs, deadlines, weeklyTasks, monthSyncNonce, chronoActivities, customSubjects, chronoProfile, dailyTargets, dailyPlans, goals, syncToLocalDb, user.isGuest, user.isCloud]);
@@ -1358,8 +1544,6 @@ export const App: React.FC = () => {
           setCurrentMonthIndex(t.getMonth());
         }}
         onOpenPdfExport={() => setIsPdfModalOpen(true)}
-        chronoTab={chronoTab}
-        onChangeChronoTab={handleSwitchChronoTab}
         user={user}
         onOpenAuth={() => setIsAuthModalOpen(true)}
         onSignOut={handleSignOut}
@@ -1374,20 +1558,20 @@ export const App: React.FC = () => {
       {/* Restructured Layout: 2 charts in a row, analytics below   */}
       {/* ========================================================= */}
       {appMode === 'radial' && (
-        <main className="no-print flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+        <main className="habits-view no-print flex-1 max-w-7xl xl:max-w-[1440px] w-full mx-auto px-2.5 sm:px-6 lg:px-8 xl:px-4 py-3 sm:py-6 xl:pt-3.5 xl:pb-2.5 space-y-4 sm:space-y-8 xl:space-y-2">
           {/* Month Masthead */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-stone-300 dark:border-stone-800/80 pb-5">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 xl:gap-3 border-b border-[var(--border-paper)] pb-5 xl:pb-2">
             <div className="flex-shrink-0">
-              <div className="flex items-center gap-2 mb-1">
-                <span className="font-sans text-xs text-sky-700 dark:text-sky-300 uppercase tracking-[0.2em] font-bold">
+              <div className="flex items-center gap-2 mb-1 xl:mb-0">
+                <span className="font-sans text-xs xl:text-[10px] text-sky-700 dark:text-sky-300 uppercase tracking-[0.2em] font-bold">
                   Observation Cycle · {monthKey}
                 </span>
-                <span className="text-stone-300 dark:text-stone-700">•</span>
-                <span className="font-sans text-xs text-stone-600 dark:text-stone-400 font-medium tracking-wide">
+                <span className="text-ink-muted">•</span>
+                <span className="font-sans text-xs xl:text-[10px] text-ink-secondary font-medium tracking-wide">
                   {daysInMonth} Days in Horizon
                 </span>
               </div>
-              <h1 className="font-serif text-3xl sm:text-4xl font-extrabold tracking-tight text-ink-primary dark:text-ink-darkprimary">
+              <h1 className="font-serif text-3xl sm:text-4xl xl:text-2xl font-extrabold tracking-tight text-ink-primary dark:text-ink-darkprimary leading-tight">
                 {currentMonthName} {currentYear}
               </h1>
             </div>
@@ -1396,25 +1580,25 @@ export const App: React.FC = () => {
             <QuoteBanner
               quote={activeQuote}
               onNext={handleNextQuote}
-              className="flex-1 min-w-0 max-w-2xl"
+              className="flex-1 min-w-0 max-w-2xl xl:max-w-none"
             />
 
             <div className="flex items-stretch sm:items-center gap-2 w-full lg:w-auto flex-shrink-0">
               {/* Compact Minimalist Habit Search */}
               <div className="relative flex-1 sm:flex-initial flex items-center">
-                <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 pointer-events-none" />
+                <Search className="w-3.5 h-3.5 text-ink-muted absolute left-3 pointer-events-none" />
                 <input
                   type="text"
                   value={habitSearchQuery}
                   onChange={(e) => setHabitSearchQuery(e.target.value)}
                   placeholder="Search habits..."
-                  className="w-full sm:w-52 pl-8 pr-8 py-1.5 text-xs font-sans font-medium rounded-full border border-stone-200 dark:border-stone-800 bg-white/80 dark:bg-stone-900/80 text-stone-800 dark:text-stone-200 focus:outline-none focus:sm:w-64 transition-all shadow-sm"
+                  className="w-full sm:w-52 pl-8 pr-8 py-1.5 text-xs font-sans font-medium rounded-full border border-[var(--border-paper)] bg-paper-card text-ink-primary focus:outline-none focus:sm:w-64 focus:xl:w-52 transition-all shadow-sm"
                 />
                 {habitSearchQuery && (
                   <button
                     type="button"
                     onClick={() => setHabitSearchQuery('')}
-                    className="absolute right-2.5 text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 p-0.5"
+                    className="absolute right-2.5 text-ink-muted hover:text-ink-primary p-0.5"
                     title="Clear search"
                   >
                     <X className="w-3.5 h-3.5" />
@@ -1425,7 +1609,7 @@ export const App: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handleOpenAddHabitModal(chartsData.length - 1)}
-                className="flex items-center justify-center gap-1.5 px-3.5 py-1.5 text-xs font-sans font-semibold tracking-wide bg-stone-900 hover:bg-stone-800 text-stone-50 dark:bg-stone-100 dark:hover:bg-white dark:text-stone-900 rounded-full border border-stone-800 dark:border-stone-200 shadow-sm transition-all active:scale-95 whitespace-nowrap flex-shrink-0"
+                className="flex items-center justify-center gap-1.5 px-3.5 py-1.5 text-xs font-sans font-semibold tracking-wide bg-paper-action hover:bg-paper-action-hover text-[var(--card-paper)] rounded-full border border-[var(--border-paper)] shadow-sm transition-all active:scale-95 whitespace-nowrap flex-shrink-0"
               >
                 <Plus className="w-3.5 h-3.5 text-sky-400" />
                 <span>Add Ring</span>
@@ -1433,13 +1617,13 @@ export const App: React.FC = () => {
             </div>
           </div>
 
-          {/* 1. TOP: Radial Charts Stack */}
-          <div>
-            <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
-              <span className="text-xs sm:text-sm font-sans font-semibold uppercase tracking-[0.14em] text-stone-600 dark:text-stone-400">
+          {/* 1. TOP: Radial Charts Stack (Mobile: unified dial+QuickMark cards; Desktop xl+: 3-col Right Marking Rail) */}
+          <div className="dial-section">
+            <div className="dial-caption flex items-center justify-between mb-3 xl:mb-1.5 flex-wrap gap-2">
+              <span className="text-xs sm:text-sm xl:text-[11px] font-sans font-semibold uppercase tracking-[0.14em] text-ink-secondary">
                 Horological Complication Dials · 5 Concentric Registers
               </span>
-              <span className="text-xs sm:text-sm font-sans tracking-wide text-stone-500 dark:text-stone-400 font-medium">
+              <span className="text-xs sm:text-sm xl:text-[11px] font-sans tracking-wide text-ink-muted font-medium">
                 {chartsData.length} Active {chartsData.length > 1 ? 'Dials' : 'Dial'}
               </span>
             </div>
@@ -1461,46 +1645,98 @@ export const App: React.FC = () => {
                 </button>
               </div>
             ) : (
-              <HabitReorderGrid key={`${monthKey}:${habitSearchQuery}`} habits={visibleHabits} onReorder={handleReorderHabit}>
-                {chartsData.map((chartHabits, cIdx) => (
-                  <div
-                    key={cIdx}
-                    id={`dial-card-${cIdx}`}
-                  >
-                    <CircularRadialChart
-                      chartIndex={cIdx}
-                      totalCharts={chartsData.length}
-                      habits={chartHabits}
-                      logs={logs}
-                      daysInMonth={daysInMonth}
-                      monthKey={monthKey}
-                      onToggleCell={handleToggleCell}
-                      onOpenDayModal={(day) => setActiveDayModal(day)}
-                      onAddTaskToChart={(idx) => handleOpenAddHabitModal(idx)}
-                      onDeleteHabit={handleDeleteHabit}
-                      onDeleteChart={handleDeleteChart}
-                      onCopyFromPrevMonth={handleCopyFromPrevMonth}
-                      onCopyToOtherMonth={(chartHabits) => {
-                        setCopyTargetHabits(chartHabits ?? null);
-                        setIsCopyModalOpen(true);
-                      }}
-                      onDeleteAllMonthTasks={handleDeleteAllMonthTasks}
-                    />
-                  </div>
-                ))}
+              <HabitReorderGrid
+                key={`${monthKey}:${habitSearchQuery}`}
+                habits={visibleHabits}
+                onReorder={handleReorderHabit}
+                className="dial-list flex flex-col gap-4 xl:gap-3"
+              >
+                {Array.from({ length: Math.ceil(chartsData.length / 2) }, (_, pairIdx) => {
+                  const pair = chartsData
+                    .slice(pairIdx * 2, pairIdx * 2 + 2)
+                    .map((chartHabits, offset) => ({ chartHabits, cIdx: pairIdx * 2 + offset }));
+
+                  return (
+                    <div
+                      key={`dial-pair-${pairIdx}`}
+                      className={`dial-pair grid grid-cols-1 gap-4 xl:gap-3 ${
+                        pair.length === 2
+                          ? 'xl:grid-cols-[repeat(2,minmax(0,1fr))_clamp(340px,26.5vw,408px)]'
+                          : pair[0].chartHabits.length < 4 ? 'solo-dial short-dial' : 'solo-dial'
+                      }`}
+                    >
+                      {pair.map(({ chartHabits, cIdx }) => (
+                        <div
+                          key={cIdx}
+                          id={`dial-card-${cIdx}`}
+                          className="rounded-2xl border border-[var(--border-paper)] bg-paper-card shadow-sm xl:border-0 xl:bg-transparent xl:shadow-none xl:flex xl:flex-col"
+                        >
+                          <CircularRadialChart
+                            chartIndex={cIdx}
+                            totalCharts={chartsData.length}
+                            habits={chartHabits}
+                            logs={logs}
+                            daysInMonth={daysInMonth}
+                            monthKey={monthKey}
+                            onToggleCell={handleToggleCell}
+                            onOpenDayModal={(day) => setActiveDayModal(day)}
+                            onAddTaskToChart={(idx) => handleOpenAddHabitModal(idx)}
+                            onDeleteHabit={handleDeleteHabit}
+                            onDeleteChart={handleDeleteChart}
+                            onCopyFromPrevMonth={handleCopyFromPrevMonth}
+                            onCopyToOtherMonth={(chartHabits) => {
+                              setCopyTargetHabits(chartHabits ?? null);
+                              setIsCopyModalOpen(true);
+                            }}
+                            onDeleteAllMonthTasks={handleDeleteAllMonthTasks}
+                          />
+                          {/* Mobile-only unified Quick Mark directly beneath this dial (UNCHANGED) */}
+                          <MonthlyAnalytics
+                            habits={chartHabits}
+                            logs={logs}
+                            daysInMonth={daysInMonth}
+                            monthKey={monthKey}
+                            selectedDay={quickMarkDay}
+                            onSelectDay={setQuickMarkDay}
+                            onToggleCell={handleToggleCell}
+                            onUpdateHabitIcon={handleUpdateHabitIcon}
+                            onDeleteHabit={handleDeleteHabit}
+                            embedded
+                            hidePagination
+                            className="xl:hidden"
+                          />
+                        </div>
+                      ))}
+
+                      {/* Desktop-only Right Marking Rail (vertically stacked Quick Mark cards) */}
+                      <div className="mark-rail hidden xl:flex xl:flex-col xl:gap-3 xl:min-w-0">
+                        {pair.map(({ chartHabits, cIdx }) => (
+                          <MonthlyAnalytics
+                            key={`rail-${cIdx}`}
+                            habits={chartHabits}
+                            logs={logs}
+                            daysInMonth={daysInMonth}
+                            monthKey={monthKey}
+                            selectedDay={quickMarkDay}
+                            onSelectDay={setQuickMarkDay}
+                            onToggleCell={handleToggleCell}
+                            onUpdateHabitIcon={handleUpdateHabitIcon}
+                            onDeleteHabit={handleDeleteHabit}
+                            dialLabel={`Dial ${String(cIdx + 1).padStart(2, '0')} · Quick Mark`}
+                            rail
+                            hidePagination
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
               </HabitReorderGrid>
             )}
           </div>
 
-          {/* 2. BOTTOM: Monthly Analytics, Tasks & Deadlines, Weekly Recurring (Below the charts) */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch pt-2">
-            {/* Monthly Analytics */}
-            <MonthlyAnalytics
-              habits={habits}
-              logs={logs}
-              daysInMonth={daysInMonth}
-              monthKey={monthKey}
-            />
+          {/* 2. BOTTOM: Tasks & Deadlines + Weekly Recurring (stacked on mobile, side-by-side on laptop) */}
+          <div className="routine-cards grid grid-cols-1 md:grid-cols-2 gap-3.5 xl:gap-3 items-start pt-1 sm:pt-2 xl:pt-0">
 
             {/* Tasks & Deadlines Section */}
             <TaskDeadlineSection
@@ -1523,47 +1759,98 @@ export const App: React.FC = () => {
         </main>
       )}
 
-      {/* ========================================================= */}
-      {/* MODE 2: 24-HOUR TIME DIARY (ChronoInk)                    */}
-      {/* ========================================================= */}
-      {appMode === 'chrono' && (
-        <main className="no-print flex-1 max-w-5xl xl:max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5">
-          <React.Suspense fallback={
-            <div role="status" aria-label="Loading Time Diary" className="flex justify-center py-6">
-              <TimeLogo className="h-10 w-10 text-[var(--ink-primary)]" decorative />
-            </div>
-          }>
-            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-              <div className="space-y-1">
-                <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-stone-500 dark:text-[#8E8E93]">
-                  DAILY REGISTER
-                </p>
-                <h1 className="font-serif text-3xl sm:text-4xl font-semibold tracking-tight text-stone-900 dark:text-[#F5F2EB]">
-                  Time <span className="italic text-stone-600 dark:text-[#D4AF37]">Diary</span>
-                </h1>
+      {appMode === 'flow' && (
+        <main className={`no-print flex-1 max-w-5xl xl:max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-4 py-5 sm:py-6 xl:pt-3.5 xl:pb-2.5 space-y-5 xl:space-y-2.5 ${flowView === 'focus' ? 'focus-view' : 'diary-view'}`}>
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-3 xl:pb-2 border-b border-[var(--border-paper)]">
+            <div className="min-w-0 xl:flex xl:items-center xl:gap-5">
+              <h1 className="flex items-center gap-2.5 font-serif text-2xl sm:text-3xl font-bold text-ink-primary">
+                <TimeLogo
+                  className="h-8 w-8 shrink-0 text-ink-primary"
+                  accentColor={flowView === 'focus' ? '#BFA6F2' : '#63C79A'}
+                  decorative
+                />
+                Flow
+              </h1>
+              <div role="group" aria-label="Flow views" className="mt-2 xl:mt-0 grid grid-cols-2 sm:inline-flex gap-1 p-0.5 rounded-xl bg-paper-inset border border-[var(--border-paper)]">
+                <button
+                  id="flow-diary-tab"
+                  type="button"
+                  aria-pressed={flowView === 'diary'}
+                  aria-controls="flow-diary"
+                  onClick={() => handleSwitchFlowView('diary')}
+                  className={`flex min-w-0 items-center justify-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-xs font-sans transition-colors ${
+                    flowView === 'diary' ? 'diary-choice shadow-sm font-bold' : 'text-ink-secondary hover:text-ink-primary'
+                  }`}
+                >
+                  <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  24h Time Diary
+                </button>
+                <button
+                  id="flow-focus-tab"
+                  type="button"
+                  aria-pressed={flowView === 'focus'}
+                  aria-controls="flow-focus"
+                  onClick={() => handleSwitchFlowView('focus')}
+                  className={`flex min-w-0 items-center justify-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-xs font-sans transition-colors ${
+                    flowView === 'focus' ? 'focus-choice shadow-sm font-bold' : 'text-ink-secondary hover:text-ink-primary'
+                  }`}
+                >
+                  <Timer className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  Focus &amp; Daily Plan
+                </button>
               </div>
-              <QuoteBanner
-                quote={activeQuote}
-                onNext={handleNextQuote}
-                className="w-full lg:max-w-xl"
-              />
             </div>
-            <TimelineView
-              currentDate={chronoDate}
-              onChangeDate={setChronoDate}
-              activities={chronoActivities}
-              timeFormat={chronoProfile.timeFormat}
-              onChangeTimeFormat={(fmt) => {
-                const updated = { ...chronoProfile, timeFormat: fmt };
-                setChronoProfile(updated);
-                saveTimeDiaryProfile(updated);
-              }}
-              onOpenCreate={handleOpenCreateActivity}
-              onOpenEdit={handleOpenEditActivity}
-              onUpdateActivityTimes={handleUpdateActivityTimes}
-              onClearDay={handleClearDay}
+            <QuoteBanner
+              quote={activeQuote}
+              onNext={handleNextQuote}
+              className="w-full lg:max-w-xl xl:max-w-3xl"
             />
-          </React.Suspense>
+          </div>
+          <section id="flow-diary" aria-labelledby="flow-diary-tab" hidden={flowView !== 'diary'}>
+            {flowView === 'diary' && (
+              <React.Suspense fallback={
+                <div role="status" aria-label="Loading Time Diary" className="flex justify-center py-6">
+                  <TimeLogo className="h-10 w-10 text-[var(--ink-primary)]" decorative />
+                </div>
+              }>
+                <TimelineView
+                  currentDate={chronoDate}
+                  onChangeDate={setChronoDate}
+                  activities={chronoActivities}
+                  timeFormat={chronoProfile.timeFormat}
+                  onChangeTimeFormat={(fmt) => {
+                    const updated = { ...chronoProfile, timeFormat: fmt };
+                    setChronoProfile(updated);
+                    saveTimeDiaryProfile(updated);
+                  }}
+                  onOpenCreate={handleOpenCreateActivity}
+                  onOpenEdit={handleOpenEditActivity}
+                  onUpdateActivityTimes={handleUpdateActivityTimes}
+                  onClearDay={handleClearDay}
+                />
+              </React.Suspense>
+            )}
+          </section>
+          {/* Keep the timer and planner mounted so changing Flow views preserves drafts and alerts. */}
+          <section id="flow-focus" aria-labelledby="flow-focus-tab" hidden={flowView !== 'focus'}>
+            {hasOpenedFocus && (
+              <React.Suspense fallback={
+                <div role="status" aria-label="Loading Focus Mode" className="flex justify-center py-6">
+                  <TimeLogo className="h-10 w-10 text-[var(--ink-primary)]" decorative />
+                </div>
+              }>
+                <FocusModeView
+                  dailyPlans={dailyPlans}
+                  onUpdateDailyPlans={handleUpdateDailyPlans}
+                  goals={goals}
+                  onUpdateGoals={handleUpdateGoals}
+                  dailyTargets={dailyTargets}
+                  timeFormat={chronoProfile.timeFormat}
+                  onLogFocusSession={handleLogFocusSession}
+                />
+              </React.Suspense>
+            )}
+          </section>
         </main>
       )}
 
@@ -1571,7 +1858,7 @@ export const App: React.FC = () => {
       {/* MODE 4: UNIFIED ANALYTICS                                 */}
       {/* ========================================================= */}
       {appMode === 'analytics' && (
-        <main className="no-print flex-1 max-w-5xl xl:max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
+        <main className="analytics-view no-print flex-1 max-w-5xl xl:max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-4 py-5 sm:py-6 xl:pt-3.5 xl:pb-2.5">
           <React.Suspense
             fallback={
               <div role="status" aria-label="Loading Analytics" className="flex justify-center py-6">
@@ -1589,33 +1876,6 @@ export const App: React.FC = () => {
               targets={dailyTargets}
               dailyPlans={dailyPlans}
               goals={goals}
-            />
-          </React.Suspense>
-        </main>
-      )}
-
-      {/* ========================================================= */}
-      {/* MODE 3: FOCUS & DAILY PLAN                                */}
-      {/* ========================================================= */}
-      {appMode === 'focus' && (
-        <main className="no-print flex-1 max-w-5xl xl:max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
-          <React.Suspense
-            fallback={
-              <div role="status" aria-label="Loading Focus Mode" className="flex justify-center py-6">
-                <TimeLogo className="h-10 w-10 text-[var(--ink-primary)]" decorative />
-              </div>
-            }
-          >
-            <FocusModeView
-              dailyPlans={dailyPlans}
-              onUpdateDailyPlans={handleUpdateDailyPlans}
-              goals={goals}
-              onUpdateGoals={handleUpdateGoals}
-              dailyTargets={dailyTargets}
-              timeFormat={chronoProfile.timeFormat}
-              quote={activeQuote}
-              onNextQuote={handleNextQuote}
-              onLogFocusSession={handleLogFocusSession}
             />
           </React.Suspense>
         </main>

@@ -51,6 +51,8 @@ export const CATEGORIES: Record<string, CategoryDef> = {
 
 export type CellState = 'completed' | 'missed' | 'blank';
 
+export type HabitIconMode = 'auto' | 'custom' | 'none';
+
 export interface Habit {
   id: string;
   name: string;
@@ -59,6 +61,8 @@ export interface Habit {
   monthKey: string; // 'YYYY-MM'
   chartIndex?: number; // 0, 1, 2, 3
   order: number;
+  iconMode?: HabitIconMode; // optional: 'auto' (default) | 'custom' | 'none'
+  iconName?: string; // icon id when iconMode === 'custom'
 }
 
 export interface HabitLog {

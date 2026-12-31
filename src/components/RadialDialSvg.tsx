@@ -93,7 +93,7 @@ export const RadialDialSvg: React.FC<RadialDialSvgProps> = ({
   const cy = 0;
 
   return (
-    <div className="relative w-full max-w-[680px] aspect-[4/2.95] mx-auto flex items-center justify-center p-2 bg-[#FAF8F5] rounded-2xl border border-stone-300">
+    <div className="relative w-full max-w-[680px] aspect-[4/2.95] mx-auto flex items-center justify-center p-2 bg-paper-card rounded-2xl border border-[var(--border-paper)]">
       <svg
         viewBox="-300 -265 620 530"
         className="w-full h-full select-none"
@@ -116,7 +116,7 @@ export const RadialDialSvg: React.FC<RadialDialSvgProps> = ({
                 y1={lineY + 4}
                 x2={lineXEnd}
                 y2={lineY + 4}
-                stroke="#d6d3d1"
+                stroke="var(--border-paper)"
                 strokeWidth="1.2"
               />
 
@@ -125,8 +125,8 @@ export const RadialDialSvg: React.FC<RadialDialSvgProps> = ({
                 cx={lineXStart + 14}
                 cy={lineY}
                 r="12"
-                fill="#f5f5f4"
-                stroke="#78716c"
+                fill="var(--paper-inset)"
+                stroke="var(--border-paper-strong)"
                 strokeWidth="1.2"
               />
               <text
@@ -134,7 +134,7 @@ export const RadialDialSvg: React.FC<RadialDialSvgProps> = ({
                 y={lineY}
                 textAnchor="middle"
                 dominantBaseline="central"
-                className="font-mono text-xs font-black fill-stone-800"
+                className="font-mono text-xs font-black fill-[var(--ink-primary)]"
               >
                 {idx + 1}
               </text>
@@ -146,7 +146,7 @@ export const RadialDialSvg: React.FC<RadialDialSvgProps> = ({
                     x={lineXStart + 36}
                     y={lineY}
                     dominantBaseline="central"
-                    className="font-serif font-bold text-xs sm:text-sm fill-stone-900"
+                    className="font-serif font-bold text-xs sm:text-sm fill-[var(--ink-primary)]"
                   >
                     {habit.name}
                   </text>
@@ -156,7 +156,7 @@ export const RadialDialSvg: React.FC<RadialDialSvgProps> = ({
                   x={lineXStart + 36}
                   y={lineY}
                   dominantBaseline="central"
-                  className="font-sans italic text-xs font-medium fill-stone-400"
+                  className="font-sans italic text-xs font-medium fill-[var(--ink-muted)]"
                 >
                   Habit Ring {idx + 1} (Unregistered)
                 </text>
@@ -174,7 +174,7 @@ export const RadialDialSvg: React.FC<RadialDialSvgProps> = ({
               <path
                 d={describeWedge(cx, cy, ring.inner, ring.outer, START_ANGLE_RAD, START_ANGLE_RAD + TOTAL_ARC_RAD)}
                 fill="none"
-                stroke="#e7e5e4"
+                stroke="var(--border-paper)"
                 strokeWidth="1"
               />
 
@@ -188,18 +188,18 @@ export const RadialDialSvg: React.FC<RadialDialSvgProps> = ({
                   ? getEffectiveCellStatus(habit, day, monthKey, logs[habit.id]?.[day])
                   : { status: 'blank' as CellState, isBeforeCreation: false };
 
-                let fillColor = '#FFFFFF';
-                let strokeColor = '#E7E5E4';
+                let fillColor = 'var(--card-paper)';
+                let strokeColor = 'var(--border-paper)';
 
                 if (status === 'completed') {
-                  fillColor = '#0284C7';
-                  strokeColor = '#0369A1';
+                  fillColor = 'var(--category-sleep-mark)';
+                  strokeColor = 'var(--category-sleep-ink)';
                 } else if (status === 'missed') {
-                  fillColor = '#BE123C';
-                  strokeColor = '#9F1239';
+                  fillColor = 'var(--category-waste-mark)';
+                  strokeColor = 'var(--category-waste-ink)';
                 } else if (isBeforeCreation) {
-                  fillColor = '#F5F5F4';
-                  strokeColor = '#E7E5E4';
+                  fillColor = 'var(--paper-inset)';
+                  strokeColor = 'var(--border-paper)';
                 }
 
                 return (
@@ -229,7 +229,7 @@ export const RadialDialSvg: React.FC<RadialDialSvgProps> = ({
               y1={pInner.y}
               x2={pOuter.x}
               y2={pOuter.y}
-              stroke="#a8a29e"
+              stroke="var(--border-paper-strong)"
               strokeWidth={idx === 0 || idx === daysInMonth ? 2 : 0.8}
             />
           );
@@ -239,7 +239,7 @@ export const RadialDialSvg: React.FC<RadialDialSvgProps> = ({
         <path
           d={describeWedge(cx, cy, 236, 264, START_ANGLE_RAD, START_ANGLE_RAD + TOTAL_ARC_RAD)}
           fill="none"
-          stroke="#e7e5e4"
+          stroke="var(--border-paper)"
           strokeWidth="1.2"
         />
 
@@ -260,7 +260,7 @@ export const RadialDialSvg: React.FC<RadialDialSvgProps> = ({
               transform={`rotate(${deg}, ${pos.x}, ${pos.y})`}
               fontSize="12"
               fontWeight="900"
-              className="font-mono tabular-nums fill-stone-800"
+              className="font-mono tabular-nums fill-[var(--ink-primary)]"
             >
               {String(day).padStart(2, '0')}
             </text>
@@ -272,8 +272,8 @@ export const RadialDialSvg: React.FC<RadialDialSvgProps> = ({
           cx={cx}
           cy={cy}
           r="80"
-          fill="#FAF8F5"
-          stroke="#78716c"
+          fill="var(--card-paper)"
+          stroke="var(--border-paper-strong)"
           strokeWidth="2.5"
         />
         <text
@@ -281,7 +281,7 @@ export const RadialDialSvg: React.FC<RadialDialSvgProps> = ({
           y={cy - 24}
           textAnchor="middle"
           fontSize="10.5"
-          className="font-sans uppercase font-bold tracking-[0.18em] fill-stone-600"
+          className="font-sans uppercase font-bold tracking-[0.18em] fill-[var(--ink-primary)]"
         >
           COMPLETION %
         </text>
@@ -289,7 +289,7 @@ export const RadialDialSvg: React.FC<RadialDialSvgProps> = ({
           x={cx}
           y={cy + 8}
           textAnchor="middle"
-          className="font-serif font-black text-3xl sm:text-4xl fill-stone-900 tabular-nums"
+          className="font-serif font-black text-3xl sm:text-4xl fill-[var(--ink-primary)] tabular-nums"
         >
           {chartPercentage}%
         </text>
@@ -298,7 +298,7 @@ export const RadialDialSvg: React.FC<RadialDialSvgProps> = ({
           y={cy + 28}
           textAnchor="middle"
           fontSize="10"
-          className="font-mono fill-stone-700 font-bold uppercase tracking-wider"
+          className="font-mono fill-[var(--ink-primary)] font-bold uppercase tracking-wider"
         >
           {totalCompletedCells} / {totalTrackableCells} COMPLETED
         </text>

@@ -46,7 +46,7 @@ export const TargetSetupModal: React.FC<TargetSetupModalProps> = ({
             type="button"
             aria-label="Skip target setup"
             onClick={onSkip}
-            className="rounded-lg border border-[var(--border-paper)] p-1.5 text-ink-secondary hover:bg-paper-light transition-colors"
+            className="rounded-lg border border-[var(--border-paper)] p-1.5 text-ink-secondary hover:bg-paper-hover transition-colors"
           >
             <X className="h-4 w-4" />
           </button>

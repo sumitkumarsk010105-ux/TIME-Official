@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Sparkles, Trash2, Clock, AlertTriangle } from 'lucide-react';
 import type { Activity, CustomSubject } from '../../types/timelog';
 import type { CategoryId } from '../../types';
+import { ActivityCategoryIcon } from '../ActivityCategoryIcon';
 import { CATEGORIES } from '../../types';
 import { classifyActivityTitle } from '../../utils/nlpClassifier';
 import { minuteToTimeString } from '../../utils/timelogStorage';
@@ -154,13 +155,13 @@ export const ActivityEditorModal: React.FC<ActivityEditorModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-lg max-h-[90vh] flex flex-col bg-paper-card dark:bg-paper-darkcard rounded-2xl shadow-2xl border border-zinc-200 dark:border-zinc-800 text-ink-primary dark:text-ink-darkprimary overflow-hidden"
+        className="relative w-full max-w-lg max-h-[90vh] flex flex-col bg-paper-card dark:bg-paper-darkcard rounded-2xl shadow-2xl border border-[var(--border-paper)] text-ink-primary dark:text-ink-darkprimary overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-zinc-200 dark:border-zinc-800 bg-stone-50/50 dark:bg-zinc-900/40">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border-paper)] bg-paper-inset">
           <div className="flex items-center gap-2">
-            <div className="p-2 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20">
+            <div className="p-2 rounded-xl bg-sky-500/10 text-[var(--category-sleep-ink)] border border-sky-500/20">
               <Clock className="w-5 h-5" />
             </div>
             <div>
@@ -173,7 +174,8 @@ export const ActivityEditorModal: React.FC<ActivityEditorModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
+            aria-label="Close activity editor"
+            className="p-1.5 rounded-lg text-ink-muted hover:text-ink-primary"
           >
             <X className="w-5 h-5" />
           </button>
@@ -192,17 +194,17 @@ export const ActivityEditorModal: React.FC<ActivityEditorModalProps> = ({
               value={title}
               onChange={(e) => handleTitleChange(e.target.value)}
               placeholder="e.g. Deep Work on Operating Systems, Doomscrolling reels, Power nap..."
-              className="w-full px-3.5 py-2 text-sm rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-ink-primary dark:text-ink-darkprimary focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
+              className="w-full px-3.5 py-2 text-sm rounded-xl border border-[var(--border-paper)] bg-paper-card text-ink-primary dark:text-ink-darkprimary focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
               required
             />
 
             {/* Classification Explainer Pill */}
             {autoReason && (
-              <div className="mt-1.5 flex items-center justify-between text-xs font-mono text-zinc-500 dark:text-zinc-400">
+              <div className="mt-1.5 flex items-center justify-between text-xs font-mono text-ink-muted">
                 <div className="flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-sky-500 flex-shrink-0" />
+                  <Sparkles className="w-3.5 h-3.5 text-[var(--category-sleep-ink)] flex-shrink-0" />
                   <span>
-                    Auto-decision: <strong className="text-ink-primary dark:text-ink-darkprimary">{autoReason}</strong>
+                    Suggested category: <strong className="text-ink-primary dark:text-ink-darkprimary">{autoReason}</strong>
                   </span>
                 </div>
                 {isManualOverride && (
@@ -215,7 +217,7 @@ export const ActivityEditorModal: React.FC<ActivityEditorModalProps> = ({
                       setAutoReason(result.reason);
                       setConfidence(result.confidence);
                     }}
-                    className="text-xs text-sky-500 hover:underline"
+                    className="text-xs text-[var(--category-sleep-ink)] hover:underline"
                   >
                     Reset to Auto
                   </button>
@@ -227,10 +229,10 @@ export const ActivityEditorModal: React.FC<ActivityEditorModalProps> = ({
           {/* 4 Category Selector Pills */}
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-ink-secondary dark:text-ink-darksecondary mb-1.5 flex items-center justify-between">
-              <span>Category (Tap to Change / Override)</span>
+              <span>Category</span>
               {isManualOverride && (
-                <span className="text-xs text-[#D2AF26] font-mono font-normal">
-                  Manual choice locked
+                <span className="text-xs text-[var(--gold-ink)] font-mono font-normal">
+                  Selected manually
                 </span>
               )}
             </label>
@@ -244,24 +246,19 @@ export const ActivityEditorModal: React.FC<ActivityEditorModalProps> = ({
                     key={catId}
                     type="button"
                     onClick={() => handleManualCategorySelect(catId)}
+                    aria-pressed={isSelected}
                     className={`p-2.5 rounded-xl border text-left flex items-center gap-2 transition-all ${
                       isSelected
-                        ? 'ring-2 ring-stone-900 dark:ring-stone-100 shadow-sm border-transparent'
-                        : 'border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 bg-white dark:bg-zinc-900/40'
+                        ? 'shadow-sm'
+                        : 'border-[var(--border-paper)] hover:border-[var(--border-paper-strong)] bg-paper-card'
                     }`}
                     style={{
-                      backgroundColor: isSelected ? `${cat.color}25` : undefined,
+                      backgroundColor: isSelected ? `color-mix(in srgb, var(--category-${catId}-fill) 14%, var(--card-paper))` : undefined,
+                      borderColor: isSelected ? `var(--category-${catId}-mark)` : undefined,
                     }}
                   >
-                    <div
-                      className="w-3 h-3 rounded-full flex-shrink-0"
-                      style={{ backgroundColor: cat.color }}
-                    />
-                    <div className="min-w-0">
-                      <p className="font-sans text-xs font-bold leading-tight truncate" style={{ color: isSelected ? cat.color : undefined }}>
-                        {cat.badge}
-                      </p>
-                    </div>
+                    <ActivityCategoryIcon category={catId} />
+                    <span className="min-w-0 text-xs font-semibold leading-tight">{cat.badge}</span>
                   </button>
                 );
               })}
@@ -270,9 +267,9 @@ export const ActivityEditorModal: React.FC<ActivityEditorModalProps> = ({
 
           {/* Time range slider / 15-min inputs */}
           <div className="space-y-2">
-            <div className="grid grid-cols-2 gap-3 p-3 rounded-xl bg-stone-50 dark:bg-zinc-900/50 border border-zinc-200 dark:border-zinc-800">
+            <div className="grid grid-cols-2 gap-3 p-3 rounded-xl bg-paper-inset border border-[var(--border-paper)]">
               <div>
-                <label className="block text-xs font-mono text-zinc-500 mb-1">
+                <label className="block text-xs font-mono text-ink-muted mb-1">
                   Start Time (15m snap)
                 </label>
                 <select
@@ -285,7 +282,7 @@ export const ActivityEditorModal: React.FC<ActivityEditorModalProps> = ({
                       setEndMinute(Math.min(1440, nextStart + 15));
                     }
                   }}
-                  className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 font-mono"
+                  className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-[var(--border-paper)] bg-paper-card font-mono"
                 >
                   {Array.from({ length: 96 }, (_, i) => i * 15).map((m) => (
                     <option key={m} value={m}>
@@ -296,13 +293,13 @@ export const ActivityEditorModal: React.FC<ActivityEditorModalProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-mono text-zinc-500 mb-1">
+                <label className="block text-xs font-mono text-ink-muted mb-1">
                   End Time (15m snap)
                 </label>
                 <select
                   value={endMinute}
                   onChange={(e) => setEndMinute(parseInt(e.target.value, 10))}
-                  className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 font-mono"
+                  className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-[var(--border-paper)] bg-paper-card font-mono"
                 >
                   {Array.from({ length: 96 }, (_, i) => (i + 1) * 15).map((m) => (
                     <option key={m} value={m} disabled={m <= startMinute}>
@@ -321,7 +318,7 @@ export const ActivityEditorModal: React.FC<ActivityEditorModalProps> = ({
                   : 'bg-[#D2AF26]/10 border-[#D2AF26]/30'
               }`}>
                 <div className={`flex items-center gap-2 text-xs ${
-                  overlapAttemptError ? 'text-rose-600 dark:text-rose-400' : 'text-[#9A6B0A] dark:text-[#D2AF26]'
+                  overlapAttemptError ? 'text-rose-600 dark:text-rose-400' : 'text-[var(--gold-ink)]'
                 }`}>
                   <AlertTriangle className="w-4 h-4 flex-shrink-0" />
                   <span>
@@ -346,7 +343,7 @@ export const ActivityEditorModal: React.FC<ActivityEditorModalProps> = ({
           </form>
 
         {/* Modal Sticky Footer */}
-        <div className="px-6 py-4 border-t border-zinc-200 dark:border-zinc-800 bg-stone-50 dark:bg-zinc-900/60 flex items-center justify-between flex-shrink-0">
+        <div className="px-6 py-4 border-t border-[var(--border-paper)] bg-paper-inset flex items-center justify-between flex-shrink-0">
           <button
             type="button"
             onClick={() => {
@@ -366,14 +363,14 @@ export const ActivityEditorModal: React.FC<ActivityEditorModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-xs font-semibold text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
+              className="px-4 py-2 text-xs font-semibold text-ink-muted hover:text-ink-primary"
             >
               Cancel
             </button>
             <button
               type="button"
               onClick={handleSaveSubmit}
-              className="px-5 py-2 text-xs font-bold uppercase tracking-wider bg-ink-primary hover:bg-zinc-800 dark:bg-white dark:hover:bg-zinc-100 text-white dark:text-zinc-950 rounded-xl transition-all shadow-sm active:scale-95"
+              className="px-5 py-2 text-xs font-bold uppercase tracking-wider bg-ink-primary hover:bg-paper-action-hover text-[var(--card-paper)] rounded-xl transition-all shadow-sm active:scale-95"
             >
               Save Diary Block
             </button>
