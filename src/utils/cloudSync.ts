@@ -7,6 +7,7 @@ const DEFAULT_USERNAME_DOMAIN =
   (import.meta.env.VITE_SUPABASE_USERNAME_DOMAIN as string | undefined)?.trim() || 'timetracker.app';
 
 export interface CloudWorkspacePayload extends UserSyncPayload {
+  deletionVersions?: Record<string, number>;
   monthsData?: Record<string, any>;
   dailyPlans?: Record<string, DailyPlanTask[]>;
   goals?: GoalItem[];

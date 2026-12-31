@@ -1,3 +1,4 @@
+import { CompactSections } from './CompactSections';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Play,
@@ -104,6 +105,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
 
   // --- Card 1: Timer / Stopwatch state ---
   const [activeSession, setActiveSession] = useState<ActiveFocusSession | null>(() => loadActiveFocusSession());
+  const [focusPanel, setFocusPanel] = useState('Focus');
   const [mode, setMode] = useState<FocusModeType>(() => activeSession?.mode || 'timer');
   const [selectedCategory, setSelectedCategory] = useState<CategoryId>(() => activeSession?.category || 'prod');
   const [label, setLabel] = useState<string>(() => activeSession?.title || '');
@@ -499,6 +501,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
     };
     setActiveSession(next);
     setNowMs(now);
+    setFocusPanel('Focus');
     setStatusBanner(`Focus started for "${task.title}" (${mins}m).`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -589,6 +592,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
     };
     setActiveSession(next);
     setNowMs(now);
+    setFocusPanel('Focus');
     setStatusBanner(`Focus started for goal "${goal.title}" (${mins}m).`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -605,7 +609,8 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
       )}
 
       {/* Main Clean Layout: Card 1 (Timer) + Card 2 (Daily Plan) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 xl:gap-4 items-start">
+      <CompactSections label="Focus sections" options={['Focus', 'Daily Plan', 'Calculator']} value={focusPanel} onChange={setFocusPanel} />
+      <div data-panel={focusPanel} className="focus-layout grid grid-cols-1 lg:grid-cols-12 gap-5 xl:gap-4 items-start">
         {/* CARD 1: Circular Radial Focus Timer / Stopwatch */}
         <section className="lg:col-span-5 paper-card xl:p-4 xl:space-y-3 focus-timer-card rounded-2xl p-5 sm:p-6 border border-[var(--border-paper)] shadow-sm space-y-5 min-w-0">
           {/* 2 Simple Modes: Timer / Stopwatch */}

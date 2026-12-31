@@ -1,3 +1,4 @@
+import { CompactSections } from '../CompactSections';
 ﻿import React, { useMemo, useState } from 'react';
 import {
   FileDown,
@@ -156,6 +157,8 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
   dailyPlans = {},
   goals = [],
 }) => {
+  const [section, setSection] = useState('Trends');
+  const [showQuote, setShowQuote] = useState(false);
   const [selectedPreset, setSelectedPreset] = useState<'today' | 7 | 30 | 'custom'>(7);
   const [customStartDate, setCustomStartDate] = useState(() => {
     const d = new Date(`${currentDate}T12:00:00`);
@@ -378,13 +381,19 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
   );
 
   return (
-    <div className="analytics-layout space-y-3.5 sm:space-y-4 xl:space-y-3 w-full min-w-0 overflow-x-hidden">
+    <div data-section={section} data-quote={showQuote} className="analytics-layout space-y-3.5 sm:space-y-4 xl:space-y-3 w-full min-w-0 overflow-x-hidden">
       {/* Top Header Toolbar */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pb-2.5 border-b border-[var(--border-paper)]">
-        <div className="flex-shrink-0">
+        <div className="stats-title flex-shrink-0">
           <h2 className="font-serif text-lg sm:text-xl font-bold text-ink-primary">
             Stats
           </h2>
+          {quote && onNextQuote && (
+            <button type="button" className="quote-toggle hidden text-xs text-ink-secondary px-3 py-2 rounded-full border border-[var(--border-paper)]"
+              aria-expanded={showQuote} onClick={() => setShowQuote(open => !open)}>
+              {showQuote ? 'Hide quote' : 'Quote'}
+            </button>
+          )}
           <p className="text-[11px] sm:text-xs text-ink-secondary font-sans">
             Daily overview, trends, consistency &amp; plans
           </p>
@@ -404,8 +413,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
         <div className="flex items-center justify-between flex-wrap gap-1.5">
           <span className="font-sans text-[11px] sm:text-xs font-bold uppercase tracking-wider text-ink-secondary flex items-center gap-1.5">
             <Calendar className="w-3.5 h-3.5" />
-            <span className="xl:hidden">Daily Overview Â· {formatToDDMMYYYY(currentDate)}</span>
-            <span className="hidden xl:inline">Daily Overview · {formatToDDMMYYYY(currentDate)}</span>
+            <span>Daily Overview · {formatToDDMMYYYY(currentDate)}</span>
           </span>
           <div className="flex items-center flex-wrap gap-1.5 text-[10.5px] font-mono">
             <span className="px-2 py-0.5 rounded-full bg-paper-light text-ink-secondary border border-[var(--border-paper)]">
@@ -458,6 +466,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
       </section>
 
       {/* ================= 2. TRENDS (Full Width, Wrapped Multi-Track Bars) ================= */}
+      <CompactSections label="Analytics sections" options={['Trends', 'Heatmap', 'Plans & Goals']} value={section} onChange={setSection} />
       <div className="analytics-trends space-y-2">
         <div className="analytics-controls flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-baseline gap-2 min-w-0">
@@ -564,7 +573,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
                   onClick={() => setShowCustomPicker(false)}
                   className="p-1 text-ink-muted hover:text-ink-primary rounded-lg hover:bg-paper-light text-sm transition-colors"
                 >
-                  <span className="xl:hidden">âœ•</span><span className="hidden xl:inline">×</span>
+                  ×
                 </button>
               </div>
 
@@ -609,7 +618,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
               <div className="pt-2 flex items-center justify-between gap-2 border-t border-[var(--border-paper)]">
                 <div className="text-[11px] font-mono text-ink-secondary">
                   <span className="text-emerald-500 font-bold">{formatToDDMMYYYY(customStartDate)}</span>
-                  {' '}<span className="xl:hidden">â†’</span><span className="hidden xl:inline">→</span>{' '}
+                  {' '}→{' '}
                   <span className="text-emerald-500 font-bold">{formatToDDMMYYYY(customEndDate)}</span>
                 </div>
                 <button

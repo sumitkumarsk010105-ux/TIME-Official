@@ -307,7 +307,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
     });
   };
 
-  const trackLabelWidth = 'w-[38px] sm:w-[46px] xl:w-14';
+  const trackLabelWidth = 'w-[46px] xl:w-14';
   const gridTemplate = `repeat(${slotsPerBlock}, minmax(0, 1fr))`;
 
   return (

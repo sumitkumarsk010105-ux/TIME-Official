@@ -232,10 +232,10 @@ export const Header: React.FC<HeaderProps> = ({
     now.getFullYear() === currentYear && now.getMonth() === currentMonthIndex;
 
   return (
-    <header className="no-print sticky top-2 z-40 mx-auto w-[calc(100%-1rem)] max-w-7xl xl:w-[calc(100%-2rem)] xl:max-w-[1408px] rounded-2xl border border-[var(--border-paper)] bg-[color-mix(in_srgb,var(--card-paper)_86%,transparent)] backdrop-blur-xl transition-all duration-200 shadow-[0_6px_24px_-6px_rgba(15,23,42,0.08)] dark:shadow-[0_8px_28px_-6px_rgba(0,0,0,0.55)]">
+    <header className="no-print sticky top-0 z-40 w-full border-b border-[var(--border-paper)] bg-paper-card">
       {/* ================= DESKTOP HEADER (md and above) ================= */}
       <div
-        className="app-desktop-nav hidden md:flex flex-wrap lg:flex-nowrap px-3 xl:px-3 py-2 lg:py-0 lg:h-16 xl:h-12 items-center justify-between gap-2 xl:gap-2.5"
+        className="app-desktop-nav mx-auto max-w-[1408px] hidden md:flex flex-wrap lg:flex-nowrap px-3 xl:px-3 py-2 lg:py-0 lg:h-16 xl:h-12 items-center justify-between gap-2 xl:gap-2.5"
         onKeyDown={(event) => {
           if (event.key !== 'Escape' || !window.matchMedia('(min-width: 1080px)').matches) return;
           if (!isDarkMenuOpen && !isLightMenuOpen && !isProfileMenuOpen) return;
@@ -630,7 +630,7 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       {/* ================= MOBILE RESPONSIVE HEADER (< md) ================= */}
-      <div className="md:hidden flex flex-col w-full">
+      <div className="mobile-nav md:hidden flex flex-col w-full">
         {/* Mobile Top Bar: Logo + TIME + Essential Controls */}
         <div className="h-14 px-3 flex items-center justify-between border-b border-[var(--border-paper)]">
           {/* Logo & TIME */}

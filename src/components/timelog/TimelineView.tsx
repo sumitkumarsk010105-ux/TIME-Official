@@ -1,3 +1,4 @@
+import { CompactSections } from '../CompactSections';
 import React, { useState, useRef, useMemo, useEffect, useCallback } from 'react';
 import {
   Calendar,
@@ -59,6 +60,9 @@ export const TimelineView = React.memo<TimelineViewProps>(({
     }
     holdCreateRef.current = null;
   }, []);
+  const [period, setPeriod] = useState(() =>
+    currentDate !== getTodayDateString() || new Date().getHours() < 12 ? 'AM' : 'PM'
+  );
   const [dragState, setDragState] = useState<{
     type: 'create' | 'move' | 'resize-top' | 'resize-bottom';
     activityId?: string;
@@ -412,6 +416,7 @@ export const TimelineView = React.memo<TimelineViewProps>(({
                 }
               }
 
+              if (period !== 'Full day') setPeriod(targetStart < 720 ? 'AM' : 'PM');
               onOpenCreate(targetStart, targetEnd);
             }}
             className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-1.5 text-xs font-sans font-semibold rounded-full bg-paper-action hover:bg-paper-action-hover text-[var(--card-paper)] shadow-sm transition-all active:scale-95"
@@ -438,8 +443,9 @@ export const TimelineView = React.memo<TimelineViewProps>(({
         </div>
       </div>
 
-      {/* 24-Hour Split Two-Column Canvas: 00:00–12:00 (Left) & 12:00–24:00 (Right) */}
-      <div className="p-3 sm:p-5 xl:py-3 bg-paper-light dark:bg-paper-dark">
+      {/* The same two lanes support switching periods and continuous full-day viewing. */}
+      <CompactSections label="Diary hours" options={['AM', 'PM', 'Full day']} value={period} onChange={setPeriod} />
+      <div data-period={period} className="diary-lanes p-3 sm:p-5 xl:py-3 bg-paper-light dark:bg-paper-dark">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8">
           {[
             { halfStart: 0, hourStart: 0, label: '00:00 – 12:00 · Morning (AM)', Icon: Sunrise, ink: 'var(--gold-ink)', refObj: amContainerRef },
@@ -470,7 +476,7 @@ export const TimelineView = React.memo<TimelineViewProps>(({
                       return (
                         <div
                           key={`hour-${h}`}
-                          className="absolute right-1 font-mono text-[11px] font-semibold text-ink-muted tabular-nums -translate-y-1/2"
+                          className="diary-hour absolute right-1 font-mono text-[11px] font-semibold text-ink-muted tabular-nums -translate-y-1/2"
                           style={{ top: timelinePosition(minute - halfStart) }}
                         >
                           {minuteToTimeString(minute, timeFormat)}
@@ -529,7 +535,7 @@ export const TimelineView = React.memo<TimelineViewProps>(({
                             top: timelinePosition(segStart - halfStart),
                             height: timelinePosition(segEnd - segStart),
                           }}
-                          className="absolute left-1.5 right-1.5 rounded-lg border border-transparent hover:border-dashed hover:border-sky-500/40 hover:bg-sky-500/[0.04] transition-all flex items-center justify-center px-2.5 cursor-pointer group"
+                          className="diary-gap absolute left-1.5 right-1.5 rounded-lg border border-transparent hover:border-dashed hover:border-sky-500/40 hover:bg-sky-500/[0.04] transition-all flex items-center justify-center px-2.5 cursor-pointer group"
                         >
                           <div className="flex items-center gap-1.5 px-2.5 py-1 xl:py-0 rounded-full bg-paper-track border border-[var(--border-paper)] text-ink-secondary group-hover:text-sky-700 dark:group-hover:text-sky-300 group-hover:border-sky-500/40 transition-all">
                             <Plus className="w-3 h-3 flex-shrink-0" />
@@ -572,10 +578,11 @@ export const TimelineView = React.memo<TimelineViewProps>(({
                           }}
                           style={{
                             top: timelinePosition(segStart - halfStart),
-                            height: `max(24px, ${timelinePosition(segEnd - segStart)})`,
+                            height: `max(var(--entry-min, 24px), ${timelinePosition(segEnd - segStart)})`,
                             backgroundColor: `color-mix(in srgb, ${categoryMark} 14%, var(--card-paper))`,
                             borderColor: categoryMark,
                           }}
+                          data-short={segEnd - segStart < 60}
                           className={`activity-block absolute left-1.5 right-1.5 rounded-xl border-2 transition-shadow cursor-pointer shadow-sm overflow-hidden flex flex-col group ${
                             isDraggingThis
                               ? 'ring-2 ring-cyan-400 z-30 opacity-90 touch-none'
@@ -618,7 +625,7 @@ export const TimelineView = React.memo<TimelineViewProps>(({
                                 currentEnd: act.endMinute,
                               });
                             }}
-                            className={`flex-1 px-2.5 flex flex-row items-center justify-between gap-2 overflow-hidden cursor-move touch-none ${displayEnd - displayStart <= 25 ? 'py-0 leading-none' : 'py-0.5'}`}
+                            className={`diary-entry flex-1 px-2.5 flex flex-row items-center justify-between gap-2 overflow-hidden cursor-move touch-none ${displayEnd - displayStart <= 25 ? 'py-0 leading-none' : 'py-0.5'}`}
                           >
                             <div className="flex items-center gap-1.5 min-w-0">
                               <span
@@ -642,7 +649,7 @@ export const TimelineView = React.memo<TimelineViewProps>(({
                               )}
                             </div>
 
-                            <div className={`flex items-center gap-1.5 flex-shrink-0 font-mono text-ink-secondary whitespace-nowrap ${displayEnd - displayStart <= 25 ? 'text-[10px] leading-none' : 'text-[11px]'}`}>
+                            <div className={`diary-time flex items-center gap-1.5 flex-shrink-0 font-mono text-ink-secondary whitespace-nowrap ${displayEnd - displayStart <= 25 ? 'text-[10px] leading-none' : 'text-[11px]'}`}>
                               <span>
                                 {minuteToTimeString(displayStart, timeFormat)} – {minuteToTimeString(displayEnd, timeFormat)}
                               </span>

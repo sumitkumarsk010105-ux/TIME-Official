@@ -56,6 +56,14 @@ export const ConsistencyHeatmap: React.FC<ConsistencyHeatmapProps> = React.memo(
   const [rangeDays, setRangeDays] = useState<90 | 365>(90);
   const [selectedCell, setSelectedCell] = useState<DayCell | null>(null);
 
+  const [phone, setPhone] = useState(() => window.matchMedia('(max-width: 767px)').matches);
+  React.useEffect(() => {
+    const media = window.matchMedia('(max-width: 767px)');
+    const resize = () => setPhone(media.matches);
+    media.addEventListener('change', resize);
+    return () => media.removeEventListener('change', resize);
+  }, []);
+
   const { weeks, activeDays, currentStreak, avgProdMins, monthMarkers } = useMemo(() => {
     const todayStr = getTodayDateString();
     const endDateObj = new Date(`${todayStr}T12:00:00`);
@@ -132,6 +140,10 @@ export const ConsistencyHeatmap: React.FC<ConsistencyHeatmapProps> = React.memo(
     };
   }, [rangeDays, currentDate, activities]);
 
+  // Split only between whole weeks so weekday alignment stays the same.
+  const rowSize = phone && rangeDays === 365 ? Math.ceil(weeks.length / 2) : weeks.length;
+  const rows = weeks.length > rowSize ? [0, rowSize] : [0];
+
   return (
     <section className="heatmap-card paper-card w-full min-w-0 overflow-hidden rounded-2xl p-3 sm:p-4 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-2.5 text-ink-primary">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -173,59 +185,57 @@ export const ConsistencyHeatmap: React.FC<ConsistencyHeatmapProps> = React.memo(
 
       {/* Scrollable Heatmap Grid (never shakes mobile page!) */}
       <div className="w-full max-w-full overflow-x-auto overscroll-x-contain pb-1">
-        <div className={`heatmap-grid inline-flex flex-col gap-1 min-w-max ${rangeDays === 365 ? 'heatmap-year' : ''}`}>
-          {/* Month labels */}
-          <div className="heatmap-months flex items-center gap-1 pl-7 h-3.5 text-[10px] font-mono text-ink-secondary relative">
-            {weeks.map((_, idx) => {
-              const marker = monthMarkers.find((m) => m.colIndex === idx);
-              return (
-                <div key={idx} className="w-3 flex-shrink-0 overflow-visible whitespace-nowrap">
-                  {marker ? marker.label : ''}
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="heatmap-weeks flex gap-1">
-            {/* Weekday labels */}
-            <div className="flex xl:hidden flex-col justify-between pr-1.5 text-[9px] font-mono text-ink-secondary select-none w-6">
-              <span>Mon</span>
-              <span>Wed</span>
-              <span>Fri</span>
-              <span>Sun</span>
-            </div>
-            {/* Date.getDay() starts each column on Sunday. */}
-            <div className="heatmap-days hidden xl:grid font-mono text-[11px] text-ink-secondary select-none">
-              <span>Sun</span>
-              <span className="row-start-3">Tue</span>
-              <span className="row-start-5">Thu</span>
-              <span className="row-start-7">Sat</span>
+        {rows.map(start => (
+          <div key={start} className={`heatmap-grid inline-flex flex-col gap-1 min-w-max ${rangeDays === 365 ? 'heatmap-year' : ''}`}>
+            {/* Month labels */}
+            <div className="heatmap-months flex items-center gap-1 pl-7 h-3.5 text-[10px] font-mono text-ink-secondary relative">
+              {weeks.slice(start, start + rowSize).map((_, idx) => {
+                const col = start + idx;
+                const marker = monthMarkers.find(m => m.colIndex === col);
+                const crowded = phone && (idx >= rowSize - 2 ||
+                  monthMarkers.some(m => m.colIndex > col && m.colIndex < col + 3));
+                return (
+                  <div key={idx} className="w-3 flex-shrink-0 overflow-visible whitespace-nowrap">
+                    {marker && !crowded ? marker.label : ''}
+                  </div>
+                );
+              })}
             </div>
 
-            {weeks.map((week, wIdx) => (
-              <div key={wIdx} className="heatmap-week flex flex-col gap-1">
-                {week.map((cell, dIdx) =>
-                  cell ? (
-                    <button
-                      key={cell.date}
-                      type="button"
-                      onClick={() => setSelectedCell(cell)}
-                      onMouseEnter={() => setSelectedCell(cell)}
-                      title={`${formatToDDMMYYYY(cell.date)} · Prod: ${fmtHoursShort(cell.prodMins)} · Logged: ${fmtHoursShort(cell.totalMins)}`}
-                      aria-label={`${formatToDDMMYYYY(cell.date)}: ${fmtHoursShort(cell.prodMins)} productive`}
-                      style={{ backgroundColor: cellColor(cell.prodMins) }}
-                      className={`w-3 h-3 rounded-[3px] border border-[var(--border-paper-inner)] transition-transform hover:scale-125 ${
-                        selectedCell?.date === cell.date ? 'ring-2 ring-[var(--gold-ink)]' : ''
-                      }`}
-                    />
-                  ) : (
-                    <span key={`empty-${wIdx}-${dIdx}`} className="w-3 h-3" />
-                  )
-                )}
+            <div className="heatmap-weeks flex gap-1">
+              {/* Date.getDay() starts each column on Sunday. */}
+              <div className="heatmap-days grid font-mono text-[11px] text-ink-secondary select-none">
+                <span>Sun</span>
+                <span className="row-start-3">Tue</span>
+                <span className="row-start-5">Thu</span>
+                <span className="row-start-7">Sat</span>
               </div>
-            ))}
+
+              {weeks.slice(start, start + rowSize).map((week, wIdx) => (
+                <div key={wIdx} className="heatmap-week flex flex-col gap-1">
+                  {week.map((cell, dIdx) =>
+                    cell ? (
+                      <button
+                        key={cell.date}
+                        type="button"
+                        onClick={() => setSelectedCell(cell)}
+                        onMouseEnter={() => setSelectedCell(cell)}
+                        title={`${formatToDDMMYYYY(cell.date)} · Prod: ${fmtHoursShort(cell.prodMins)} · Logged: ${fmtHoursShort(cell.totalMins)}`}
+                        aria-label={`${formatToDDMMYYYY(cell.date)}: ${fmtHoursShort(cell.prodMins)} productive`}
+                        style={{ backgroundColor: cellColor(cell.prodMins) }}
+                        className={`w-3 h-3 rounded-[3px] border border-[var(--border-paper-inner)] transition-transform hover:scale-125 ${
+                          selectedCell?.date === cell.date ? 'ring-2 ring-[var(--gold-ink)]' : ''
+                        }`}
+                      />
+                    ) : (
+                      <span key={`empty-${wIdx}-${dIdx}`} className="w-3 h-3" />
+                    )
+                  )}
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
+        ))}
       </div>
 
       {/* Footer legend & selected day readout */}
