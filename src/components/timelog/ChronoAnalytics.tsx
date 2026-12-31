@@ -158,7 +158,6 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
   goals = [],
 }) => {
   const [section, setSection] = useState('Trends');
-  const [showQuote, setShowQuote] = useState(false);
   const [selectedPreset, setSelectedPreset] = useState<'today' | 7 | 30 | 'custom'>(7);
   const [customStartDate, setCustomStartDate] = useState(() => {
     const d = new Date(`${currentDate}T12:00:00`);
@@ -381,19 +380,13 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
   );
 
   return (
-    <div data-section={section} data-quote={showQuote} className="analytics-layout space-y-3.5 sm:space-y-4 xl:space-y-3 w-full min-w-0 overflow-x-hidden">
+    <div data-section={section} className="analytics-layout space-y-3.5 sm:space-y-4 xl:space-y-3 w-full min-w-0 overflow-x-hidden">
       {/* Top Header Toolbar */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pb-2.5 border-b border-[var(--border-paper)]">
         <div className="stats-title flex-shrink-0">
           <h2 className="font-serif text-lg sm:text-xl font-bold text-ink-primary">
             Stats
           </h2>
-          {quote && onNextQuote && (
-            <button type="button" className="quote-toggle hidden text-xs text-ink-secondary px-3 py-2 rounded-full border border-[var(--border-paper)]"
-              aria-expanded={showQuote} onClick={() => setShowQuote(open => !open)}>
-              {showQuote ? 'Hide quote' : 'Quote'}
-            </button>
-          )}
           <p className="text-[11px] sm:text-xs text-ink-secondary font-sans">
             Daily overview, trends, consistency &amp; plans
           </p>
@@ -488,9 +481,10 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
                   setSelectedPreset('today');
                   setShowCustomPicker(false);
                 }}
-                className={`px-2 sm:px-3 py-1 text-[11px] sm:text-xs font-sans font-medium rounded-full whitespace-nowrap transition-all ${
+                aria-pressed={selectedPreset === 'today'}
+                className={`px-2 sm:px-3 py-1 text-[11px] sm:text-xs font-sans font-semibold rounded-full whitespace-nowrap transition-colors ${
                   selectedPreset === 'today'
-                    ? 'bg-[var(--ink-primary)] text-[var(--card-paper)] font-bold shadow-xs'
+                    ? 'bg-[var(--ink-primary)] text-[var(--card-paper)] shadow-xs'
                     : 'text-ink-secondary hover:text-ink-primary'
                 }`}
               >
@@ -504,9 +498,10 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
                     setSelectedPreset(d);
                     setShowCustomPicker(false);
                   }}
-                  className={`px-2 sm:px-3 py-1 text-[11px] sm:text-xs font-sans font-medium rounded-full whitespace-nowrap transition-all ${
+                  aria-pressed={selectedPreset === d}
+                  className={`px-2 sm:px-3 py-1 text-[11px] sm:text-xs font-sans font-semibold rounded-full whitespace-nowrap transition-colors ${
                     selectedPreset === d
-                      ? 'bg-[var(--ink-primary)] text-[var(--card-paper)] font-bold shadow-xs'
+                      ? 'bg-[var(--ink-primary)] text-[var(--card-paper)] shadow-xs'
                       : 'text-ink-secondary hover:text-ink-primary'
                   }`}
                 >
@@ -519,9 +514,9 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
                   setSelectedPreset('custom');
                   setShowCustomPicker((prev) => !prev);
                 }}
-                className={`px-2 sm:px-3 py-1 text-[11px] sm:text-xs font-sans font-medium rounded-full whitespace-nowrap transition-all flex items-center gap-1 ${
+                className={`px-2 sm:px-3 py-1 text-[11px] sm:text-xs font-sans font-semibold rounded-full whitespace-nowrap transition-colors flex items-center gap-1 ${
                   selectedPreset === 'custom'
-                    ? 'bg-[var(--ink-primary)] text-[var(--card-paper)] font-bold shadow-xs'
+                    ? 'bg-[var(--ink-primary)] text-[var(--card-paper)] shadow-xs'
                     : 'text-ink-secondary hover:text-ink-primary'
                 }`}
               >
@@ -638,6 +633,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
 
         {/* Zero-Scroll Unified Trends Card (Wrapped Equal-Grid Bars) */}
         <CompactTrendsCard
+          rangeKey={selectedPreset === 'custom' ? `${customStartDate}/${customEndDate}` : String(selectedPreset)}
           isHourly={selectedPreset === 'today'}
           dailyRows={compactDailyRows}
           hourlyRows={compactHourlyRows}

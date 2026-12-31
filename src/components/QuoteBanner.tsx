@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { RefreshCw, Volume2, Square } from 'lucide-react';
+import { ChevronDown, RefreshCw, Volume2, Square } from 'lucide-react';
 import type { CuratedQuote } from '../data/quotes';
 
 interface QuoteBannerProps {
@@ -29,7 +29,7 @@ const FALLBACK_PERSONAS: Array<{ label: string; pitch: number; rate: number }> =
 ];
 
 /**
- * Eye-catching editorial quote pill/card without category clutter.
+ * Single-line quote with controls for advancing and reading aloud.
  * Clicking the card advances to the next quote; the speaker icon reads it aloud.
  */
 export const QuoteBanner: React.FC<QuoteBannerProps> = ({
@@ -140,7 +140,7 @@ export const QuoteBanner: React.FC<QuoteBannerProps> = ({
     window.speechSynthesis.cancel();
 
     // Natural phrasing: quote followed by brief pause and "by Author"
-    const spokenText = `${quote.text} ... by ${quote.author}`;
+    const spokenText = quote.author === 'TIME' ? quote.text : `${quote.text} ... by ${quote.author}`;
     const utterance = new SpeechSynthesisUtterance(spokenText);
 
     if (activeOption?.voice) {
@@ -173,74 +173,42 @@ export const QuoteBanner: React.FC<QuoteBannerProps> = ({
   };
 
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      onClick={onNext}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onNext();
-        }
-      }}
-      title="Click for next quote"
-      className={`group relative text-left cursor-pointer rounded-xl px-4 py-2.5 quote-paper border border-[var(--gold-border)] border-l-2 border-l-[var(--gold-ink)] hover:border-[var(--gold-ink)] shadow-sm hover:shadow-md transition-all focus:outline-none ${className}`}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <p className="font-serif italic font-medium text-sm sm:text-[15px] text-ink-primary leading-snug">
-          <span className="text-[var(--gold-ink)] font-bold mr-1">“</span>
+    <div className={`quote-paper flex min-w-0 items-center gap-1 rounded-xl border border-[var(--gold-border)] border-l-2 border-l-[var(--gold-ink)] py-0.5 pl-2 pr-1 text-[var(--gold-ink)] ${className}`}>
+      <button
+        type="button"
+        onClick={onNext}
+        title="Click for next quote"
+        className="group flex min-w-0 flex-1 items-center justify-between gap-1 rounded-md py-1 text-left"
+      >
+        <span className="truncate font-serif text-[11px] sm:text-xs italic font-medium text-ink-primary" title={`${quote.text} — ${quote.author}`}>
           {quote.text}
-          <span className="text-[var(--gold-ink)] font-bold ml-0.5">”</span>
-        </p>
-        <RefreshCw className="w-3.5 h-3.5 mt-0.5 flex-shrink-0 text-[var(--gold-ink)] group-hover:rotate-90 transition-all duration-300" />
-      </div>
-
-      <div className="mt-1.5 flex items-center justify-between gap-2">
-        <span className="text-xs font-sans font-semibold tracking-wide text-[var(--gold-ink)]">
-          — {quote.author}
         </span>
-
-        {/* Compact Voice Selector + Speaker Button */}
-        <div
-          className="flex items-center gap-1.5"
-          onClick={(e) => e.stopPropagation()}
+        <RefreshCw className="h-3.5 w-3.5 shrink-0 group-hover:rotate-90 transition-transform" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        onClick={handleToggleSpeak}
+        title={isSpeaking ? 'Stop reading' : 'Read quote aloud'}
+        aria-label={isSpeaking ? 'Stop reading' : 'Read quote aloud'}
+        className="grid h-7 w-7 shrink-0 place-items-center rounded-md hover:bg-paper-hover"
+      >
+        {isSpeaking ? <Square className="h-3 w-3 fill-current" /> : <Volume2 className="h-3.5 w-3.5" />}
+      </button>
+      <div className="relative grid h-7 w-6 shrink-0 place-items-center rounded-md focus-within:ring-1">
+        <ChevronDown className="pointer-events-none h-3.5 w-3.5" aria-hidden="true" />
+        <select
+          value={activeOption?.id || ''}
+          onChange={handleVoiceChange}
+          title="Select reader voice"
+          aria-label="Select reader voice"
+          className="absolute inset-0 h-full w-full cursor-pointer appearance-none bg-transparent text-transparent"
         >
-          <select
-            value={activeOption?.id || ''}
-            onChange={handleVoiceChange}
-            title="Select reader voice"
-            aria-label="Select reader voice"
-            className="text-[11px] font-sans font-medium bg-paper-inset text-[var(--gold-ink)] border border-[var(--gold-border)] rounded-md px-1.5 py-0.5 focus:outline-none cursor-pointer max-w-[110px] truncate"
-          >
-            {voiceOptions.map((opt) => (
-              <option
-                key={opt.id}
-                value={opt.id}
-                className="bg-paper-card text-ink-primary"
-              >
-                {opt.label}
-              </option>
-            ))}
-          </select>
-
-          <button
-            type="button"
-            onClick={handleToggleSpeak}
-            title={isSpeaking ? 'Stop reading' : 'Read quote aloud'}
-            aria-label={isSpeaking ? 'Stop reading' : 'Read quote aloud'}
-            className={`p-1 rounded-md border transition-all ${
-              isSpeaking
-                ? 'bg-[var(--gold-ink)] text-[var(--card-paper)] border-transparent animate-pulse'
-                : 'bg-paper-inset text-[var(--gold-ink)] border-[var(--gold-border)] hover:bg-paper-hover'
-            }`}
-          >
-            {isSpeaking ? (
-              <Square className="w-3 h-3 fill-current" />
-            ) : (
-              <Volume2 className="w-3.5 h-3.5" />
-            )}
-          </button>
-        </div>
+          {voiceOptions.map(opt => (
+            <option key={opt.id} value={opt.id} className="bg-paper-card text-ink-primary">
+              {opt.label}
+            </option>
+          ))}
+        </select>
       </div>
     </div>
   );

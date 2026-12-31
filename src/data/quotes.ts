@@ -5,10 +5,10 @@ export interface CuratedQuote {
 }
 
 /**
- * Curated offline collection of verified original quotes on
+ * Curated offline collection of short quotes on
  * anti-procrastination, discipline, growth, mental/physical health, and productivity.
  */
-export const CURATED_QUOTES: CuratedQuote[] = [
+const PREVIOUS_QUOTES: CuratedQuote[] = [
   // Anti-Procrastination & Harsh Discipline
   {
     text: 'How long are you going to wait before you demand the best for yourself?',
@@ -623,9 +623,79 @@ export const CURATED_QUOTES: CuratedQuote[] = [
   },
 ];
 
+// Each theme pairs 25 short subjects with 10 original lines about that subject.
+const collections = {
+  discipline: {
+    subjects: [
+      'A daily habit', 'An honest effort', 'A clean start', 'A fresh page', 'An early start',
+      'A small promise', 'A morning plan', 'A steady pace', 'A practiced skill', 'One clear rule',
+      'A saved hour', 'A repeated step', 'A firm choice', 'A quiet routine', 'A brief reset',
+      'A useful limit', 'A simple ritual', 'A timely no', 'A kind boundary', 'A kept promise',
+      'One more try', 'A finished rep', 'A kept routine', 'An open notebook', 'A short practice',
+    ],
+    lines: [
+      'beats waiting', 'can start today', 'helps tomorrow', 'makes tomorrow easier',
+      'is worth repeating', 'helps on uneven days', 'fits a busy day', 'works in small doses',
+      'leaves room to grow', 'counts in private',
+    ],
+  },
+  growth: {
+    subjects: [
+      'A new idea', 'A small lesson', 'A tough question', 'A first draft', 'A second try',
+      'A little courage', 'A patient edit', 'One mistake', 'A candid note', 'A new skill',
+      'A better guess', 'A fresh angle', 'A good example', 'A small risk', 'A new route',
+      'A brave question', 'An honest reply', 'A short review', 'A quiet experiment', 'A new page',
+      'A rough sketch', 'A revised plan', 'An open mind', 'A clear doubt', 'An early stumble',
+    ],
+    lines: [
+      'can teach you plenty', 'need not be perfect', 'offers a next step', 'deserves a look',
+      'has room to grow', 'can change your plan', 'gets easier with time', 'is part of learning',
+      'can make you curious', 'can be useful today',
+    ],
+  },
+  health: {
+    subjects: [
+      'A pause', 'A deep breath', 'A glass of water', 'A short walk', 'A decent lunch',
+      'A stretch', 'A quiet moment', 'A slow evening', 'A good breakfast', 'An early night',
+      'A soft start', 'A rest day', 'A screen break', 'A kind word', 'A moment alone',
+      'An easy mile', 'A change of air', 'A calm morning', 'A warm meal', 'A little sunlight',
+      'A balanced meal', 'A light workout', 'A slow walk', 'A seated break', 'A midday stretch',
+    ],
+    lines: [
+      'is worth the time', 'can mark a fresh start', 'is a form of care', 'can fit a busy day',
+      'can be enough for now', 'is a real priority', 'belongs in the plan', 'can help you reset',
+      'can be a daily ritual', 'can be done slowly',
+    ],
+  },
+  productivity: {
+    subjects: [
+      'A short list', 'A clear goal', 'One next step', 'A fresh timer', 'A tidy desk',
+      'A single task', 'A calendar slot', 'A work block', 'A quick sketch', 'A short outline',
+      'One less tab', 'A quiet hour', 'A clear desk', 'A simple list', 'A useful note',
+      'A planned break', 'A smaller task', 'A single goal', 'A clear finish', 'A loose draft',
+      'A calm workspace', 'A brief checklist', 'A realistic plan', 'A good cue', 'A timed session',
+    ],
+    lines: [
+      'can clear the day', 'helps you get unstuck', 'makes focus easier', 'gives you a way in',
+      'can save a little time', 'can cut the guesswork', 'can anchor a workday', 'makes a useful start',
+      'gives work direction', 'can quiet the noise',
+    ],
+  },
+} satisfies Record<CuratedQuote['theme'], { subjects: string[]; lines: string[] }>;
+
+const themes = Object.keys(collections) as CuratedQuote['theme'][];
+export const ORIGINAL_QUOTES: CuratedQuote[] = Array.from({ length: 250 }, (_, index) =>
+  themes.map((theme, offset) => {
+    const { subjects, lines } = collections[theme];
+    const subject = subjects[(index * 7 + offset) % subjects.length];
+    const line = lines[(Math.floor(index / subjects.length) + (index % subjects.length) + offset) % lines.length];
+    return { text: `${subject} ${line}.`, author: 'TIME', theme };
+  })
+).flat();
+
+export const CURATED_QUOTES = [...ORIGINAL_QUOTES, ...PREVIOUS_QUOTES.filter(quote => quote.text.length <= 38)];
+
 export function getDailyQuoteIndex(date: Date = new Date()): number {
-  const startOfYear = new Date(date.getFullYear(), 0, 0);
-  const diff = date.getTime() - startOfYear.getTime();
-  const dayOfYear = Math.floor(diff / (1000 * 60 * 60 * 24));
-  return dayOfYear % CURATED_QUOTES.length;
+  const day = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000;
+  return ((day % CURATED_QUOTES.length) + CURATED_QUOTES.length) % CURATED_QUOTES.length;
 }

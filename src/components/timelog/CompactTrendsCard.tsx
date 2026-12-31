@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CategoryId } from '../../types';
 import type { DailyTargets } from '../../utils/dailyTargets';
 
@@ -21,6 +21,7 @@ interface HourlyRow {
 }
 
 interface CompactTrendsCardProps {
+  rangeKey: string;
   isHourly: boolean;
   dailyRows: DailyRow[];
   hourlyRows: HourlyRow[];
@@ -109,6 +110,7 @@ function computeSlotsPerBlock(total: number, trackWidth: number, isHourly: boole
 }
 
 export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
+  rangeKey,
   isHourly,
   dailyRows,
   hourlyRows,
@@ -116,10 +118,8 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
   dayCount,
   targets,
 }) => {
-  const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
-  const [slotsPerBlock, setSlotsPerBlock] = useState<number>(() =>
-    computeSlotsPerBlock(isHourly ? 24 : dailyRows.length, 600, isHourly)
-  );
+  const [selection, setSelection] = useState<{ rangeKey: string; rowKey: string } | null>(null);
+  const [track, setTrack] = useState({ width: 600, desktop: false });
   const trackMeasureRef = useRef<HTMLDivElement | null>(null);
   const gestureRef = useRef<{
     active: boolean;
@@ -141,42 +141,33 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
   const rafMoveRef = useRef<number | null>(null);
   const totalCount = isHourly ? hourlyRows.length : dailyRows.length;
 
-  // Measure actual track width via rAF-throttled ResizeObserver and update state ONLY when integer slot count changes
-  useEffect(() => {
+  // Keep the measured width across range changes so the new range gets its
+  // correct column count on the first render.
+  useLayoutEffect(() => {
     const el = trackMeasureRef.current;
     if (!el) return;
-    const desktop = window.matchMedia("(min-width: 1080px)");
-    let rafId: number | null = null;
+    const desktop = window.matchMedia('(min-width: 1080px)');
     const measure = () => {
-      const w = el.getBoundingClientRect().width;
-      if (w <= 0) return;
-      const next = computeSlotsPerBlock(totalCount, w, isHourly, desktop.matches);
-      setSlotsPerBlock((prev) => (prev === next ? prev : next));
-    };
-    const schedule = () => {
-      if (rafId !== null) return;
-      rafId = window.requestAnimationFrame(() => {
-        rafId = null;
-        measure();
-      });
+      const width = Math.round(el.getBoundingClientRect().width);
+      if (!width) return;
+      setTrack(prev => prev.width === width && prev.desktop === desktop.matches
+        ? prev
+        : { width, desktop: desktop.matches });
     };
     measure();
-    if (typeof ResizeObserver === 'undefined') {
-      window.addEventListener('resize', schedule, { passive: true });
-      return () => {
-        if (rafId !== null) window.cancelAnimationFrame(rafId);
-        window.removeEventListener('resize', schedule);
-      };
-    }
-    const ro = new ResizeObserver(schedule);
-    ro.observe(el);
-    desktop.addEventListener("change", schedule);
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    observer?.observe(el);
+    if (!observer) window.addEventListener('resize', measure);
+    desktop.addEventListener('change', measure);
     return () => {
-      if (rafId !== null) window.cancelAnimationFrame(rafId);
-      ro.disconnect();
-      desktop.removeEventListener("change", schedule);
+      observer?.disconnect();
+      if (!observer) window.removeEventListener('resize', measure);
+      desktop.removeEventListener('change', measure);
+      if (rafMoveRef.current !== null) window.cancelAnimationFrame(rafMoveRef.current);
     };
-  }, [totalCount, isHourly]);
+  }, []);
+
+  const slotsPerBlock = computeSlotsPerBlock(totalCount, track.width, isHourly, track.desktop);
 
   const rows = useMemo(() => {
     if (isHourly) {
@@ -222,10 +213,10 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
     return Math.max(0, rows.length - 1);
   }, [rows]);
 
-  const activeIdx =
-    selectedIdx !== null && selectedIdx >= 0 && selectedIdx < rows.length
-      ? selectedIdx
-      : defaultIdx;
+  const selectedIdx = selection?.rangeKey === rangeKey
+    ? rows.findIndex(row => row.key === selection.rowKey)
+    : -1;
+  const activeIdx = selectedIdx >= 0 ? selectedIdx : defaultIdx;
 
   const activeRow = rows[activeIdx] || null;
 
@@ -299,11 +290,11 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
     const frac = Math.max(0, Math.min(0.9999, (clientX - rect.left) / rect.width));
     const localIdx = Math.floor(frac * slotsPerBlock);
     if (localIdx < 0 || localIdx >= blockLen) return;
-    const nextIdx = blockStart + localIdx;
+    const rowKey = rows[blockStart + localIdx].key;
     if (rafMoveRef.current !== null) window.cancelAnimationFrame(rafMoveRef.current);
     rafMoveRef.current = window.requestAnimationFrame(() => {
       rafMoveRef.current = null;
-      setSelectedIdx((prev) => (prev === nextIdx ? prev : nextIdx));
+      setSelection(prev => prev?.rangeKey === rangeKey && prev.rowKey === rowKey ? prev : { rangeKey, rowKey });
     });
   };
 
@@ -559,7 +550,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
                         return (
                           <span
                             key={`lblx-${r.key}`}
-                            className={`text-center font-mono leading-none whitespace-nowrap overflow-hidden tracking-tighter text-[8px] sm:text-[9.5px] xl:text-[11px] ${
+                            className={`text-center font-mono leading-none whitespace-nowrap overflow-hidden tracking-tighter text-[10px] sm:text-[11px] xl:text-xs ${
                               isActive
                                 ? 'font-bold text-ink-primary'
                                 : r.isToday

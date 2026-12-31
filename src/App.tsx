@@ -205,14 +205,6 @@ export const App: React.FC = () => {
 
   // User session state
   const [habitPanel, setHabitPanel] = useState('Dials');
-  const [quoteExpanded, setQuoteExpanded] = useState(false);
-  const quoteToggle = (
-    <button type="button" aria-expanded={quoteExpanded} onClick={() => setQuoteExpanded(open => !open)}
-      className="quote-toggle hidden text-xs text-ink-secondary px-3 py-2 rounded-full border border-[var(--border-paper)]">
-      {quoteExpanded ? 'Hide quote' : 'Quote'}
-    </button>
-  );
-
   const [user, setUser] = useState<UserProfile>(() => {
     try {
       const saved = localStorage.getItem('radial_auth_user');
@@ -1599,7 +1591,7 @@ export const App: React.FC = () => {
       {/* Restructured Layout: 2 charts in a row, analytics below   */}
       {/* ========================================================= */}
       {appMode === 'radial' && (
-        <main data-panel={habitPanel} data-quote={quoteExpanded} className="habits-view no-print flex-1 max-w-7xl xl:max-w-[1440px] w-full mx-auto px-2.5 sm:px-6 lg:px-8 xl:px-4 py-3 sm:py-6 xl:pt-5 xl:pb-3 space-y-4 sm:space-y-8 xl:space-y-2">
+        <main data-panel={habitPanel} className="habits-view no-print flex-1 max-w-7xl xl:max-w-[1440px] w-full mx-auto px-2.5 sm:px-6 lg:px-8 xl:px-4 py-3 sm:py-6 xl:pt-5 xl:pb-3 space-y-4 sm:space-y-8 xl:space-y-2">
           {/* Month Masthead */}
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 xl:gap-3 border-b border-[var(--border-paper)] pb-5 xl:pb-2">
             <div className="flex-shrink-0">
@@ -1615,7 +1607,6 @@ export const App: React.FC = () => {
               <h1 className="font-serif text-3xl sm:text-4xl xl:text-2xl font-extrabold tracking-tight text-ink-primary dark:text-ink-darkprimary leading-tight">
                 {currentMonthName} {currentYear}
               </h1>
-              {quoteToggle}
             </div>
 
             {/* Middle Blank-Space Quote Slot */}
@@ -1806,19 +1797,17 @@ export const App: React.FC = () => {
       )}
 
       {appMode === 'flow' && (
-        <main data-quote={quoteExpanded} className={`no-print flex-1 max-w-5xl xl:max-w-[1312px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-4 py-5 sm:py-6 xl:pt-5 xl:pb-3 space-y-5 xl:space-y-3 ${flowView === 'focus' ? 'focus-view' : 'diary-view'}`}>
+        <main className={`no-print flex-1 max-w-5xl xl:max-w-[1312px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-4 py-5 sm:py-6 xl:pt-5 xl:pb-3 space-y-5 xl:space-y-3 ${flowView === 'focus' ? 'focus-view' : 'diary-view'}`}>
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-3 xl:pb-2 border-b border-[var(--border-paper)]">
-            <div className="min-w-0 xl:flex xl:items-center xl:gap-5">
+            <div className="min-w-0 lg:flex lg:items-center lg:gap-3 xl:gap-5">
               <h1 className="flex items-center gap-2.5 font-serif text-2xl sm:text-3xl font-bold text-ink-primary">
                 <TimeLogo
                   className="h-8 w-8 shrink-0 text-ink-primary"
-                  accentColor={flowView === 'focus' ? '#BFA6F2' : '#63C79A'}
                   decorative
                 />
                 Flow
               </h1>
-              {quoteToggle}
-              <div role="group" aria-label="Flow views" className="mt-2 xl:mt-0 grid grid-cols-2 sm:inline-flex gap-1 p-0.5 rounded-xl bg-paper-inset border border-[var(--border-paper)]">
+              <div role="group" aria-label="Flow views" className="mt-2 lg:mt-0 grid grid-cols-2 sm:inline-flex gap-1 p-0.5 rounded-xl bg-paper-inset border border-[var(--border-paper)]">
                 <button
                   id="flow-diary-tab"
                   type="button"

@@ -419,7 +419,7 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
                   y={lineY}
                   textAnchor="middle"
                   dominantBaseline="central"
-                  className="font-mono text-xs font-black fill-sky-700 dark:fill-sky-300 pointer-events-none"
+                  className="font-mono text-[15px] font-black fill-sky-700 dark:fill-sky-300 pointer-events-none"
                 >
                   {firstRingIndex + idx + 1}
                 </text>
@@ -433,14 +433,17 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
                       className="cursor-grab"
                       onClick={() => handleTodayBadgeClick(habit)}
                     >
-                      <text
+                      <title>{habit.name}</title>
+                      <foreignObject
                         x={lineXStart + 36}
-                        y={lineY}
-                        dominantBaseline="central"
-                        className="font-serif font-bold text-xs sm:text-sm fill-[var(--ink-primary)] hover:fill-[#0284C7] dark:hover:fill-sky-400 transition-colors"
+                        y={lineY - 13}
+                        width={lineXEnd - lineXStart - 64}
+                        height={26}
                       >
-                        {habit.name}
-                      </text>
+                        <div className="truncate font-serif text-[21px] font-bold leading-[26px] text-ink-primary hover:text-sky-700 dark:hover:text-sky-400">
+                          {habit.name}
+                        </div>
+                      </foreignObject>
                     </g>
                     {/* Delete Habit Trash Icon */}
                     <g
@@ -473,7 +476,7 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
                     x={lineXStart + 36}
                     y={lineY}
                     dominantBaseline="central"
-                    className="font-sans italic text-xs font-medium fill-[var(--ink-muted)] cursor-pointer hover:fill-sky-600 transition-colors"
+                    className="font-sans italic text-[19px] font-medium fill-[var(--ink-secondary)] cursor-pointer hover:fill-sky-600 transition-colors"
                     onClick={() => onAddTaskToChart(chartIndex)}
                   >
                     Habit {firstRingIndex + idx + 1}
@@ -512,10 +515,10 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
                     ? getEffectiveCellStatus(habit, day, monthKey, logs[habit.id]?.[day])
                     : { status: 'blank' as CellState, isBeforeCreation: false };
 
-                  // Pending = empty oval with clearly visible existing outline
-                  let ovalFillClass = 'fill-none';
-                  let ovalStrokeClass = 'stroke-[var(--border-paper-strong)]';
-                  let ovalStrokeWidth = 1.6;
+                  // Pending cells use a neutral fill and a defined edge. Empty slots stay faint.
+                  let ovalFillClass = habit ? 'fill-[var(--paper-track)]' : 'fill-none';
+                  let ovalStrokeClass = habit ? 'stroke-[var(--ink-muted)]' : 'stroke-[var(--ruled-line)]';
+                  let ovalStrokeWidth = habit ? 1.8 : 1.2;
 
                   if (status === 'completed') {
                     // Done = fully filled oval using existing color
@@ -539,6 +542,7 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
                   return (
                     <g
                       key={`oval-${ringIdx}-${day}`}
+                      data-today-cell={isTodayCol || undefined}
                       className="cursor-pointer group/oval"
                       onClick={() => habit && handleCellClick(habit, day)}
                       onMouseEnter={(e) => {
@@ -560,8 +564,12 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
                       onMouseLeave={() => setHoveredCell(null)}
                     >
                       {/* Invisible full-slot wedge hit target for easy tapping/clicking */}
-                      <path d={wedgePath} fill="transparent" />
-                      {/* Optional subtle tangential outline highlight for today's date */}
+                      <path
+                        d={wedgePath}
+                        fill={isTodayCol ? 'var(--category-sleep-mark)' : 'transparent'}
+                        fillOpacity={isTodayCol ? 0.16 : undefined}
+                      />
+                      {/* Distinguish today's column while preserving each cell's status color. */}
                       {isTodayCol && (
                         <ellipse
                           cx={centerPoint.x}
@@ -571,8 +579,8 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
                           transform={rotateAttr}
                           fill="none"
                           stroke="var(--category-sleep-ink)"
-                          strokeOpacity="0.45"
-                          strokeWidth="1"
+                          strokeOpacity="0.9"
+                          strokeWidth="2.25"
                           className="pointer-events-none"
                         />
                       )}
@@ -629,6 +637,7 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
             return (
               <g
                 key={`day-num-${day}`}
+                aria-current={isToday ? 'date' : undefined}
                 className="cursor-pointer group"
                 onClick={() => onOpenDayModal(day)}
               >
@@ -637,9 +646,10 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
                   <circle
                     cx={pos.x}
                     cy={pos.y}
-                    r="15"
+                    r="16"
                     fill="var(--category-sleep-ink)"
-                    className="opacity-95"
+                    stroke="var(--card-paper)"
+                    strokeWidth="2"
                   />
                 )}
                 <text
@@ -648,7 +658,7 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
                   textAnchor="middle"
                   dominantBaseline="central"
                   transform={`rotate(${deg}, ${pos.x}, ${pos.y})`}
-                  fontSize={isToday ? '13' : '11.5'}
+                  fontSize={isToday ? '15' : '13.5'}
                   fontWeight="900"
                   className={`font-mono tabular-nums transition-all ${
                     isToday
@@ -674,7 +684,7 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
             x={cx}
             y={cy - 24}
             textAnchor="middle"
-            className="font-sans text-[10px] uppercase font-bold tracking-[0.22em] fill-[var(--category-sleep-ink)]"
+            className="font-sans text-[13px] uppercase font-bold tracking-[0.12em] fill-[var(--category-sleep-ink)]"
           >
             COMPLETION %
           </text>
@@ -690,8 +700,8 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
             x={cx}
             y={cy + 28}
             textAnchor="middle"
-            fontSize="10"
-            className="font-mono fill-[var(--category-prod-ink)] font-bold uppercase tracking-wider"
+            fontSize="12"
+            className="font-mono fill-[var(--category-prod-ink)] font-bold uppercase"
           >
             {totalCompletedCells} / {totalTrackableCells} COMPLETED
           </text>
