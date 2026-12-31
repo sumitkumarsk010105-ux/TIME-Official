@@ -84,23 +84,9 @@ function fmtScaleMax(mins: number, isHourly: boolean): string {
   return Number.isInteger(hrs) ? `${hrs}h` : `${hrs.toFixed(1)}h`;
 }
 
-const DESKTOP_TRENDS_QUERY = '(min-width: 1280px)';
-// An 11px two-digit label needs about 13px. A 28px slot leaves room
-// around it for scanning, a 4px gutter between bars, and a usable hit area.
-const DESKTOP_SLOT_WIDTH = 28;
-
 /** Choose balanced slots-per-block based on range and measured track pixel width */
-function computeSlotsPerBlock(
-  total: number,
-  trackWidth: number,
-  isHourly: boolean,
-  isDesktop = false,
-): number {
+function computeSlotsPerBlock(total: number, trackWidth: number, isHourly: boolean): number {
   if (total <= 0) return 1;
-  if (isDesktop) {
-    const capacity = Math.max(1, Math.floor(trackWidth / DESKTOP_SLOT_WIDTH));
-    return Math.ceil(total / Math.ceil(total / capacity));
-  }
   // Sized so 15 two-digit columns fit cleanly on standard phones (~360px+); dynamically reduces on narrower screens (e.g. 320px)
   const minSlotPx = isHourly ? 17 : 16;
   const maxFit = Math.max(4, Math.floor(Math.max(160, trackWidth) / minSlotPx));
@@ -157,12 +143,11 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
   useEffect(() => {
     const el = trackMeasureRef.current;
     if (!el) return;
-    const desktop = window.matchMedia(DESKTOP_TRENDS_QUERY);
     let rafId: number | null = null;
     const measure = () => {
       const w = el.getBoundingClientRect().width;
       if (w <= 0) return;
-      const next = computeSlotsPerBlock(totalCount, w, isHourly, desktop.matches);
+      const next = computeSlotsPerBlock(totalCount, w, isHourly);
       setSlotsPerBlock((prev) => (prev === next ? prev : next));
     };
     const schedule = () => {
@@ -182,11 +167,9 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
     }
     const ro = new ResizeObserver(schedule);
     ro.observe(el);
-    desktop.addEventListener('change', schedule);
     return () => {
       if (rafId !== null) window.cancelAnimationFrame(rafId);
       ro.disconnect();
-      desktop.removeEventListener('change', schedule);
     };
   }, [totalCount, isHourly]);
 

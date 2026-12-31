@@ -2,14 +2,11 @@
 import {
   FileDown,
   TrendingUp,
-  ArrowRight,
-  X,
   Calendar,
 } from 'lucide-react';
 import type { Activity } from '../../types/timelog';
 import { getTodayDateString, loadDayActivities } from '../../utils/timelogStorage';
 import type { CuratedQuote } from '../../data/quotes';
-import { ActivityCategoryIcon } from '../ActivityCategoryIcon';
 import { QuoteBanner } from '../QuoteBanner';
 import { ConsistencyHeatmap } from './ConsistencyHeatmap';
 import { PlanGoalsSummaryCard } from './PlanGoalsSummaryCard';
@@ -54,11 +51,78 @@ interface ChronoAnalyticsProps {
   targets: DailyTargets;
 }
 
-const CATEGORY_SPECS: ReadonlyArray<{ key: TargetCategory; label: string }> = [
-  { key: 'prod', label: 'Productive' },
-  { key: 'fitness', label: 'Fitness & Wellness' },
-  { key: 'sleep', label: 'Sleep & Recovery' },
-  { key: 'waste', label: 'Procrastination' },
+interface CategoryVisualSpec {
+  key: TargetCategory;
+  minutesField: 'prodMinutes' | 'fitnessMinutes' | 'sleepMinutes' | 'wasteMinutes';
+  label: string;
+  hourlyTitle: string;
+  colorHex: string;
+  gradId: string;
+  dotClass: string;
+  cardClass: string;
+  titleClass: string;
+  valueClass: string;
+  pctClass: string;
+  pillClass: string;
+}
+
+const CATEGORY_SPECS: ReadonlyArray<CategoryVisualSpec> = [
+  {
+    key: 'prod',
+    minutesField: 'prodMinutes',
+    label: 'Productive',
+    hourlyTitle: 'Productive Time by Hour (24h Timeline)',
+    colorHex: '#10B981',
+    gradId: 'prodGrad',
+    dotClass: 'bg-emerald-600',
+    cardClass: 'border-emerald-200 dark:border-emerald-900/40 bg-emerald-50/40 dark:bg-emerald-950/20',
+    titleClass: 'text-emerald-800 dark:text-emerald-300',
+    valueClass: 'text-emerald-700 dark:text-emerald-400',
+    pctClass: 'text-emerald-600 dark:text-emerald-400',
+    pillClass: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
+  },
+  {
+    key: 'fitness',
+    minutesField: 'fitnessMinutes',
+    label: 'Fitness & Wellness',
+    hourlyTitle: 'Fitness & Wellness by Hour (24h Timeline)',
+    colorHex: '#8B5CF6',
+    gradId: 'fitnessGrad',
+    dotClass: 'bg-purple-500',
+    cardClass: 'border-purple-200 dark:border-purple-900/40 bg-purple-50/40 dark:bg-purple-950/20',
+    titleClass: 'text-purple-800 dark:text-purple-300',
+    valueClass: 'text-purple-700 dark:text-purple-400',
+    pctClass: 'text-purple-600 dark:text-purple-400',
+    pillClass: 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20',
+  },
+  {
+    key: 'sleep',
+    minutesField: 'sleepMinutes',
+    label: 'Sleep & Recovery',
+    hourlyTitle: 'Sleep & Recovery by Hour (24h Timeline)',
+    colorHex: '#0EA5E9',
+    gradId: 'sleepGrad',
+    dotClass: 'bg-sky-500',
+    cardClass: 'border-sky-200 dark:border-sky-900/40 bg-sky-50/40 dark:bg-sky-950/20',
+    titleClass: 'text-sky-800 dark:text-sky-300',
+    valueClass: 'text-sky-700 dark:text-sky-400',
+    pctClass: 'text-sky-600 dark:text-sky-400',
+    pillClass: 'bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20',
+  },
+  {
+    key: 'waste',
+    minutesField: 'wasteMinutes',
+    label: 'Procrastination',
+    hourlyTitle: 'Procrastination by Hour (24h Timeline)',
+    colorHex: '#E11D48',
+    gradId: 'wasteGrad',
+    dotClass: 'bg-rose-600',
+    cardClass: 'border-red-200 dark:border-red-900/40 bg-red-50/40 dark:bg-red-950/20',
+    titleClass: 'text-red-800 dark:text-red-300',
+    valueClass: 'text-red-700 dark:text-red-400',
+    pctClass: 'text-red-600 dark:text-red-400',
+    pillClass: 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20',
+  },
 ];
 
 function badgeClassesForStatus(evaluated: EvaluatedTargetStatus): string {
@@ -74,7 +138,7 @@ function badgeClassesForStatus(evaluated: EvaluatedTargetStatus): string {
     case 'orange':
       return 'bg-orange-500/15 text-orange-700 dark:text-orange-400 border border-orange-500/30';
     case 'rose':
-      return 'bg-rose-500/10 text-[var(--category-waste-ink)] border border-rose-500/30';
+      return `bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-500/40${evaluated.tier === 'zombie' ? ' animate-pulse' : ''}`;
     case 'neutral':
     default:
       return 'bg-paper-inset text-ink-secondary border border-[var(--border-paper)]';
@@ -316,7 +380,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
   return (
     <div className="space-y-3.5 sm:space-y-4 xl:space-y-3 w-full min-w-0 overflow-x-hidden">
       {/* Top Header Toolbar */}
-      <div className="analytics-toolbar flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pb-2.5 border-b border-[var(--border-paper)]">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pb-2.5 border-b border-[var(--border-paper)]">
         <div className="flex-shrink-0">
           <h2 className="font-serif text-lg sm:text-xl font-bold text-ink-primary">
             Stats
@@ -340,7 +404,8 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
         <div className="flex items-center justify-between flex-wrap gap-1.5">
           <span className="font-sans text-[11px] sm:text-xs font-bold uppercase tracking-wider text-ink-secondary flex items-center gap-1.5">
             <Calendar className="w-3.5 h-3.5" />
-            <span>Daily Overview · {formatToDDMMYYYY(currentDate)}</span>
+            <span className="xl:hidden">Daily Overview Â· {formatToDDMMYYYY(currentDate)}</span>
+            <span className="hidden xl:inline">Daily Overview · {formatToDDMMYYYY(currentDate)}</span>
           </span>
           <div className="flex items-center flex-wrap gap-1.5 text-[10.5px] font-mono">
             <span className="px-2 py-0.5 rounded-full bg-paper-light text-ink-secondary border border-[var(--border-paper)]">
@@ -363,30 +428,26 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
             return (
               <div
                 key={spec.key}
-                className="px-2.5 py-2.5 rounded-xl border flex items-center justify-between gap-2 min-w-0"
-                style={{
-                  backgroundColor: `color-mix(in srgb, var(--category-${spec.key}-fill) 12%, var(--card-paper))`,
-                  borderColor: `color-mix(in srgb, var(--category-${spec.key}-mark) 36%, var(--card-paper))`,
-                }}
+                className={`px-2.5 py-2 rounded-xl border ${spec.cardClass} flex items-center justify-between gap-2 min-w-0`}
               >
                 <div className="min-w-0 leading-tight">
                   <div className="flex items-center gap-1.5 min-w-0">
-                    <ActivityCategoryIcon category={spec.key} />
-                    <span className="font-sans text-xs font-semibold leading-tight">
+                    <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${spec.dotClass}`} />
+                    <span className={`font-sans text-[11px] font-semibold truncate ${spec.titleClass}`}>
                       {spec.label}
                     </span>
                   </div>
                   {evaluated && (
-                    <span className={`inline-block mt-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-lg ${badgeClassesForStatus(evaluated)}`}>
+                    <span className={`inline-block mt-0.5 text-[9px] font-black px-1.5 py-0 rounded-full whitespace-nowrap ${badgeClassesForStatus(evaluated)}`}>
                       {evaluated.cardBadge}
                     </span>
                   )}
                 </div>
                 <div className="text-right flex-shrink-0 leading-tight">
-                  <p className="font-mono text-xs sm:text-sm font-bold tabular-nums" style={{ color: `var(--category-${spec.key}-ink)` }}>
+                  <p className={`font-mono text-xs sm:text-sm font-bold ${spec.valueClass}`}>
                     {fmtHours(m)}
                   </p>
-                  <p className="font-mono text-[11px] text-ink-secondary">
+                  <p className={`font-mono text-[9.5px] ${spec.pctClass}`}>
                     {Math.round((m / 1440) * 100)}%
                   </p>
                 </div>
@@ -398,10 +459,10 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
 
       {/* ================= 2. TRENDS (Full Width, Wrapped Multi-Track Bars) ================= */}
       <div className="space-y-2">
-        <div className="analytics-trends-toolbar flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-baseline gap-2 min-w-0">
             <h3 className="font-serif text-base sm:text-lg font-bold text-ink-primary flex items-center gap-1.5 flex-shrink-0">
-              <TrendingUp className="w-4 h-4 text-[var(--category-prod-ink)]" />
+              <TrendingUp className="w-4 h-4 text-emerald-500" />
               <span>Trends</span>
             </h3>
             <span className="text-[11px] font-mono text-ink-secondary whitespace-nowrap">
@@ -486,7 +547,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
             <div className="relative z-10 w-full max-w-sm bg-paper-card border border-[var(--border-paper)] rounded-2xl shadow-2xl p-5 space-y-4 text-ink-primary">
               <div className="flex items-center justify-between pb-3 border-b border-[var(--border-paper)]">
                 <div className="flex items-center gap-2">
-                  <div className="p-2 rounded-xl bg-paper-inset text-[var(--category-prod-ink)]">
+                  <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
                     <Calendar className="w-4 h-4" />
                   </div>
                   <div>
@@ -501,10 +562,9 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
                 <button
                   type="button"
                   onClick={() => setShowCustomPicker(false)}
-                  aria-label="Close date range"
                   className="p-1 text-ink-muted hover:text-ink-primary rounded-lg hover:bg-paper-light text-sm transition-colors"
                 >
-                  <X className="w-4 h-4" aria-hidden="true" />
+                  <span className="xl:hidden">âœ•</span><span className="hidden xl:inline">×</span>
                 </button>
               </div>
 
@@ -548,9 +608,9 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
 
               <div className="pt-2 flex items-center justify-between gap-2 border-t border-[var(--border-paper)]">
                 <div className="text-[11px] font-mono text-ink-secondary">
-                  <span className="text-[var(--category-prod-ink)] font-bold">{formatToDDMMYYYY(customStartDate)}</span>
-                  <ArrowRight className="inline h-3.5 w-3.5 mx-1" aria-hidden="true" />
-                  <span className="text-[var(--category-prod-ink)] font-bold">{formatToDDMMYYYY(customEndDate)}</span>
+                  <span className="text-emerald-500 font-bold">{formatToDDMMYYYY(customStartDate)}</span>
+                  {' '}<span className="xl:hidden">â†’</span><span className="hidden xl:inline">→</span>{' '}
+                  <span className="text-emerald-500 font-bold">{formatToDDMMYYYY(customEndDate)}</span>
                 </div>
                 <button
                   type="button"

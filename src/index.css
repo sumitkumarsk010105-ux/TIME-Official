@@ -606,27 +606,6 @@ hr {
 @media screen and (min-width: 1280px) {
   html { scroll-padding-top: 4.75rem; }
 
-  /* Keep the laptop Analytics controls on one calm, readable row. */
-  .analytics-view .analytics-toolbar {
-    display: grid;
-    grid-template-columns: max-content minmax(22rem, 1fr);
-    align-items: center;
-    column-gap: 1.5rem;
-  }
-  .analytics-view .analytics-toolbar .quote-paper {
-    max-width: none;
-    width: 100%;
-  }
-  .analytics-view .analytics-trends-toolbar {
-    flex-direction: row;
-    align-items: center;
-    gap: .75rem;
-  }
-  .analytics-view .analytics-trends-toolbar > :last-child {
-    margin-left: auto;
-    flex-shrink: 0;
-  }
-
   header:has(~ :is(.analytics-view, .focus-view, .diary-view)) { max-width: 80rem; }
   /* A backdrop filter otherwise confines fixed menu dismissals to the header. */
   header:has(.fixed.inset-0) {
