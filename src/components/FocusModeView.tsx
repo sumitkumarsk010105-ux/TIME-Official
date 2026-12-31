@@ -59,7 +59,62 @@ interface FocusModeViewProps {
 }
 
 const CATEGORY_ORDER: CategoryId[] = ['prod', 'fitness', 'sleep', 'waste'];
-const PRESET_MINUTES = [25, 45, 60];
+const PRESET_STORAGE_KEY = 'focus_timer_presets_v1';
+
+interface FocusPreset {
+  value: number;
+  unit: 'm' | 'h';
+}
+
+const DEFAULT_PRESETS: FocusPreset[] = [
+  { value: 25, unit: 'm' },
+  { value: 45, unit: 'm' },
+  { value: 60, unit: 'm' },
+];
+
+function presetToMinutes(preset: FocusPreset): number {
+  const raw = preset.unit === 'h' ? preset.value * 60 : preset.value;
+  return Math.max(1, Math.min(480, Math.round(raw)));
+}
+
+function formatPresetDisplayValue(val: number): string {
+  return Number.isInteger(val) ? String(val) : String(Number(val.toFixed(2)));
+}
+
+function loadFocusPresets(): FocusPreset[] {
+  if (typeof window === 'undefined') return DEFAULT_PRESETS;
+  try {
+    const raw = window.localStorage.getItem(PRESET_STORAGE_KEY);
+    if (!raw) return DEFAULT_PRESETS;
+    const parsed = JSON.parse(raw);
+    if (
+      Array.isArray(parsed) &&
+      parsed.length === 3 &&
+      parsed.every(
+        (p) =>
+          p &&
+          typeof p.value === 'number' &&
+          Number.isFinite(p.value) &&
+          p.value > 0 &&
+          (p.unit === 'm' || p.unit === 'h')
+      )
+    ) {
+      return parsed;
+    }
+  } catch {
+    // ignore corrupt storage
+  }
+  return DEFAULT_PRESETS;
+}
+
+function saveFocusPresets(presets: FocusPreset[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(PRESET_STORAGE_KEY, JSON.stringify(presets));
+  } catch {
+    // ignore quota / privacy errors
+  }
+}
 
 function formatClockMs(ms: number): string {
   const totalSec = Math.max(0, Math.floor(ms / 1000));
@@ -118,8 +173,78 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
   const [mode, setMode] = useState<FocusModeType>(() => activeSession?.mode || 'timer');
   const [selectedCategory, setSelectedCategory] = useState<CategoryId>(() => activeSession?.category || 'prod');
   const [label, setLabel] = useState<string>(() => activeSession?.title || '');
+  const [presets, setPresets] = useState<FocusPreset[]>(() => loadFocusPresets());
   const [targetMinutes, setTargetMinutes] = useState<number>(() => activeSession?.targetMinutes || 45);
   const [customMinutesInput, setCustomMinutesInput] = useState<string>(() => String(activeSession?.targetMinutes || 45));
+  const [customDurationUnit, setCustomDurationUnit] = useState<'m' | 'h'>('m');
+  const [selectedPresetIdx, setSelectedPresetIdx] = useState<number | null>(() => {
+    const initial = activeSession?.targetMinutes || 45;
+    const idx = loadFocusPresets().findIndex((p) => presetToMinutes(p) === initial);
+    return idx >= 0 ? idx : null;
+  });
+  const [editingPresetIdx, setEditingPresetIdx] = useState<number | null>(null);
+  const [presetDraftValue, setPresetDraftValue] = useState<string>('');
+  const [presetDraftUnit, setPresetDraftUnit] = useState<'m' | 'h'>('m');
+  const presetPopoverRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (editingPresetIdx === null) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (presetPopoverRef.current && !presetPopoverRef.current.contains(e.target as Node)) {
+        setEditingPresetIdx(null);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setEditingPresetIdx(null);
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [editingPresetIdx]);
+
+  const applyCustomDuration = (rawValue: string, unit: 'm' | 'h') => {
+    const parsed = parseFloat(rawValue);
+    if (!Number.isFinite(parsed) || parsed <= 0) return;
+    const mins = Math.max(1, Math.min(480, Math.round(unit === 'h' ? parsed * 60 : parsed)));
+    setTargetMinutes(mins);
+    setSelectedPresetIdx(null);
+  };
+
+  const handleToggleCustomUnit = () => {
+    const nextUnit: 'm' | 'h' = customDurationUnit === 'm' ? 'h' : 'm';
+    const currentParsed = parseFloat(customMinutesInput);
+    const currentMins =
+      Number.isFinite(currentParsed) && currentParsed > 0
+        ? Math.max(1, Math.min(480, customDurationUnit === 'h' ? currentParsed * 60 : currentParsed))
+        : targetMinutes;
+    const converted = nextUnit === 'h' ? currentMins / 60 : Math.round(currentMins);
+    setCustomDurationUnit(nextUnit);
+    setCustomMinutesInput(formatPresetDisplayValue(converted));
+  };
+
+  const handleCommitPresetEdit = () => {
+    if (editingPresetIdx === null) return;
+    const parsed = parseFloat(presetDraftValue);
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      setEditingPresetIdx(null);
+      return;
+    }
+    const maxVal = presetDraftUnit === 'h' ? 8 : 480;
+    const clampedVal = Number(Math.max(presetDraftUnit === 'h' ? 0.02 : 1, Math.min(maxVal, parsed)).toFixed(2));
+    const nextPreset: FocusPreset = { value: clampedVal, unit: presetDraftUnit };
+    const nextMins = presetToMinutes(nextPreset);
+    const nextPresets = presets.map((p, i) => (i === editingPresetIdx ? nextPreset : p));
+    setPresets(nextPresets);
+    saveFocusPresets(nextPresets);
+    setTargetMinutes(nextMins);
+    setCustomDurationUnit(nextPreset.unit);
+    setCustomMinutesInput(formatPresetDisplayValue(nextPreset.value));
+    setSelectedPresetIdx(editingPresetIdx);
+    setEditingPresetIdx(null);
+  };
   const [linkedTask, setLinkedTask] = useState<{ id: string; date: string } | null>(() =>
     activeSession?.linkedTaskId && activeSession?.linkedTaskDate
       ? { id: activeSession.linkedTaskId, date: activeSession.linkedTaskDate }
@@ -1162,43 +1287,137 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
             </div>
           </div>
 
-          {/* Timer Presets (only in Timer mode when idle) */}
+          {/* Timer Presets (only in Timer mode when idle; tap active preset again to edit) */}
           {mode === 'timer' && !activeSession && (
             <div className="flex items-center justify-center gap-2 flex-wrap">
-              {PRESET_MINUTES.map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => {
-                    setTargetMinutes(m);
-                    setCustomMinutesInput(String(m));
-                  }}
-                  className={`px-3 py-1 rounded-full text-xs font-mono font-semibold border transition-all ${
-                    targetMinutes === m
-                      ? 'focus-choice'
-                      : 'border-[var(--border-paper)] text-ink-secondary hover:text-ink-primary'
-                  }`}
-                >
-                  {m}m
-                </button>
-              ))}
-              <div className="flex items-center gap-1">
+              {presets.map((preset, idx) => {
+                const presetMins = presetToMinutes(preset);
+                const isSelected = selectedPresetIdx === idx || (selectedPresetIdx === null && targetMinutes === presetMins);
+                const isEditing = editingPresetIdx === idx;
+                const alignClass = idx === 0 ? 'left-0' : idx === 2 ? 'right-0' : 'left-1/2 -translate-x-1/2';
+
+                return (
+                  <div key={idx} className="relative flex-shrink-0" ref={isEditing ? presetPopoverRef : undefined}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (isSelected) {
+                          if (isEditing) {
+                            setEditingPresetIdx(null);
+                          } else {
+                            setPresetDraftValue(formatPresetDisplayValue(preset.value));
+                            setPresetDraftUnit(preset.unit);
+                            setEditingPresetIdx(idx);
+                          }
+                          return;
+                        }
+                        setSelectedPresetIdx(idx);
+                        setTargetMinutes(presetMins);
+                        setCustomDurationUnit(preset.unit);
+                        setCustomMinutesInput(formatPresetDisplayValue(preset.value));
+                        setEditingPresetIdx(null);
+                      }}
+                      title={isSelected ? 'Tap again to customize preset' : `Set ${formatPresetDisplayValue(preset.value)}${preset.unit}`}
+                      className={`px-3 py-1 rounded-full text-xs font-mono font-semibold border transition-all whitespace-nowrap ${
+                        isSelected
+                          ? 'focus-choice'
+                          : 'border-[var(--border-paper)] text-ink-secondary hover:text-ink-primary'
+                      }`}
+                    >
+                      {formatPresetDisplayValue(preset.value)}{preset.unit}
+                    </button>
+
+                    {isEditing && (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          handleCommitPresetEdit();
+                        }}
+                        className={`absolute top-full ${alignClass} mt-1.5 z-50 flex items-center gap-1 p-1.5 rounded-xl bg-paper-card border border-[var(--border-paper)] shadow-xl whitespace-nowrap`}
+                      >
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          step="any"
+                          min={presetDraftUnit === 'h' ? 0.1 : 1}
+                          max={presetDraftUnit === 'h' ? 8 : 480}
+                          autoFocus
+                          value={presetDraftValue}
+                          onChange={(e) => setPresetDraftValue(e.target.value)}
+                          aria-label={`Preset ${idx + 1} duration`}
+                          className="w-14 px-1.5 py-1 text-xs font-mono text-center rounded-lg border border-[var(--border-paper)] bg-transparent text-ink-primary focus:outline-none focus:ring-2 focus:ring-[var(--focus-edge)]"
+                        />
+                        <div className="inline-flex rounded-lg border border-[var(--border-paper)] overflow-hidden">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (presetDraftUnit === 'm') return;
+                              const n = parseFloat(presetDraftValue);
+                              if (Number.isFinite(n) && n > 0) {
+                                setPresetDraftValue(String(Math.max(1, Math.min(480, Math.round(n * 60)))));
+                              }
+                              setPresetDraftUnit('m');
+                            }}
+                            className={`px-1.5 py-1 text-[11px] font-mono font-semibold transition-colors ${
+                              presetDraftUnit === 'm' ? 'focus-choice' : 'text-ink-secondary hover:text-ink-primary'
+                            }`}
+                          >
+                            m
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (presetDraftUnit === 'h') return;
+                              const n = parseFloat(presetDraftValue);
+                              if (Number.isFinite(n) && n > 0) {
+                                setPresetDraftValue(formatPresetDisplayValue(Math.min(8, n / 60)));
+                              }
+                              setPresetDraftUnit('h');
+                            }}
+                            className={`px-1.5 py-1 text-[11px] font-mono font-semibold border-l border-[var(--border-paper)] transition-colors ${
+                              presetDraftUnit === 'h' ? 'focus-choice' : 'text-ink-secondary hover:text-ink-primary'
+                            }`}
+                          >
+                            h
+                          </button>
+                        </div>
+                        <button
+                          type="submit"
+                          aria-label="Save preset"
+                          className="p-1 rounded-lg focus-submit hover:opacity-90 active:scale-95 transition-all"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                        </button>
+                      </form>
+                    )}
+                  </div>
+                );
+              })}
+              <div className="inline-flex items-center rounded-lg border border-[var(--border-paper)] overflow-hidden">
                 <input
                   type="number"
-                  min={1}
-                  max={480}
+                  inputMode="decimal"
+                  step="any"
+                  min={customDurationUnit === 'h' ? 0.1 : 1}
+                  max={customDurationUnit === 'h' ? 8 : 480}
                   value={customMinutesInput}
                   onChange={(e) => {
-                    setCustomMinutesInput(e.target.value);
-                    const n = parseInt(e.target.value, 10);
-                    if (!isNaN(n) && n >= 1 && n <= 480) {
-                      setTargetMinutes(n);
-                    }
+                    const v = e.target.value;
+                    setCustomMinutesInput(v);
+                    applyCustomDuration(v, customDurationUnit);
                   }}
-                  className="w-16 px-2 py-1 text-xs font-mono rounded-lg border border-[var(--border-paper)] bg-transparent text-ink-primary text-center focus:outline-none focus:ring-2 focus:ring-[var(--focus-edge)]"
-                  aria-label="Custom focus minutes"
+                  className="w-12 px-1.5 py-1 text-xs font-mono bg-transparent text-ink-primary text-center focus:outline-none focus:ring-2 focus:ring-[var(--focus-edge)]"
+                  aria-label={customDurationUnit === 'h' ? 'Custom focus hours' : 'Custom focus minutes'}
                 />
-                <span className="text-xs font-mono text-ink-secondary">m</span>
+                <button
+                  type="button"
+                  onClick={handleToggleCustomUnit}
+                  title="Switch between minutes and hours"
+                  aria-label="Toggle duration unit"
+                  className="px-1.5 py-1 text-xs font-mono font-semibold text-ink-secondary hover:text-ink-primary border-l border-[var(--border-paper)] bg-paper-inset transition-colors"
+                >
+                  {customDurationUnit}
+                </button>
               </div>
             </div>
           )}
