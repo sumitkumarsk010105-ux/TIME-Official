@@ -159,7 +159,7 @@ export const WeeklyRecurringTasks: React.FC<WeeklyRecurringTasksProps> = ({
             return (
               <div
                 key={task.id}
-                className="p-2.5 rounded-xl border border-[var(--border-paper)] bg-paper-inset hover:border-[var(--border-paper-strong)] hover:bg-paper-hover space-y-2 group shadow-[0_1px_3px_rgba(0,0,0,0.03)] transition-all"
+                className="p-2.5 xl:p-1.5 rounded-xl border border-[var(--border-paper)] bg-paper-inset hover:border-[var(--border-paper-strong)] hover:bg-paper-hover space-y-2 xl:space-y-1 group shadow-[0_1px_3px_rgba(0,0,0,0.03)] transition-all"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0 flex-1">
@@ -192,7 +192,7 @@ export const WeeklyRecurringTasks: React.FC<WeeklyRecurringTasksProps> = ({
                 </div>
 
                 {/* Per-day pills: ONLY SELECTED TARGET DAYS ARE ALLOWED TO BE MARKED COMPLETE */}
-                <div className="flex gap-1.5 pt-1">
+                <div className="flex gap-1.5 pt-1 xl:pt-0">
                   {DAY_LABELS.map((dayLabel, idx) => {
                     const isTargetDay = task.targetDays?.includes(idx);
                     const isDone = task.completedDays?.includes(idx);
@@ -215,7 +215,7 @@ export const WeeklyRecurringTasks: React.FC<WeeklyRecurringTasksProps> = ({
                           else playCompleteSound();
                           onToggleDayCompleted(task.id, idx);
                         }}
-                        className={`flex-1 py-2 xl:py-1.5 xl:flex-row xl:justify-center text-xs font-sans font-bold rounded-lg border transition-all flex flex-col items-center gap-1 ${
+                        className={`flex-1 py-2 xl:py-1 xl:flex-row xl:justify-center text-xs font-sans font-bold rounded-lg border transition-all flex flex-col items-center gap-1 ${
                           isDone
                             ? 'bg-[#0284C7] text-white border-[#0284C7] shadow-sm font-bold cursor-pointer'
                             : isTargetDay

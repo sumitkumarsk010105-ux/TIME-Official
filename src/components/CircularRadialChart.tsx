@@ -369,7 +369,7 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
       </div>
 
       {/* Main Dial Viewport: Seamless Left Ruled Habit Lines Connected to Concentric Open-Arc */}
-      <div className="relative w-full aspect-[4/2.95] xl:aspect-[62/53] max-w-[680px] mx-auto flex items-center justify-center p-0.5 xl:my-auto">
+      <div className="dial-viewport relative w-full aspect-[4/2.95] xl:aspect-[62/53] max-w-[680px] mx-auto flex items-center justify-center p-0.5 xl:my-auto">
         <svg
           viewBox="-300 -265 620 530"
           className="w-full h-full select-none"

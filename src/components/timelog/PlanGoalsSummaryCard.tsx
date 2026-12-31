@@ -98,7 +98,7 @@ export const PlanGoalsSummaryCard: React.FC<PlanGoalsSummaryCardProps> = React.m
   ];
 
   return (
-    <section className="paper-card w-full min-w-0 overflow-hidden rounded-2xl p-3 sm:p-4 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-3 text-ink-primary">
+    <section className="plans-summary paper-card w-full min-w-0 overflow-hidden rounded-2xl p-3 sm:p-4 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-3 text-ink-primary">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div className="min-w-0">
           <h3 className="font-serif text-lg sm:text-xl font-bold tabular-nums text-ink-primary flex items-center gap-2">
@@ -187,7 +187,7 @@ export const PlanGoalsSummaryCard: React.FC<PlanGoalsSummaryCardProps> = React.m
       </div>
 
       {/* Priority Completion Breakdown */}
-      <div className="space-y-2">
+      <div className="priority-summary space-y-2">
         <p className="text-[10px] xl:text-[11px] font-mono uppercase tracking-wider font-semibold text-ink-secondary">
           Completion by Priority
         </p>
@@ -196,7 +196,7 @@ export const PlanGoalsSummaryCard: React.FC<PlanGoalsSummaryCardProps> = React.m
           const pct = item.total > 0 ? Math.round((item.done / item.total) * 100) : 0;
           return (
             <div key={row.key} className="space-y-1">
-              <div className="flex items-center justify-between text-xs font-sans">
+              <div className="priority-label flex items-center justify-between text-xs font-sans">
                 <span className="inline-flex items-center gap-2 text-ink-primary font-medium">
                   <span className={`w-2 h-2 rounded-full ${row.dotClass}`} />
                   {row.label}

@@ -235,9 +235,9 @@ export const Header: React.FC<HeaderProps> = ({
     <header className="no-print sticky top-2 z-40 mx-auto w-[calc(100%-1rem)] max-w-7xl xl:w-[calc(100%-2rem)] xl:max-w-[1408px] rounded-2xl border border-[var(--border-paper)] bg-[color-mix(in_srgb,var(--card-paper)_86%,transparent)] backdrop-blur-xl transition-all duration-200 shadow-[0_6px_24px_-6px_rgba(15,23,42,0.08)] dark:shadow-[0_8px_28px_-6px_rgba(0,0,0,0.55)]">
       {/* ================= DESKTOP HEADER (md and above) ================= */}
       <div
-        className="hidden md:flex flex-wrap lg:flex-nowrap px-3 xl:px-5 py-2 lg:py-0 lg:h-16 xl:h-14 items-center justify-between gap-2 xl:gap-4"
+        className="app-desktop-nav hidden md:flex flex-wrap lg:flex-nowrap px-3 xl:px-3 py-2 lg:py-0 lg:h-16 xl:h-12 items-center justify-between gap-2 xl:gap-2.5"
         onKeyDown={(event) => {
-          if (event.key !== 'Escape' || !window.matchMedia('(min-width: 1280px)').matches) return;
+          if (event.key !== 'Escape' || !window.matchMedia('(min-width: 1080px)').matches) return;
           if (!isDarkMenuOpen && !isLightMenuOpen && !isProfileMenuOpen) return;
           event.currentTarget.querySelector<HTMLButtonElement>('button[aria-expanded="true"]')?.focus();
           setIsDarkMenuOpen(false);
@@ -246,18 +246,18 @@ export const Header: React.FC<HeaderProps> = ({
         }}
       >
         {/* Left: Brand Identity & Precision App Switcher */}
-        <div className="flex items-center gap-2.5 xl:gap-4 flex-shrink-0">
+        <div className="flex items-center gap-2.5 xl:gap-2.5 flex-shrink-0">
           <div className="flex items-center gap-2 xl:gap-3">
             {/* TIME Brand Logo */}
-            <div className="h-9 w-9 xl:h-10 xl:w-10 flex items-center justify-center flex-shrink-0">
+            <div className="h-9 w-9 xl:h-9 xl:w-9 flex items-center justify-center flex-shrink-0">
               <TimeLogo
-                className="h-8 w-8 xl:h-9 xl:w-9 text-[var(--ink-primary)]"
+                className="h-8 w-8 xl:h-8 xl:w-8 text-[var(--ink-primary)]"
                 label="TIME Logo"
               />
             </div>
 
             <div>
-              <span className="font-serif font-black text-xl xl:text-[26px] tracking-[0.12em] xl:tracking-[0.18em] brand-wordmark block leading-none">
+              <span className="font-serif font-black text-xl xl:text-[22px] tracking-[0.12em] xl:tracking-[0.18em] brand-wordmark block leading-none">
                 TIME
               </span>
             </div>
@@ -269,7 +269,7 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               onClick={() => onSwitchAppMode('radial')}
               aria-pressed={appMode === 'radial'}
-              className={`flex items-center gap-1.5 px-2.5 xl:px-3 py-1 xl:py-1.5 rounded-full text-[11px] xl:text-xs font-sans whitespace-nowrap transition-all ${
+              className={`flex items-center gap-1.5 px-2.5 xl:px-2.5 py-1 xl:py-1.5 rounded-full text-[11px] xl:text-xs font-sans whitespace-nowrap transition-all ${
                 appMode === 'radial'
                   ? 'bg-[var(--gold-paper)] text-ink-primary shadow-sm border border-[var(--gold-border)] font-semibold'
                   : 'text-ink-secondary hover:text-ink-primary font-medium'
@@ -283,7 +283,7 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               onClick={() => onSwitchAppMode('flow')}
               aria-pressed={appMode === 'flow'}
-              className={`flex items-center gap-1.5 px-2.5 xl:px-3 py-1 xl:py-1.5 rounded-full text-[11px] xl:text-xs font-sans whitespace-nowrap transition-all ${
+              className={`flex items-center gap-1.5 px-2.5 xl:px-2.5 py-1 xl:py-1.5 rounded-full text-[11px] xl:text-xs font-sans whitespace-nowrap transition-all ${
                 appMode === 'flow'
                   ? 'focus-nav-active shadow-sm border font-semibold'
                   : 'text-ink-muted hover:text-ink-primary font-medium'
@@ -297,7 +297,7 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               onClick={() => onSwitchAppMode('analytics')}
               aria-pressed={appMode === 'analytics'}
-              className={`flex items-center gap-1.5 px-2.5 xl:px-3 py-1 xl:py-1.5 rounded-full text-[11px] xl:text-xs font-sans whitespace-nowrap transition-all ${
+              className={`flex items-center gap-1.5 px-2.5 xl:px-2.5 py-1 xl:py-1.5 rounded-full text-[11px] xl:text-xs font-sans whitespace-nowrap transition-all ${
                 appMode === 'analytics'
                   ? 'analytics-nav-active shadow-sm border font-semibold'
                   : 'text-ink-muted hover:text-ink-primary font-medium'
@@ -311,7 +311,7 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Center: Chronometer Month Navigator or Sub-Tabs */}
         {appMode === 'radial' ? (
-          <div className="flex items-center gap-0.5 xl:gap-1.5 px-2 xl:px-3 py-1 rounded-full bg-paper-inset border border-[var(--border-paper)] flex-shrink-0">
+          <div className="app-month-nav flex items-center gap-0.5 xl:gap-1.5 px-2 xl:px-2 py-1 rounded-full bg-paper-inset border border-[var(--border-paper)] flex-shrink-0">
             <button
               type="button"
               onClick={handlePrevMonth}
@@ -325,7 +325,7 @@ export const Header: React.FC<HeaderProps> = ({
               <select
                 value={currentMonthIndex}
                 onChange={(e) => onChangeMonth(currentYear, parseInt(e.target.value, 10))}
-                className="bg-transparent font-serif font-bold text-xs xl:text-base text-ink-primary cursor-pointer focus:outline-none"
+                className="bg-transparent font-serif font-bold text-xs xl:text-sm text-ink-primary cursor-pointer focus:outline-none"
               >
                 {MONTH_NAMES.map((name, idx) => (
                   <option key={name} value={idx} className="bg-paper-card text-ink-primary font-serif">

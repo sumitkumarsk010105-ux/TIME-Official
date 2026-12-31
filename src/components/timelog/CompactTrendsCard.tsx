@@ -85,11 +85,13 @@ function fmtScaleMax(mins: number, isHourly: boolean): string {
 }
 
 /** Choose balanced slots-per-block based on range and measured track pixel width */
-function computeSlotsPerBlock(total: number, trackWidth: number, isHourly: boolean): number {
+function computeSlotsPerBlock(total: number, trackWidth: number, isHourly: boolean, wide = false): number {
   if (total <= 0) return 1;
   // Sized so 15 two-digit columns fit cleanly on standard phones (~360px+); dynamically reduces on narrower screens (e.g. 320px)
   const minSlotPx = isHourly ? 17 : 16;
   const maxFit = Math.max(4, Math.floor(Math.max(160, trackWidth) / minSlotPx));
+
+  if (wide) return Math.ceil(total / Math.ceil(total / maxFit));
 
   // Default wrapping preferences
   let preferred: number;
@@ -143,11 +145,12 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
   useEffect(() => {
     const el = trackMeasureRef.current;
     if (!el) return;
+    const desktop = window.matchMedia("(min-width: 1080px)");
     let rafId: number | null = null;
     const measure = () => {
       const w = el.getBoundingClientRect().width;
       if (w <= 0) return;
-      const next = computeSlotsPerBlock(totalCount, w, isHourly);
+      const next = computeSlotsPerBlock(totalCount, w, isHourly, desktop.matches);
       setSlotsPerBlock((prev) => (prev === next ? prev : next));
     };
     const schedule = () => {
@@ -167,9 +170,11 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
     }
     const ro = new ResizeObserver(schedule);
     ro.observe(el);
+    desktop.addEventListener("change", schedule);
     return () => {
       if (rafId !== null) window.cancelAnimationFrame(rafId);
       ro.disconnect();
+      desktop.removeEventListener("change", schedule);
     };
   }, [totalCount, isHourly]);
 
@@ -306,7 +311,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
   const gridTemplate = `repeat(${slotsPerBlock}, minmax(0, 1fr))`;
 
   return (
-    <section className="paper-card w-full min-w-0 rounded-2xl p-2 sm:p-4 xl:py-3 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-2.5 text-ink-primary">
+    <section className="trends-card paper-card w-full min-w-0 rounded-2xl p-2 sm:p-4 xl:py-3 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-2.5 text-ink-primary">
       {/* Compact Header Strip: Common Scale + Averages */}
       <div className="flex items-center justify-between flex-wrap gap-x-3 gap-y-1 text-[9.5px] sm:text-[10px] xl:text-[11px] font-mono text-ink-secondary">
         <span>Scale: 0 – {fmtScaleMax(sharedMax, isHourly)}</span>
@@ -327,7 +332,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
       </div>
 
       {/* Wrapped Chronological Chart Blocks inside ONE unified card */}
-      <div className="space-y-3 select-none">
+      <div className="space-y-3 xl:space-y-2 select-none">
         {blocks.map((block, bIdx) => {
           const activeLocalIdx =
             activeIdx >= block.start && activeIdx < block.start + block.items.length
@@ -358,7 +363,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
                     return (
                       <div
                         key={`lbl-${bIdx}-${catId}`}
-                        className="h-7 sm:h-8 flex items-center gap-1 min-w-0"
+                        className="h-7 sm:h-8 xl:h-6 flex items-center gap-1 min-w-0"
                       >
                         <span
                           className="w-1.5 h-1.5 rounded-full flex-shrink-0"
@@ -493,7 +498,7 @@ export const CompactTrendsCard: React.FC<CompactTrendsCardProps> = React.memo(({
                       return (
                         <div
                           key={`trk-${bIdx}-${catId}`}
-                          className="relative h-7 sm:h-8 w-full border-b border-[var(--chart-grid)] grid items-end z-10"
+                          className="relative h-7 sm:h-8 xl:h-6 w-full border-b border-[var(--chart-grid)] grid items-end z-10"
                           style={{ gridTemplateColumns: gridTemplate }}
                         >
                           {/* Optional Target Dashed Line */}

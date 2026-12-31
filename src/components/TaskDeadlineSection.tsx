@@ -124,7 +124,7 @@ export const TaskDeadlineSection: React.FC<TaskDeadlineSectionProps> = ({
             return (
               <div
                 key={item.id}
-                className="group flex items-center justify-between p-2.5 rounded-xl border border-[var(--border-paper)] bg-paper-inset hover:border-[var(--border-paper-strong)] hover:bg-paper-hover transition-all shadow-sm"
+                className="group flex items-center justify-between p-2.5 xl:py-1.5 rounded-xl border border-[var(--border-paper)] bg-paper-inset hover:border-[var(--border-paper-strong)] hover:bg-paper-hover transition-all shadow-sm"
               >
                 <div
                   className="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer pr-2"

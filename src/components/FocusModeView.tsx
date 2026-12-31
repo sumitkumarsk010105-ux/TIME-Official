@@ -822,7 +822,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
         {/* Right Column: Card 2 (Daily Plan) + Card 3 (Compact Focus Calculator) */}
         <div className="lg:col-span-7 space-y-5 xl:space-y-3 min-w-0">
           {/* CARD 2: Daily To-Do List | Goals (Days / Months / Years) */}
-          <section className="paper-card rounded-2xl p-5 xl:p-4 xl:space-y-3 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-4 min-w-0">
+          <section className="focus-panel paper-card rounded-2xl p-5 xl:p-4 xl:space-y-3 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-4 min-w-0">
             {/* Switcher: To-Do List vs Goals */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <div className="inline-flex p-1 rounded-xl bg-paper-inset border border-[var(--border-paper)] self-start">
@@ -967,12 +967,12 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                     No to-do items for {planDate === todayStr ? 'today' : planDate === tomorrowStr ? 'tomorrow' : formatToDDMMYYYY(planDate)} yet.
                   </div>
                 ) : (
-                  <div className="space-y-2 max-h-72 overflow-y-auto pr-0.5">
+                  <div className="focus-list space-y-2 max-h-72 overflow-y-auto pr-0.5">
                     {currentPlanTasks.map((task) => {
                       return (
                         <div
                           key={task.id}
-                          className={`flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl border transition-all ${
+                          className={`flex items-center justify-between gap-2.5 px-3 py-2.5 xl:py-1.5 rounded-xl border transition-all ${
                             task.completed
                               ? 'border-[var(--border-paper)] opacity-60 bg-paper-inset'
                               : 'border-[var(--border-paper)] hover:border-amber-500/40'
@@ -1139,7 +1139,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                     No goals set yet. Add a target like &ldquo;Finish DSA in 30 days&rdquo; or &ldquo;Placement prep in 6 months&rdquo;.
                   </div>
                 ) : (
-                  <div className="space-y-2.5 max-h-72 overflow-y-auto pr-0.5">
+                  <div className="focus-list space-y-2.5 max-h-72 overflow-y-auto pr-0.5">
                     {goals.map((goal) => {
                       const daysLeft = computeDaysRemaining(goal.targetDate, todayStr);
                       const countdownText = goal.completed
@@ -1247,7 +1247,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
           </section>
 
           {/* CARD 3: Compact Focus Calculator */}
-          <section className="paper-card rounded-2xl p-5 xl:p-4 xl:space-y-3 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-4 min-w-0">
+          <section className="focus-panel paper-card rounded-2xl p-5 xl:p-4 xl:space-y-3 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-4 min-w-0">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <h3 className="font-serif text-lg font-bold text-ink-primary flex items-center gap-2">
                 <Calculator className="h-7 w-7 rounded-lg bg-[var(--focus-sky)] p-1.5 text-[var(--focus-ink)]" aria-hidden="true" />
@@ -1261,7 +1261,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
             </div>
 
             <div className="grid grid-cols-3 gap-1.5 sm:gap-2.5">
-              <div className="min-w-0 p-2 sm:p-3 rounded-xl border border-[var(--focus-edge)] bg-[var(--focus-sky)]">
+              <div className="focus-calculator-tile min-w-0 p-2 sm:p-3 rounded-xl border border-[var(--focus-edge)] bg-[var(--focus-sky)]">
                 <p className="text-[10px] font-mono uppercase tracking-wider text-ink-secondary">
                   Focused Today
                 </p>
@@ -1273,7 +1273,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                 </p>
               </div>
 
-              <div className="min-w-0 p-2 sm:p-3 rounded-xl border border-[var(--focus-edge)] bg-[var(--focus-sky)]">
+              <div className="focus-calculator-tile min-w-0 p-2 sm:p-3 rounded-xl border border-[var(--focus-edge)] bg-[var(--focus-sky)]">
                 <p className="text-[10px] font-mono uppercase tracking-wider text-ink-secondary">
                   Target Left
                 </p>
@@ -1287,7 +1287,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                 </p>
               </div>
 
-              <div className="min-w-0 p-2 sm:p-3 rounded-xl border border-[var(--focus-edge)] bg-[var(--focus-sky)]">
+              <div className="focus-calculator-tile min-w-0 p-2 sm:p-3 rounded-xl border border-[var(--focus-edge)] bg-[var(--focus-sky)]">
                 <p className="text-[10px] font-mono uppercase tracking-wider text-ink-secondary">
                   Done By
                 </p>

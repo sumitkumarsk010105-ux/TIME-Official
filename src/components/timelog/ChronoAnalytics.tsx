@@ -378,7 +378,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
   );
 
   return (
-    <div className="space-y-3.5 sm:space-y-4 xl:space-y-3 w-full min-w-0 overflow-x-hidden">
+    <div className="analytics-layout space-y-3.5 sm:space-y-4 xl:space-y-3 w-full min-w-0 overflow-x-hidden">
       {/* Top Header Toolbar */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pb-2.5 border-b border-[var(--border-paper)]">
         <div className="flex-shrink-0">
@@ -428,7 +428,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
             return (
               <div
                 key={spec.key}
-                className={`px-2.5 py-2 rounded-xl border ${spec.cardClass} flex items-center justify-between gap-2 min-w-0`}
+                className={`daily-overview-category px-2.5 py-2 rounded-xl border ${spec.cardClass} flex items-center justify-between gap-2 min-w-0`}
               >
                 <div className="min-w-0 leading-tight">
                   <div className="flex items-center gap-1.5 min-w-0">
@@ -458,8 +458,8 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
       </section>
 
       {/* ================= 2. TRENDS (Full Width, Wrapped Multi-Track Bars) ================= */}
-      <div className="space-y-2">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div className="analytics-trends space-y-2">
+        <div className="analytics-controls flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-baseline gap-2 min-w-0">
             <h3 className="font-serif text-base sm:text-lg font-bold text-ink-primary flex items-center gap-1.5 flex-shrink-0">
               <TrendingUp className="w-4 h-4 text-emerald-500" />
@@ -639,7 +639,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
       </div>
 
       {/* ================= 3. CONSISTENCY & 4. PLANS & GOALS (Side by Side on Laptop, Stacked on Mobile) ================= */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 xl:gap-3 items-start">
+      <div className="analytics-summary grid grid-cols-1 lg:grid-cols-2 gap-3.5 xl:gap-3 items-start">
         <ConsistencyHeatmap currentDate={currentDate} activities={activities} />
         <PlanGoalsSummaryCard dailyPlans={dailyPlans} goals={goals} />
       </div>

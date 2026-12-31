@@ -29,7 +29,8 @@ interface TimelineViewProps {
 
 const PIXELS_PER_MINUTE = 0.65; // Crisp 12h column scale: 1 hour = 39px, 12h height = 468px (fits on 1 screen)
 const HALF_MINUTES = 720;
-const HALF_HEIGHT = HALF_MINUTES * PIXELS_PER_MINUTE; // 468px
+const HALF_HEIGHT = HALF_MINUTES * PIXELS_PER_MINUTE;
+const timelinePosition = (minutes: number) => `${(minutes / HALF_MINUTES) * 100}%`;
 
 export const TimelineView = React.memo<TimelineViewProps>(({
   currentDate,
@@ -100,7 +101,7 @@ export const TimelineView = React.memo<TimelineViewProps>(({
     if (!el) return halfStart;
     const rect = el.getBoundingClientRect();
     const relativeY = clientY - rect.top;
-    const snapped = snapTo15(halfStart + relativeY / PIXELS_PER_MINUTE);
+    const snapped = snapTo15(halfStart + relativeY * HALF_MINUTES / rect.height);
     return Math.max(halfStart, Math.min(halfStart + HALF_MINUTES, snapped));
   };
 
@@ -287,7 +288,7 @@ export const TimelineView = React.memo<TimelineViewProps>(({
 
   return (
     <div
-      className="paper-card bg-paper-card rounded-2xl border border-[var(--border-paper)] shadow-sm flex flex-col overflow-hidden select-none"
+      className="diary-card paper-card bg-paper-card rounded-2xl border border-[var(--border-paper)] shadow-sm flex flex-col overflow-hidden select-none"
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
     >
@@ -461,7 +462,7 @@ export const TimelineView = React.memo<TimelineViewProps>(({
                   {/* Hour Labels Left Column (12h slice) */}
                   <div
                     className="w-14 sm:w-16 flex-shrink-0 relative select-none pr-1.5 sm:pr-2"
-                    style={{ height: `${HALF_HEIGHT}px` }}
+                    style={{ height: `var(--diary-lane-height, ${HALF_HEIGHT}px)` }}
                   >
                     {Array.from({ length: 13 }, (_, hOffset) => {
                       const h = hourStart + hOffset;
@@ -470,7 +471,7 @@ export const TimelineView = React.memo<TimelineViewProps>(({
                         <div
                           key={`hour-${h}`}
                           className="absolute right-1 font-mono text-[11px] font-semibold text-ink-muted tabular-nums -translate-y-1/2"
-                          style={{ top: `${(minute - halfStart) * PIXELS_PER_MINUTE}px` }}
+                          style={{ top: timelinePosition(minute - halfStart) }}
                         >
                           {minuteToTimeString(minute, timeFormat)}
                         </div>
@@ -483,23 +484,23 @@ export const TimelineView = React.memo<TimelineViewProps>(({
                     ref={refObj}
                     onPointerDown={(e) => handleTimelinePointerDown(e, halfStart)}
                     className={`flex-1 relative border-l border-[var(--border-paper)] cursor-crosshair ${dragState ? 'touch-none' : 'touch-pan-y'}`}
-                    style={{ height: `${HALF_HEIGHT}px` }}
+                    style={{ height: `var(--diary-lane-height, ${HALF_HEIGHT}px)` }}
                   >
                     {/* Ruled Hour Lines & 30m grid marks */}
                     {Array.from({ length: 13 }, (_, hOffset) => {
                       const h = hourStart + hOffset;
                       const minute = h * 60;
-                      const topPos = (minute - halfStart) * PIXELS_PER_MINUTE;
+                      const minuteOffset = minute - halfStart;
                       return (
                         <React.Fragment key={`grid-${h}`}>
                           <div
                             className="absolute left-0 right-0 border-b border-[var(--border-paper)] pointer-events-none"
-                            style={{ top: `${topPos}px` }}
+                            style={{ top: timelinePosition(minuteOffset) }}
                           />
                           {hOffset < 12 && (
                             <div
                               className="absolute left-0 right-0 border-b border-[var(--chart-grid)] border-dashed pointer-events-none"
-                              style={{ top: `${topPos + 30 * PIXELS_PER_MINUTE}px` }}
+                              style={{ top: timelinePosition(minuteOffset + 30) }}
                             />
                           )}
                         </React.Fragment>
@@ -525,8 +526,8 @@ export const TimelineView = React.memo<TimelineViewProps>(({
                             onOpenCreate(segStart, segEnd);
                           }}
                           style={{
-                            top: `${(segStart - halfStart) * PIXELS_PER_MINUTE}px`,
-                            height: `${gapHeight}px`,
+                            top: timelinePosition(segStart - halfStart),
+                            height: timelinePosition(segEnd - segStart),
                           }}
                           className="absolute left-1.5 right-1.5 rounded-lg border border-transparent hover:border-dashed hover:border-sky-500/40 hover:bg-sky-500/[0.04] transition-all flex items-center justify-center px-2.5 cursor-pointer group"
                         >
@@ -555,12 +556,6 @@ export const TimelineView = React.memo<TimelineViewProps>(({
                       const segEnd = Math.min(displayEnd, halfEnd);
                       if (segEnd <= segStart) return null;
 
-                      const topPx = (segStart - halfStart) * PIXELS_PER_MINUTE;
-                      const heightPx = Math.max(
-                        24,
-                        (segEnd - segStart) * PIXELS_PER_MINUTE
-                      );
-
                       const cat = CATEGORIES[act.category] || CATEGORIES.prod;
                       const categoryMark = `var(--category-${cat.id}-mark)`;
 
@@ -576,8 +571,8 @@ export const TimelineView = React.memo<TimelineViewProps>(({
                             onOpenEdit(act);
                           }}
                           style={{
-                            top: `${topPx}px`,
-                            height: `${heightPx}px`,
+                            top: timelinePosition(segStart - halfStart),
+                            height: `max(24px, ${timelinePosition(segEnd - segStart)})`,
                             backgroundColor: `color-mix(in srgb, ${categoryMark} 14%, var(--card-paper))`,
                             borderColor: categoryMark,
                           }}
@@ -690,8 +685,8 @@ export const TimelineView = React.memo<TimelineViewProps>(({
                       return (
                         <div
                           style={{
-                            top: `${(segStart - halfStart) * PIXELS_PER_MINUTE}px`,
-                            height: `${(segEnd - segStart) * PIXELS_PER_MINUTE}px`,
+                            top: timelinePosition(segStart - halfStart),
+                            height: timelinePosition(segEnd - segStart),
                           }}
                           className="absolute left-1.5 right-1.5 rounded-xl border-2 border-cyan-500 bg-cyan-500/20 pointer-events-none z-20 flex items-center justify-center font-mono text-xs font-bold text-cyan-600 dark:text-cyan-300"
                         >
