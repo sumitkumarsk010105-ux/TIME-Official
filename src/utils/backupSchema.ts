@@ -6,6 +6,8 @@ const PREFERENCES = new Set([
   'chronolog_subjects', 'chronolog_profile', 'quote_voice_pref', 'time_daily_targets',
   'time_daily_targets_prompted', 'time_daily_targets_migrated_v1',
   'time_daily_plans_v1', 'time_long_term_goals_v1',
+  'time_active_focus_session_v1', 'focus_timer_presets_v1',
+  'time_recent_habit_icons_v1', 'time_quote_bag_v1',
 ]);
 
 export interface BrowserBackup {

@@ -670,6 +670,28 @@ export const App: React.FC = () => {
     setIsAddHabitModalOpen(true);
   };
 
+  // Laptop shortcut: Ctrl+H (or Cmd+H on Mac) to open Add Habit modal
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
+      if (e.key.toLowerCase() !== 'h') return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      e.preventDefault();
+      handleOpenAddHabitModal(Math.max(0, chartsData.length - 1));
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [chartsData]);
+
   // Add Habit directly with custom name, start date & optional icon preference
   const handleConfirmAddHabit = (
     name: string,
