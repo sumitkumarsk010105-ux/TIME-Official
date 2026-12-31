@@ -63,32 +63,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }, 450);
   };
 
-  const handleAdminSignIn = async () => {
-    if (!isDesktopLocal) return;
-    setIsLoading(true);
-    setErrorMessage('');
-    const res = await apiLogin('admin', 'admin');
-    setIsLoading(false);
-
-    if (!res.success || !res.user) {
-      setErrorMessage(res.error || 'Local demo login unavailable.');
-      return;
-    }
-
-    const adminUser: UserProfile = res.user;
-
-    try {
-      localStorage.setItem('radial_auth_user', JSON.stringify(adminUser));
-    } catch {
-      // ignore
-    }
-    setSuccessToast('Signed in as Admin with 100% Private Local Sync!');
-    setTimeout(() => {
-      onLoginSuccess(adminUser, res.data);
-      onClose();
-    }, 500);
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
@@ -348,7 +322,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
         {/* Scrollable Form Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-4">
-          {isCloudAvailable ? (
+          {isCloudAvailable && (
             <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25">
               <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
                 <Cloud className="w-4 h-4" />
@@ -357,28 +331,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <p className="text-xs text-ink-secondary mt-1 leading-relaxed">
                 Sign in with the same email or username on your phone, tablet, or laptop to keep your habits and 24h diary automatically in sync.
               </p>
-            </div>
-          ) : (
-            /* Quick Demo/Admin Login button (Local Desktop only) */
-            <div className="p-3.5 rounded-xl bg-gradient-to-r from-sky-500/10 via-sky-500/5 to-cyan-500/10 border border-sky-500/20">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-xs font-semibold text-sky-700 dark:text-sky-400 flex items-center gap-1.5">
-                    <Sparkles className="w-4 h-4 text-sky-500" />
-                    Instant Demo Access
-                  </p>
-                  <p className="text-sm text-ink-muted mt-0.5">
-                    Explore full features, multi-chart cascade & local demo
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleAdminSignIn}
-                  className="px-3 py-1.5 text-xs font-semibold text-white bg-sky-600 hover:bg-sky-500 dark:bg-sky-500 dark:hover:bg-sky-400 dark:text-zinc-950 rounded-lg shadow-sm transition-all active:scale-95 flex-shrink-0"
-                >
-                  1-Click Admin Sign-In
-                </button>
-              </div>
             </div>
           )}
 
