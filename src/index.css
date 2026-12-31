@@ -640,14 +640,8 @@ hr {
   .habits-view:has(.solo-dial) .dial-caption { margin-block: -.25rem; }
   .solo-dial > [id^="dial-card-"] { grid-row: span 2; }
   .solo-dial .mark-rail { align-self: start; }
-  .habits-view:has(.solo-dial) .routine-cards {
-    grid-column: 2;
-    grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
-  }
-  /* Short habit lists leave room for full-width task and routine cards. */
-  .habits-view:has(.short-dial) .routine-cards {
-    grid-template-columns: 1fr;
-  }
+  .habits-view:has(.solo-dial) .routine-cards { grid-column: 2; }
+  .routine-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .routine-cards > .paper-card { min-width: 0; }
   .routine-cards h3 { font-size: 1rem; }
   .routine-cards > .paper-card > div:first-child button {
@@ -749,6 +743,21 @@ hr {
   }
   .diary-card > .diary-lanes { padding-block: .625rem; }
 
+  .focus-secondary-panels {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: .625rem;
+  }
+  .focus-secondary-panels > .focus-panel { margin-block: 0 !important; }
+  .focus-secondary-panels .focus-panel > :first-child { flex-wrap: wrap; }
+  .focus-todo-form { flex-direction: column; gap: .375rem; }
+  .focus-todo-form > div { gap: .375rem; }
+  .focus-secondary-panels .focus-list .truncate,
+  .focus-secondary-panels .focus-calculator-tile .truncate {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
   .focus-timer-card,
   .focus-panel { padding: .75rem; }
   .focus-timer-card > :not([hidden]) ~ :not([hidden]),

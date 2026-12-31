@@ -1699,7 +1699,7 @@ export const App: React.FC = () => {
                       className={`dial-pair grid grid-cols-1 gap-4 xl:gap-3 ${
                         pair.length === 2
                           ? 'xl:grid-cols-[repeat(2,minmax(0,1fr))_clamp(348px,27vw,396px)]'
-                          : pair[0].chartHabits.length < 4 ? 'solo-dial short-dial' : 'solo-dial'
+                          : 'solo-dial'
                       }`}
                     >
                       {pair.map(({ chartHabits, cIdx }) => (
