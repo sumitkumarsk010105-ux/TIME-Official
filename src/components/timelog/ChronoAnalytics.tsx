@@ -459,7 +459,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
       </section>
 
       {/* ================= 2. TRENDS (Full Width, Wrapped Multi-Track Bars) ================= */}
-      <CompactSections label="Analytics sections" options={['Trends', 'Heatmap', 'Plans & Goals']} value={section} onChange={setSection} />
+      <CompactSections label="Analytics sections" options={['Trends', 'Plans & Goals', 'Heatmap']} value={section} onChange={setSection} />
       <div className="analytics-trends space-y-2">
         <div className="analytics-controls flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-baseline gap-2 min-w-0">

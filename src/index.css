@@ -984,7 +984,7 @@ body {
   .analytics-layout > * { margin-top: 0 !important; }
   .analytics-layout > :first-child { padding-bottom: 0; border: none; }
   .stats-title p { display: none; }
-  .analytics-layout .compact-sections { display: grid; grid-template-columns: 1fr 1fr 1.35fr; }
+  .analytics-layout .compact-sections { display: grid; grid-template-columns: 1fr 1.35fr 1fr; }
   .analytics-layout .analytics-summary { display: contents; }
   .analytics-layout[data-section="Trends"] .analytics-summary,
   .analytics-layout:not([data-section="Trends"]) .analytics-trends,
