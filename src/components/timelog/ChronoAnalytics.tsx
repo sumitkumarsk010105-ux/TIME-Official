@@ -157,7 +157,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
   dailyPlans = {},
   goals = [],
 }) => {
-  const [section, setSection] = useState('Trends');
+  const [section, setSection] = useState('Activity');
   const [selectedPreset, setSelectedPreset] = useState<'today' | 7 | 30 | 'custom'>(7);
   const [customStartDate, setCustomStartDate] = useState(() => {
     const d = new Date(`${currentDate}T12:00:00`);
@@ -401,8 +401,8 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
         )}
       </div>
 
-      {/* ================= 1. DAILY OVERVIEW (Full Width, Compact) ================= */}
-      <section className="paper-card rounded-2xl p-3 sm:p-4 xl:py-3 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-2.5">
+      {/* ================= 1. DAILY OVERVIEW (Full Width, Compact; mobile: inside Activity only) ================= */}
+      <section className="daily-overview-card paper-card rounded-2xl p-3 sm:p-4 xl:py-3 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-2.5">
         <div className="flex items-center justify-between flex-wrap gap-1.5">
           <span className="font-sans text-[11px] sm:text-xs font-bold uppercase tracking-wider text-ink-secondary flex items-center gap-1.5">
             <Calendar className="w-3.5 h-3.5" />
@@ -459,7 +459,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
       </section>
 
       {/* ================= 2. TRENDS (Full Width, Wrapped Multi-Track Bars) ================= */}
-      <CompactSections label="Analytics sections" options={['Trends', 'Plans & Goals', 'Heatmap']} value={section} onChange={setSection} />
+      <CompactSections label="Analytics sections" options={['Activity', 'Plans & Goals']} value={section} onChange={setSection} />
       <div className="analytics-trends space-y-2">
         <div className="analytics-controls flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-baseline gap-2 min-w-0">

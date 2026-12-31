@@ -1,4 +1,3 @@
-import { CompactSections } from './CompactSections';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Play,
@@ -55,6 +54,8 @@ interface FocusModeViewProps {
     linkedTaskId?: string;
     linkedTaskDate?: string;
   }) => { saved: boolean; message: string };
+  mobilePanel?: 'Focus' | 'Planner';
+  onChangeMobilePanel?: (panel: 'Focus' | 'Planner') => void;
 }
 
 const CATEGORY_ORDER: CategoryId[] = ['prod', 'fitness', 'sleep', 'waste'];
@@ -99,13 +100,21 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
   dailyTargets,
   timeFormat,
   onLogFocusSession,
+  mobilePanel,
+  onChangeMobilePanel,
 }) => {
+  const [internalFocusPanel, setInternalFocusPanel] = useState<'Focus' | 'Planner'>('Focus');
+  const focusPanel = mobilePanel ?? internalFocusPanel;
+  const setFocusPanel = (panel: string) => {
+    const next = panel === 'Planner' ? 'Planner' : 'Focus';
+    if (onChangeMobilePanel) onChangeMobilePanel(next);
+    else setInternalFocusPanel(next);
+  };
   const todayStr = getTodayDateString();
   const tomorrowStr = useMemo(() => shiftDateString(todayStr, 1), [todayStr]);
 
   // --- Card 1: Timer / Stopwatch state ---
   const [activeSession, setActiveSession] = useState<ActiveFocusSession | null>(() => loadActiveFocusSession());
-  const [focusPanel, setFocusPanel] = useState('Focus');
   const [mode, setMode] = useState<FocusModeType>(() => activeSession?.mode || 'timer');
   const [selectedCategory, setSelectedCategory] = useState<CategoryId>(() => activeSession?.category || 'prod');
   const [label, setLabel] = useState<string>(() => activeSession?.title || '');
@@ -1068,7 +1077,6 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
       )}
 
       {/* Main Clean Layout: Card 1 (Timer) + Card 2 (Daily Plan) */}
-      <CompactSections label="Focus sections" options={['Focus', 'Daily Plan', 'Calculator']} value={focusPanel} onChange={setFocusPanel} />
       <div
         data-panel={focusPanel}
         style={timerCardHeight ? ({ '--focus-timer-h': `${timerCardHeight}px` } as React.CSSProperties) : undefined}
@@ -1404,8 +1412,8 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
             {rightTab === 'todo' ? renderTodoSection() : renderGoalsSection(false)}
           </section>
 
-          {/* CARD 3: Compact Focus Calculator (Mobile only; logic preserved) */}
-          <section className="xl:hidden focus-panel paper-card rounded-2xl p-5 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-4 min-w-0">
+          {/* CARD 3: Compact Focus Calculator (hidden on mobile & desktop per approved structure; logic preserved) */}
+          <section className="hidden focus-panel paper-card rounded-2xl p-5 bg-paper-card border border-[var(--border-paper)] shadow-sm space-y-4 min-w-0">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <h3 className="font-serif text-lg font-bold text-ink-primary flex items-center gap-2">
                 <Calculator className="h-7 w-7 rounded-lg bg-[var(--focus-sky)] p-1.5 text-[var(--focus-ink)]" aria-hidden="true" />

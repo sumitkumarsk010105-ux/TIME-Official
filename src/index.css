@@ -984,12 +984,14 @@ body {
   .analytics-layout > * { margin-top: 0 !important; }
   .analytics-layout > :first-child { padding-bottom: 0; border: none; }
   .stats-title p { display: none; }
-  .analytics-layout .compact-sections { display: grid; grid-template-columns: 1fr 1.35fr 1fr; }
+  .analytics-layout .compact-sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); order: 0; }
   .analytics-layout .analytics-summary { display: contents; }
-  .analytics-layout[data-section="Trends"] .analytics-summary,
-  .analytics-layout:not([data-section="Trends"]) .analytics-trends,
-  .analytics-layout[data-section="Heatmap"] .plans-summary,
-  .analytics-layout[data-section="Plans & Goals"] .heatmap-card { display: none; }
+  .analytics-layout[data-section="Activity"] .analytics-summary { display: none; }
+  .analytics-layout[data-section="Plans & Goals"] :is(.daily-overview-card, .analytics-trends) { display: none; }
+  .analytics-layout .daily-overview-card { order: 1; }
+  .analytics-layout .analytics-trends { order: 2; }
+  .analytics-layout .plans-summary { order: 1; }
+  .analytics-layout .heatmap-card { order: 2; }
   .analytics-layout > section { padding: .5rem; }
   .analytics-layout > section > :last-child { margin-top: .375rem; gap: .375rem; }
   .analytics-layout .daily-overview-category {
@@ -1048,8 +1050,8 @@ body {
   .habits-view .dial-list .paper-card > :first-child { padding-bottom: .375rem; margin-bottom: .375rem; }
   main .compact-sections { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .habits-view .compact-sections { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .habits-view[data-panel="Tasks"] .dial-section,
-  .habits-view:not([data-panel="Tasks"]) .routine-cards { display: none; }
+  .habits-view[data-panel="Tasks & Routines"] .dial-section,
+  .habits-view:not([data-panel="Tasks & Routines"]) .routine-cards { display: none; }
   .habits-view [id^="dial-card-"] > :nth-child(2) { border-radius: 0 0 1rem 1rem; }
 
   .diary-view [aria-label="Flow views"], .focus-view [aria-label="Flow views"] { margin: 0; }
@@ -1080,9 +1082,7 @@ body {
   .diary-lanes .diary-hour:first-child { margin-top: .125rem; }
   .diary-card .compact-sections { margin: .375rem .5rem 0; }
   .focus-layout[data-panel="Focus"] > :last-child,
-  .focus-layout:not([data-panel="Focus"]) .focus-timer-card,
-  .focus-layout[data-panel="Daily Plan"] .focus-panel:last-child,
-  .focus-layout[data-panel="Calculator"] .focus-panel:first-child { display: none; }
+  .focus-layout[data-panel="Planner"] .focus-timer-card { display: none; }
   .focus-layout .focus-panel:last-child { margin-top: 0; }
 }
 @media screen and (min-width: 1024px) and (max-width: 1079px) {
@@ -1180,7 +1180,7 @@ body {
 }
 
 @media screen and (max-width: 1079px) {
-  .habits-view[data-panel="Tasks"] > :first-child > :last-child { display: none; }
+  .habits-view[data-panel="Tasks & Routines"] > :first-child > :last-child { display: none; }
   .diary-view .diary-card, .focus-view .focus-view { margin-top: 0; }
 }
 @media screen and (max-width: 359px) {

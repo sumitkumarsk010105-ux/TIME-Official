@@ -205,7 +205,8 @@ export const App: React.FC = () => {
   };
 
   // User session state
-  const [habitPanel, setHabitPanel] = useState('Habits');
+  const [habitPanel, setHabitPanel] = useState('Habit Tracker');
+  const [mobileFocusPanel, setMobileFocusPanel] = useState<'Focus' | 'Planner'>('Focus');
   const [user, setUser] = useState<UserProfile>(() => {
     try {
       const saved = localStorage.getItem('radial_auth_user');
@@ -1665,7 +1666,7 @@ export const App: React.FC = () => {
                   value={habitSearchQuery}
                   onChange={(e) => {
                     setHabitSearchQuery(e.target.value);
-                    if (habitPanel === 'Tasks') setHabitPanel('Habits');
+                    if (habitPanel === 'Tasks & Routines') setHabitPanel('Habit Tracker');
                   }}
                   placeholder="Search habits..."
                   className="w-full sm:w-52 pl-8 pr-8 py-1.5 text-xs font-sans font-medium rounded-full border border-[var(--border-paper)] bg-paper-card text-ink-primary focus:outline-none focus:sm:w-64 focus:xl:w-52 transition-all shadow-sm"
@@ -1693,7 +1694,7 @@ export const App: React.FC = () => {
             </div>
           </div>
 
-          <CompactSections label="Habit sections" options={['Habits', 'Tasks']} value={habitPanel} onChange={setHabitPanel} />
+          <CompactSections label="Habit sections" options={['Habit Tracker', 'Tasks & Routines']} value={habitPanel} onChange={setHabitPanel} />
           {/* 1. TOP: Radial Charts Stack (Mobile: unified dial+QuickMark cards; Desktop xl+: 3-col Right Marking Rail) */}
           <div className="dial-section">
             <div className="dial-caption flex items-center justify-between mb-3 xl:mb-1.5 flex-wrap gap-2">
@@ -1847,7 +1848,8 @@ export const App: React.FC = () => {
                 />
                 Flow
               </h1>
-              <div role="group" aria-label="Flow views" className="mt-2 lg:mt-0 grid grid-cols-2 sm:inline-flex gap-1 p-0.5 rounded-xl bg-paper-inset border border-[var(--border-paper)]">
+              {/* Desktop Flow switcher (unchanged) */}
+              <div role="group" aria-label="Flow views" className="hidden lg:inline-flex mt-2 lg:mt-0 gap-1 p-0.5 rounded-xl bg-paper-inset border border-[var(--border-paper)]">
                 <button
                   id="flow-diary-tab"
                   type="button"
@@ -1873,6 +1875,51 @@ export const App: React.FC = () => {
                 >
                   <Timer className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   Focus &amp; Daily Plan
+                </button>
+              </div>
+              {/* Mobile flattened Flow switcher: Diary | Focus | Planner */}
+              <div role="group" aria-label="Flow views" className="lg:hidden mt-1.5 grid grid-cols-3 gap-1 p-0.5 rounded-xl bg-paper-inset border border-[var(--border-paper)] w-full">
+                <button
+                  type="button"
+                  aria-pressed={flowView === 'diary'}
+                  onClick={() => handleSwitchFlowView('diary')}
+                  className={`flex min-w-0 items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-xs font-sans transition-colors ${
+                    flowView === 'diary' ? 'diary-choice shadow-sm font-bold' : 'text-ink-secondary hover:text-ink-primary'
+                  }`}
+                >
+                  <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  Diary
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={flowView === 'focus' && mobileFocusPanel === 'Focus'}
+                  onClick={() => {
+                    const changed = flowView !== 'focus' || mobileFocusPanel !== 'Focus';
+                    setMobileFocusPanel('Focus');
+                    if (flowView !== 'focus') handleSwitchFlowView('focus');
+                    else if (changed) handleNextQuote();
+                  }}
+                  className={`flex min-w-0 items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-xs font-sans transition-colors ${
+                    flowView === 'focus' && mobileFocusPanel === 'Focus' ? 'focus-choice shadow-sm font-bold' : 'text-ink-secondary hover:text-ink-primary'
+                  }`}
+                >
+                  <Timer className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  Focus
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={flowView === 'focus' && mobileFocusPanel === 'Planner'}
+                  onClick={() => {
+                    const changed = flowView !== 'focus' || mobileFocusPanel !== 'Planner';
+                    setMobileFocusPanel('Planner');
+                    if (flowView !== 'focus') handleSwitchFlowView('focus');
+                    else if (changed) handleNextQuote();
+                  }}
+                  className={`flex min-w-0 items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-xs font-sans transition-colors ${
+                    flowView === 'focus' && mobileFocusPanel === 'Planner' ? 'focus-choice shadow-sm font-bold' : 'text-ink-secondary hover:text-ink-primary'
+                  }`}
+                >
+                  Planner
                 </button>
               </div>
             </div>
@@ -1924,6 +1971,8 @@ export const App: React.FC = () => {
                   dailyTargets={dailyTargets}
                   timeFormat={chronoProfile.timeFormat}
                   onLogFocusSession={handleLogFocusSession}
+                  mobilePanel={mobileFocusPanel}
+                  onChangeMobilePanel={setMobileFocusPanel}
                 />
               </React.Suspense>
             )}
