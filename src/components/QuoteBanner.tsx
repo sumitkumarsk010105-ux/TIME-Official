@@ -180,7 +180,10 @@ export const QuoteBanner: React.FC<QuoteBannerProps> = ({
         title="Click for next quote"
         className="group flex min-w-0 flex-1 items-center justify-between gap-1 rounded-md py-1 text-left"
       >
-        <span className="truncate font-serif text-[11px] sm:text-xs italic font-medium text-ink-primary" title={`${quote.text} — ${quote.author}`}>
+        <span
+          className="truncate font-serif text-[11px] sm:text-xs italic font-medium text-ink-primary"
+          title={quote.author && quote.author !== 'TIME' ? `${quote.text} — ${quote.author}` : quote.text}
+        >
           {quote.text}
         </span>
         <RefreshCw className="h-3.5 w-3.5 shrink-0 group-hover:rotate-90 transition-transform" aria-hidden="true" />

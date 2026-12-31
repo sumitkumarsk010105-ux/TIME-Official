@@ -3,7 +3,7 @@ import { recordChanges, recordMonthChanges, reconcileDeletes } from './utils/wor
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { triggerConfetti } from './utils/confetti';
 import { Clock, Plus, Search, Timer, X } from 'lucide-react';
-import { CURATED_QUOTES, getDailyQuoteIndex } from './data/quotes';
+import { CURATED_QUOTES, getNextQuoteIndex } from './data/quotes';
 import { QuoteBanner } from './components/QuoteBanner';
 import { CATEGORIES } from './types';
 import type {
@@ -193,13 +193,14 @@ export const App: React.FC = () => {
 
   const handleSwitchAppMode = (mode: ActiveAppMode) => {
     if (mode === appMode) return;
-    setQuoteIndex((prev) => (prev + 1) % CURATED_QUOTES.length);
+    handleNextQuote();
     navigate({ appMode: mode, flowView });
   };
 
   const handleSwitchFlowView = (view: FlowView) => {
     if (view === flowView) return;
     if (view === 'focus') setHasOpenedFocus(true);
+    handleNextQuote();
     navigate({ appMode: 'flow', flowView: view });
   };
 
@@ -336,12 +337,51 @@ export const App: React.FC = () => {
     setQuickMarkDay(sameMonth ? Math.min(daysInMonth, now.getDate()) : 1);
   }, [monthKey, currentYear, currentMonthIndex, daysInMonth]);
 
-  // Daily Curated Quote Index (rotates daily offline, clickable to cycle)
-  const [quoteIndex, setQuoteIndex] = useState<number>(() => getDailyQuoteIndex());
-  const activeQuote = CURATED_QUOTES[quoteIndex % CURATED_QUOTES.length];
-  const handleNextQuote = () => {
-    setQuoteIndex((prev) => (prev + 1) % CURATED_QUOTES.length);
-  };
+  // Single shared 10,000-quote non-repeating shuffle pool (persisted across reloads)
+  const [quoteIndex, setQuoteIndex] = useState<number>(() => getNextQuoteIndex());
+  const activeQuote = CURATED_QUOTES[quoteIndex] ?? CURATED_QUOTES[0];
+  const lastQuoteRotateRef = useRef<number>(0);
+  const wasAwayRef = useRef<boolean>(false);
+  const handleNextQuote = useCallback(() => {
+    lastQuoteRotateRef.current = Date.now();
+    setQuoteIndex(getNextQuoteIndex());
+  }, []);
+
+  // Rotate quote when returning to the app (deduplicated focus + visibility events)
+  // and on internal sub-tab changes via lightweight custom event.
+  useEffect(() => {
+    const onHidden = () => {
+      wasAwayRef.current = true;
+    };
+    const onReturn = () => {
+      if (!wasAwayRef.current) return;
+      wasAwayRef.current = false;
+      if (Date.now() - lastQuoteRotateRef.current < 250) return;
+      handleNextQuote();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        onHidden();
+      } else if (document.visibilityState === 'visible') {
+        onReturn();
+      }
+    };
+    const onTabRotate = () => {
+      if (Date.now() - lastQuoteRotateRef.current < 150) return;
+      handleNextQuote();
+    };
+
+    window.addEventListener('blur', onHidden);
+    window.addEventListener('focus', onReturn);
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('time:quote-rotate', onTabRotate);
+    return () => {
+      window.removeEventListener('blur', onHidden);
+      window.removeEventListener('focus', onReturn);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('time:quote-rotate', onTabRotate);
+    };
+  }, [handleNextQuote]);
 
   // App Security Passcode Lock
   const [securityConfig, setSecurityConfig] = useState<SecurityConfig>(() => {
