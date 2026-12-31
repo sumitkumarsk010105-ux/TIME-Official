@@ -50,7 +50,7 @@ export const TaskDeadlineSection: React.FC<TaskDeadlineSectionProps> = ({
           </div>
           <div>
             <h3 className="font-serif font-bold text-base sm:text-lg text-ink-primary dark:text-ink-darkprimary leading-tight">
-              Tasks & Deadlines
+              Monthly Targets
             </h3>
           </div>
         </div>

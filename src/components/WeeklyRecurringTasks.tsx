@@ -56,7 +56,7 @@ export const WeeklyRecurringTasks: React.FC<WeeklyRecurringTasksProps> = ({
           </div>
           <div>
             <h3 className="font-serif font-bold text-base sm:text-lg text-ink-primary dark:text-ink-darkprimary leading-tight">
-              Weekly Recurring Tasks
+              Weekly Targets
             </h3>
           </div>
         </div>
