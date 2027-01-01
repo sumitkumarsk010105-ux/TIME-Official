@@ -1,12 +1,11 @@
 ﻿<div align="center">
-  <img src="public/time-clock.svg" width="64" height="64" alt="TIME golden clock and checkmark logo" />
-  <h1>TIME</h1>
+  <img src="docs/media/promo/still-07-outro.webp" width="100%" alt="TIME — Your time. Your progress." />
   <p><strong>Local-first circular habit tracker, 24-hour time diary, focus planner, and productivity analytics workspace.</strong></p>
 
   <p>
     <a href="https://time-official.vercel.app">Web App (PWA)</a> ·
     <a href="https://github.com/sumitkumarsk010105-ux/TIME-Official/releases/latest">Windows Installer</a> ·
-    <a href="https://github.com/sumitkumarsk010105-ux/TIME-Official/releases/tag/promo-media">Promo Video</a> ·
+    <a href="https://sumitkumarsk010105-ux.github.io/TIME-Official/video.html">Watch Video</a> ·
     <a href="#features">Features</a> ·
     <a href="#privacy-architecture--storage-limitations">Privacy</a>
   </p>
@@ -18,36 +17,39 @@
 
 <div align="center">
   <a href="https://sumitkumarsk010105-ux.github.io/TIME-Official/video.html">
-    <img src="docs/media/video-thumbnail.png" width="840" alt="Watch the TIME Promotional Video" />
+    <img src="docs/media/video-thumbnail.png" width="820" alt="Watch the TIME Promotional Video" />
   </a>
-  <p><sub>Click above to <strong>watch in browser</strong> · Optional <a href="https://github.com/sumitkumarsk010105-ux/TIME-Official/releases/download/promo-media/TIME-Phone-Ad-FINAL.mp4">Download MP4</a> (synthetic demo data — zero personal information).</sub></p>
+  <p><sub>Click above to <strong>watch in browser</strong> · Optional <a href="https://github.com/sumitkumarsk010105-ux/TIME-Official/releases/download/promo-media/TIME-Phone-Ad-FINAL.mp4">Download MP4</a> (isolated synthetic demo data — zero personal information).</sub></p>
 </div>
 
 ---
 
-## Screenshots
+## Product Showcase
 
-### Desktop Workspace
-
-| Circular Habit Dials & Right Marking Rail | 24-Hour Time Diary (AM/PM) |
+| Circular Habit Tracker | 24-Hour Time Diary |
 | :---: | :---: |
-| ![TIME Desktop Circular Habit Tracker](docs/media/01-desktop-habits.png) | ![TIME Desktop 24h Time Diary](docs/media/02-desktop-diary.png) |
+| ![Circular Habit Tracker](docs/media/promo/still-02-habits.webp) | ![24-Hour Time Diary](docs/media/promo/still-03-diary.webp) |
+
+| Mobile Application Showcase | Analytics & Productivity Insights |
+| :---: | :---: |
+| ![Mobile Application Showcase](docs/media/promo/TIME-Phone-preview-frame.jpg) | ![Analytics and Productivity Insights](docs/media/promo/phone-review-4.jpg) |
+
+<div align="center">
+  <img src="docs/media/promo/still-06-wallpapers-v2.webp" width="900" alt="Windows Desktop and Android Lock Screen Heatmap Wallpapers" />
+  <p><sub>Windows Desktop &amp; Android Lock Screen yearly heatmap wallpapers. <em>6.1 MB Private WS is a measured example on an 8 GB RAM Windows laptop with integrated AMD Radeon graphics, not a guaranteed value across all devices.</em></sub></p>
+</div>
+
+---
+
+## Additional App Screenshots
 
 | Focus Timer, To-Do List & Long-Term Goals | Unified Stats, Trends & Heatmap |
 | :---: | :---: |
 | ![TIME Desktop Focus and Daily Plan](docs/media/03-desktop-focus.png) | ![TIME Desktop Unified Stats](docs/media/04-desktop-analytics.png) |
 
-### Windows Desktop Heatmap Wallpaper & Native Tray
-
-| Pure Black 6×2 Landscape Yearly Heatmap | Compact Tray Wallpaper Controls |
-| :---: | :---: |
-| ![Windows Desktop Heatmap Wallpaper](docs/media/10-windows-desktop-wallpaper.png) | ![Windows Tray Wallpaper Panel](docs/media/09-windows-tray-panel.png) |
-
-### Mobile Experience
-
-| Habit Tracker & Quick Mark | Focus Timer | Stats & Heatmap | Lock Screen Wallpaper |
-| :---: | :---: | :---: | :---: |
-| ![Mobile Habits](docs/media/05-mobile-habits.png) | ![Mobile Focus](docs/media/06-mobile-focus.png) | ![Mobile Stats](docs/media/07-mobile-stats.png) | ![Mobile Wallpaper](docs/media/08-mobile-wallpaper.png) |
+| Habit Tracker (Mobile) | Focus Timer (Mobile) | Stats & Heatmap (Mobile) |
+| :---: | :---: | :---: |
+| ![Mobile Habits](docs/media/05-mobile-habits.png) | ![Mobile Focus](docs/media/06-mobile-focus.png) | ![Mobile Stats](docs/media/07-mobile-stats.png) |
 
 ---
 
@@ -137,4 +139,3 @@ npm run build    # Production build + Service Worker asset manifest injection
 ## Backup & Restoration
 - **Desktop Local Mode**: Header **Lock / Security** → **Backup & Restore and Daily Targets** to manage `%LOCALAPPDATA%\TIME\Daily Backups`.
 - **Public Browser Mode**: **Lock / Security** → **Backup & Restore and Daily Targets** → **Export Backup (`.json`)** / **Import / Restore Backup**.
-
