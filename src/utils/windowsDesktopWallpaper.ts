@@ -25,10 +25,13 @@ export interface DesktopWallpaperConfig {
 }
 
 export interface DisplayMetrics {
-  width: number; // logical screen width
-  height: number; // logical screen height
-  scaleFactor: number;
+  width: number; // physical pixel width
+  height: number; // physical pixel height
+  scaleFactor: number; // 1 when already physical pixels
   workArea: { x: number; y: number; width: number; height: number };
+  logicalWidth?: number;
+  logicalHeight?: number;
+  displayScale?: number;
 }
 
 export interface HeatmapSnapshot {
@@ -205,122 +208,121 @@ export function renderDesktopHeatmapCanvas(
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { alpha: false });
   if (!ctx) return canvas;
+  ctx.imageSmoothingEnabled = false;
 
   // Pure black background (#000000)
   ctx.fillStyle = '#000000';
   ctx.fillRect(0, 0, width, height);
 
-  // Taskbar-safe work area mapped into output pixels
+  // Taskbar-safe work area mapped into exact integer pixels
   const waX = Math.round((display.workArea.x || 0) * sf * scaleOut);
   const waY = Math.round((display.workArea.y || 0) * sf * scaleOut);
   const waW = Math.max(200, Math.round((display.workArea.width || display.width) * sf * scaleOut));
   const waH = Math.max(140, Math.round((display.workArea.height || display.height) * sf * scaleOut));
 
-  const marginX = Math.min(Math.round(waW * 0.25), Math.round(clampMargin(config.marginX) * sf * scaleOut));
-  const marginY = Math.min(Math.round(waH * 0.25), Math.round(clampMargin(config.marginY) * sf * scaleOut));
+  const marginX = Math.min(Math.round(waW * 0.25), Math.round(clampMargin(config.marginX) * scaleOut));
+  const marginY = Math.min(Math.round(waH * 0.25), Math.round(clampMargin(config.marginY) * scaleOut));
   const safeW = Math.max(160, waW - marginX * 2);
   const safeH = Math.max(100, waH - marginY * 2);
 
-  // Original 6x2 landscape heatmap geometry in normalized units (aspect ratio preserved!)
+  // 6x2 landscape heatmap geometry — compute integer cellSize & cellGap first for RAZOR-SHARP edges!
   const cols = 6;
   const rows = 2;
   const monthCols = 7;
   const monthRows = 6;
-  const cellUnit = 1;
-  const cellGapUnit = 0.2;
-  const monthLabelUnit = 1.45;
-  const monthGapXUnit = 1.6;
-  const monthGapYUnit = 1.5;
-  const headerUnit = 2.6;
-  const legendUnit = 1.6;
+  const cellGapRatio = 0.24;
+  const monthGapXCells = 1.75;
+  const monthGapYCells = 1.55;
+  const monthLabelCells = 1.5;
+  const headerCells = 2.85;
+  const legendCells = 1.85;
 
-  const monthWU = monthCols * cellUnit + (monthCols - 1) * cellGapUnit;
-  const monthHU = monthLabelUnit + monthRows * cellUnit + (monthRows - 1) * cellGapUnit;
-  const gridWU = cols * monthWU + (cols - 1) * monthGapXUnit;
-  const gridHU = rows * monthHU + (rows - 1) * monthGapYUnit;
-  const totalWU = gridWU;
-  const totalHU = headerUnit + gridHU + legendUnit;
+  const estMonthW = monthCols + (monthCols - 1) * cellGapRatio;
+  const estMonthH = monthLabelCells + monthRows + (monthRows - 1) * cellGapRatio;
+  const estTotalW = cols * estMonthW + (cols - 1) * monthGapXCells;
+  const estTotalH = headerCells + rows * estMonthH + (rows - 1) * monthGapYCells + legendCells;
 
-  // Target width = sizePct% of available desktop width, clamped so it never overflows safeH/safeW
   const targetW = waW * (clampSizePct(config.sizePct) / 100);
-  const unitPx = Math.min(targetW / totalWU, safeW / totalWU, safeH / totalHU);
+  const maxUnit = Math.min(targetW / estTotalW, safeW / estTotalW, safeH / estTotalH);
 
-  const blockW = Math.round(totalWU * unitPx);
-  const blockH = Math.round(totalHU * unitPx);
+  // Snap cell geometry to exact whole pixels
+  const cellSize = Math.max(2, Math.floor(maxUnit));
+  const cellGap = Math.max(1, Math.round(cellSize * cellGapRatio));
+  const cellRadius = cellSize >= 10 ? 2 : cellSize >= 5 ? 1 : 0;
+  const monthW = monthCols * cellSize + (monthCols - 1) * cellGap;
+  const monthLabelH = Math.max(10, Math.round(cellSize * monthLabelCells));
+  const monthH = monthLabelH + monthRows * cellSize + (monthRows - 1) * cellGap;
+  const monthGapX = Math.max(6, Math.round(cellSize * monthGapXCells));
+  const monthGapY = Math.max(6, Math.round(cellSize * monthGapYCells));
+  const headerH = Math.max(24, Math.round(cellSize * headerCells));
+  const legendH = Math.max(16, Math.round(cellSize * legendCells));
 
-  // 3x3 alignment inside taskbar-safe box (with margins)
+  const blockW = cols * monthW + (cols - 1) * monthGapX;
+  const gridH = rows * monthH + (rows - 1) * monthGapY;
+  const blockH = headerH + gridH + legendH;
+
+  // 3x3 alignment inside taskbar-safe box (integer snapped)
   let originX = waX + marginX;
   if (config.alignment.endsWith('center') || config.alignment === 'center') {
-    originX = waX + Math.round((waW - blockW) / 2);
+    originX = waX + Math.floor((waW - blockW) / 2);
   } else if (config.alignment.endsWith('right')) {
     originX = waX + waW - marginX - blockW;
   }
 
   let originY = waY + marginY;
   if (config.alignment.startsWith('center')) {
-    originY = waY + Math.round((waH - blockH) / 2);
+    originY = waY + Math.floor((waH - blockH) / 2);
   } else if (config.alignment.startsWith('bottom')) {
     originY = waY + waH - marginY - blockH;
   }
 
-  // Final safety clamp inside workArea
   originX = Math.max(waX, Math.min(waX + waW - blockW, originX));
   originY = Math.max(waY, Math.min(waY + waH - blockH, originY));
 
-  const cellSize = Math.max(2, cellUnit * unitPx);
-  const cellGap = cellGapUnit * unitPx;
-  const cellRadius = Math.max(1, cellSize * 0.22);
-  const monthW = monthWU * unitPx;
-  const monthH = monthHU * unitPx;
-  const monthGapX = monthGapXUnit * unitPx;
-  const monthGapY = monthGapYUnit * unitPx;
-  const monthLabelH = monthLabelUnit * unitPx;
-  const headerH = headerUnit * unitPx;
+  // Header: crisp native Windows fonts (zero faux-bolding)
+  const titleFontPx = Math.max(12, Math.round(cellSize * 1.55));
+  const metaFontPx = Math.max(9, Math.round(cellSize * 0.85));
+  const labelFontPx = Math.max(8, Math.round(cellSize * 0.92));
 
-  // Header: Year + Day counter + Progress bar
-  const titleFontPx = Math.max(10, Math.round(unitPx * 1.45));
-  const metaFontPx = Math.max(8, Math.round(unitPx * 0.82));
   ctx.textBaseline = 'top';
   ctx.textAlign = 'left';
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = `700 ${titleFontPx}px "Instrument Serif", Georgia, serif`;
+  ctx.font = `600 ${titleFontPx}px "Segoe UI", system-ui, -apple-system, sans-serif`;
   ctx.fillText(String(snapshot.year), originX, originY);
 
   ctx.textAlign = 'right';
   ctx.fillStyle = '#D4D4D4';
-  ctx.font = `600 ${metaFontPx}px "JetBrains Mono", Consolas, monospace`;
+  ctx.font = `600 ${metaFontPx}px Consolas, "JetBrains Mono", monospace`;
   ctx.fillText(
     `DAY ${snapshot.dayOfYear}/${snapshot.totalDays}  ·  ${snapshot.progressPct}%`,
     originX + blockW,
-    originY + Math.round(unitPx * 0.42)
+    originY + Math.round((titleFontPx - metaFontPx) * 0.55)
   );
 
-  const barY = originY + Math.round(unitPx * 1.72);
-  const barH = Math.max(2, Math.round(unitPx * 0.2));
-  drawRoundedRect(ctx, originX, barY, blockW, barH, barH);
+  // Sharp integer progress bar
+  const barY = originY + Math.round(titleFontPx + Math.max(4, cellSize * 0.35));
+  const barH = Math.max(2, Math.round(cellSize * 0.22));
   ctx.fillStyle = '#262626';
-  ctx.fill();
+  ctx.fillRect(originX, barY, blockW, barH);
   const fillW = Math.round((blockW * Math.min(100, Math.max(0, snapshot.progressPct))) / 100);
   if (fillW > 0) {
-    drawRoundedRect(ctx, originX, barY, Math.max(barH, fillW), barH, barH);
     ctx.fillStyle = snapshot.palette[4];
-    ctx.fill();
+    ctx.fillRect(originX, barY, Math.max(barH, fillW), barH);
   }
 
   // Group cells by month
   const byMonth: Array<HeatmapSnapshot['cells']> = Array.from({ length: 12 }, () => []);
   for (let i = 0; i < snapshot.cells.length; i++) {
-    const c = snapshot.cells[i];
-    byMonth[c[0]].push(c);
+    byMonth[snapshot.cells[i][0]].push(snapshot.cells[i]);
   }
 
-  // 6 columns x 2 rows of months
+  // 6 columns x 2 rows of months — integer snapped rects
   const gridY = originY + headerH;
-  const labelFontPx = Math.max(7, Math.round(unitPx * 0.88));
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
+  ctx.font = `600 ${labelFontPx}px "Segoe UI", system-ui, -apple-system, sans-serif`;
 
   for (let m = 0; m < 12; m++) {
     const col = m % cols;
@@ -329,7 +331,6 @@ export function renderDesktopHeatmapCanvas(
     const my = gridY + row * (monthH + monthGapY);
 
     ctx.fillStyle = '#D4D4D4';
-    ctx.font = `600 ${labelFontPx}px "Inter Tight", "Segoe UI", system-ui, sans-serif`;
     ctx.fillText(MONTH_SHORT[m], mx, my);
 
     const monthCells = byMonth[m];
@@ -344,48 +345,57 @@ export function renderDesktopHeatmapCanvas(
       const x = mx + cxIdx * (cellSize + cellGap);
       const y = my + monthLabelH + cyIdx * (cellSize + cellGap);
 
-      drawRoundedRect(ctx, x, y, cellSize, cellSize, cellRadius);
-      if (isFuture) {
-        ctx.fillStyle = snapshot.palette[0];
-        ctx.globalAlpha = 0.42;
+      ctx.fillStyle = isFuture ? '#1E1E1E' : snapshot.palette[intensityLevel(prodMins)];
+      if (cellRadius > 0) {
+        drawRoundedRect(ctx, x, y, cellSize, cellSize, cellRadius);
         ctx.fill();
-        ctx.globalAlpha = 1;
       } else {
-        ctx.fillStyle = snapshot.palette[intensityLevel(prodMins)];
-        ctx.fill();
+        ctx.fillRect(x, y, cellSize, cellSize);
       }
 
       if (isToday) {
-        ctx.lineWidth = Math.max(1, cellSize * 0.12);
+        const strokeW = Math.max(1, Math.round(cellSize >= 14 ? 2 : 1));
+        ctx.lineWidth = strokeW;
         ctx.strokeStyle = '#FFFFFF';
-        ctx.stroke();
+        const half = strokeW / 2;
+        if (cellRadius > 0) {
+          drawRoundedRect(ctx, x + half, y + half, cellSize - strokeW, cellSize - strokeW, cellRadius);
+          ctx.stroke();
+        } else {
+          ctx.strokeRect(x + half, y + half, cellSize - strokeW, cellSize - strokeW);
+        }
       }
     }
   }
 
   // Footer Legend: Active days + Less ■■■■■ More
-  const legendY = gridY + gridHU * unitPx + Math.round(unitPx * 0.72);
+  const legendY = gridY + gridH + Math.round(legendH * 0.55);
   ctx.textBaseline = 'middle';
-  ctx.font = `500 ${metaFontPx}px "JetBrains Mono", Consolas, monospace`;
+  ctx.font = `500 ${metaFontPx}px Consolas, "JetBrains Mono", monospace`;
   ctx.fillStyle = '#B8B8B8';
   ctx.textAlign = 'left';
   ctx.fillText(`${snapshot.activeDays} active days`, originX, legendY);
 
-  const sq = Math.max(3, Math.round(unitPx * 0.72));
-  const sqGap = Math.max(1, Math.round(sq * 0.24));
-  ctx.textAlign = 'right';
+  const sq = Math.max(4, Math.round(cellSize * 0.72));
+  const sqGap = Math.max(2, Math.round(sq * 0.25));
   const rightX = originX + blockW;
+  ctx.textAlign = 'right';
   ctx.fillText('More', rightX, legendY);
   const moreW = Math.round(ctx.measureText('More').width);
-  let sx = rightX - moreW - Math.round(unitPx * 0.45) - sq;
+  let sx = rightX - moreW - Math.round(cellSize * 0.5) - sq;
   for (let lvl = 4; lvl >= 0; lvl--) {
-    drawRoundedRect(ctx, sx, legendY - sq / 2, sq, sq, Math.max(1, sq * 0.2));
     ctx.fillStyle = snapshot.palette[lvl];
-    ctx.fill();
+    const sy = Math.round(legendY - sq / 2);
+    if (sq >= 6) {
+      drawRoundedRect(ctx, sx, sy, sq, sq, 1);
+      ctx.fill();
+    } else {
+      ctx.fillRect(sx, sy, sq, sq);
+    }
     sx -= sq + sqGap;
   }
   ctx.fillStyle = '#B8B8B8';
-  ctx.fillText('Less', sx + sq - Math.round(unitPx * 0.35), legendY);
+  ctx.fillText('Less', sx + sq - Math.round(cellSize * 0.35), legendY);
 
   return canvas;
 }

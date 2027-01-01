@@ -79,7 +79,9 @@ export const DesktopWallpaperModal: React.FC<{ onClose: () => void }> = ({ onClo
   useEffect(() => {
     const canvas = previewRef.current;
     if (!canvas) return;
-    const rendered = renderDesktopHeatmapCanvas(data.snapshot, config, display, 560);
+    const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+    const targetW = Math.round(Math.max(600, canvas.clientWidth || 620) * dpr);
+    const rendered = renderDesktopHeatmapCanvas(data.snapshot, config, display, targetW);
     canvas.width = rendered.width;
     canvas.height = rendered.height;
     canvas.getContext('2d')?.drawImage(rendered, 0, 0);
