@@ -1,5 +1,6 @@
 import { getTrustedNowMs, getTrustedTimeSnapshot } from '../utils/trustedTime';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { RefreshCw, Smartphone } from 'lucide-react';
 import {
   buildCurrentYearHeatmap,
@@ -30,7 +31,13 @@ function formatTimestamp(ms: number | null): string {
   }
 }
 
-export const LockScreenWallpaperSection: React.FC = () => {
+export const LockScreenWallpaperSection: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = dialogRef.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
   const [prefs, setPrefs] = useState(() => {
     const saved = loadWallpaperPrefs();
     const native = window.TimeWallpaper?.getWallpaperUpdatedAt?.() || 0;
@@ -43,16 +50,15 @@ export const LockScreenWallpaperSection: React.FC = () => {
   const nativeSupported = isNativeLockScreenWallpaperSupported();
   const isIOS = isIOSDevice();
 
-  const summary = useMemo(() => buildCurrentYearHeatmap(), []);
+  const [summary, setSummary] = useState(() => buildCurrentYearHeatmap());
 
   useEffect(() => {
     const canvas = previewCanvasRef.current;
     if (!canvas) return;
-    const rendered = renderYearHeatmapWallpaperCanvas(summary, { width: 540, height: 1170 });
+    const rendered = renderYearHeatmapWallpaperCanvas(summary);
     canvas.width = rendered.width;
     canvas.height = rendered.height;
-    const ctx = canvas.getContext('2d');
-    if (ctx) ctx.drawImage(rendered, 0, 0);
+    canvas.getContext('2d')?.drawImage(rendered, 0, 0);
   }, [summary]);
 
   const handleToggleAuto = () => {
@@ -78,6 +84,7 @@ export const LockScreenWallpaperSection: React.FC = () => {
     setFeedback(null);
     try {
       const fresh = buildCurrentYearHeatmap();
+      setSummary(fresh);
       const canvas = renderYearHeatmapWallpaperCanvas(fresh);
       const dataUrl = canvasToPngDataUrl(canvas);
 
@@ -117,8 +124,9 @@ export const LockScreenWallpaperSection: React.FC = () => {
     }
   };
 
-  return (
-    <section className="md:hidden rounded-xl border border-[var(--border-paper)] bg-paper-light/60 p-3.5 space-y-3">
+  return createPortal(
+    <dialog ref={dialogRef} aria-label="Lock Screen Wallpaper" onCancel={onClose}
+      className="md:hidden m-auto w-[92vw] max-w-sm max-h-[92dvh] overflow-y-auto overscroll-contain rounded-xl bg-paper-card text-ink-primary p-4 space-y-3 backdrop:bg-black/50">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="font-serif text-sm font-bold text-ink-primary flex items-center gap-1.5">
@@ -129,27 +137,10 @@ export const LockScreenWallpaperSection: React.FC = () => {
             {summary.year} heatmap ({summary.dayOfYear}/{summary.totalDays} days · {summary.progressPct}%) · Lock screen only
           </p>
         </div>
-        <span className="text-[10px] font-mono text-ink-muted whitespace-nowrap">
-          {nativeSupported ? 'Android Native' : isIOS ? 'iOS Fallback' : 'Manual PNG'}
-        </span>
+        <button type="button" onClick={onClose} className="text-xs text-ink-secondary p-2">Close</button>
       </div>
 
-      {/* Realistic Lock Screen Preview (OS clock overlay is preview-only, never embedded in exported PNG) */}
-      <div className="mx-auto w-[142px] aspect-[9/19.5] rounded-[22px] border-[3px] border-[var(--border-paper-strong)] overflow-hidden relative shadow-md bg-paper-card">
-        <canvas ref={previewCanvasRef} className="w-full h-full block object-cover" />
-        {/* Preview-only translucent OS clock frame */}
-        <div className="pointer-events-none absolute inset-x-0 top-3 flex flex-col items-center opacity-55">
-          <span className="text-[7px] font-sans font-semibold tracking-wide text-ink-secondary">
-            OS CLOCK AREA
-          </span>
-          <span className="font-mono text-lg font-light leading-none text-ink-primary mt-0.5">
-            9:41
-          </span>
-        </div>
-        <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center opacity-45">
-          <span className="w-10 h-1 rounded-full bg-ink-secondary" />
-        </div>
-      </div>
+      <canvas ref={previewCanvasRef} className="block mx-auto w-auto max-w-full h-auto max-h-[43dvh] rounded-xl bg-black" />
 
       {/* Auto-Update Toggle (OFF by default) */}
       <label className="flex items-center justify-between gap-3 rounded-lg border border-[var(--border-paper)] bg-paper-card px-3 py-2 cursor-pointer">
@@ -207,6 +198,7 @@ export const LockScreenWallpaperSection: React.FC = () => {
           {feedback.text}
         </p>
       )}
-    </section>
+    </dialog>,
+    document.body
   );
 };

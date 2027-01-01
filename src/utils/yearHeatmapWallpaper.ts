@@ -124,7 +124,7 @@ export function buildCurrentYearHeatmap(
   }
 
   const progressPct = Math.min(100, Math.round((dayOfYear / totalDays) * 100));
-  const fingerprint = `${year}:${todayStr}:${activeDays}:${totalProdMinutes}:${hashAcc}`;
+  const fingerprint = `black-v1:${year}:${todayStr}:${activeDays}:${totalProdMinutes}:${hashAcc}`;
 
   return {
     year,
@@ -140,31 +140,15 @@ export function buildCurrentYearHeatmap(
 }
 
 function readThemePalette() {
-  if (typeof window === 'undefined') {
-    return {
-      bg: '#EEF2F6',
-      card: '#FFFFFF',
-      border: '#CBD5E1',
-      inkPrimary: '#0F172A',
-      inkSecondary: '#475569',
-      heat: ['#E2E8F0', '#C3DDD2', '#8BBFA8', '#5B9E82', '#36795D'],
-    };
-  }
-  const s = getComputedStyle(document.documentElement);
-  const pick = (name: string, fallback: string) => s.getPropertyValue(name).trim() || fallback;
+  const style = getComputedStyle(document.documentElement);
+  const green = (level: number, fallback: string) =>
+    style.getPropertyValue(`--heatmap-${level}`).trim() || fallback;
   return {
-    bg: pick('--bg-paper', '#EEF2F6'),
-    card: pick('--card-paper', '#FFFFFF'),
-    border: pick('--border-paper', '#CBD5E1'),
-    inkPrimary: pick('--ink-primary', '#0F172A'),
-    inkSecondary: pick('--ink-secondary', '#475569'),
-    heat: [
-      pick('--heatmap-0', '#E2E8F0'),
-      pick('--heatmap-1', '#C3DDD2'),
-      pick('--heatmap-2', '#8BBFA8'),
-      pick('--heatmap-3', '#5B9E82'),
-      pick('--heatmap-4', '#36795D'),
-    ],
+    bg: '#000000',
+    inkPrimary: '#FFFFFF',
+    inkSecondary: '#D4D4D4',
+    heat: ['#606060', green(1, '#C3DDD2'), green(2, '#8BBFA8'),
+      green(3, '#5B9E82'), green(4, '#36795D')],
   };
 }
 
@@ -208,10 +192,7 @@ function drawRoundedRect(
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /**
- * Renders the full current year heatmap onto a crisp phone-resolution canvas.
- * - Top 30% kept clear for the OS lock screen clock/date/status bar (no fake clock embedded).
- * - Bottom 16% kept clear for notifications/shortcuts.
- * - Preserves existing TIME theme & heatmap colors and intensity levels.
+ * The foreground image and Android refresh templates share the same safe area.
  */
 interface WallpaperDrawing {
   cells: Array<[number, number, number, boolean]>;
@@ -237,46 +218,29 @@ export function renderYearHeatmapWallpaperCanvas(
   ctx.fillStyle = palette.bg;
   ctx.fillRect(0, 0, width, height);
 
-  // Subtle card positioned in the safe middle band (below OS clock, above bottom controls)
-  const padX = Math.round(width * 0.065);
-  const cardW = width - padX * 2;
-  const cardTop = Math.round(height * 0.34);
-  const cardInnerPad = Math.round(cardW * 0.055);
-  const innerW = cardW - cardInnerPad * 2;
-
-  // Group cells into 12-month compact 7-col layout (3x4 months grid -> fits ENTIRE year on one portrait screen with crisp, readable squares!)
+  // Fit all four rows between the native clock/date and the unlock controls.
+  const safeTop = Math.ceil(height * 0.43);
+  const safeBottom = Math.floor(height * 0.82);
+  const headerH = Math.round(width * 0.09);
+  const legendH = Math.round(width * 0.055);
   const monthsPerRow = 3;
   const monthRows = 4;
-  const monthGapX = Math.round(innerW * 0.055);
-  const monthBlockW = Math.floor((innerW - monthGapX * (monthsPerRow - 1)) / monthsPerRow);
-  const cellGap = Math.max(3, Math.round(monthBlockW * 0.025));
-  const cellSize = Math.floor((monthBlockW - cellGap * 6) / 7);
-  const monthLabelH = Math.round(cellSize * 1.15);
+  const monthGapX = Math.round(width * 0.045);
+  const cellGap = Math.round(width * 0.005);
+  const availableH = safeBottom - safeTop - headerH - legendH;
+  // Each month needs six weeks, five gaps, a label and space before the next row.
+  const cellSize = Math.floor(Math.min(
+    (availableH / monthRows - 5 * cellGap) / 8,
+    (width * 0.84 - 2 * monthGapX - 18 * cellGap) / 21
+  ));
+  const monthBlockW = cellSize * 7 + cellGap * 6;
+  const monthLabelH = Math.round(cellSize * 1.25);
   const monthBlockH = monthLabelH + cellSize * 6 + cellGap * 5;
-  const monthGapY = Math.round(cellSize * 0.85);
-
-  const headerH = Math.round(height * 0.052);
+  const monthGapY = Math.floor(cellSize * 0.75);
   const gridH = monthRows * monthBlockH + (monthRows - 1) * monthGapY;
-  const legendH = Math.round(height * 0.036);
-  const cardH = cardInnerPad + headerH + gridH + legendH + cardInnerPad;
-
-  // Center vertically inside the safe band [32% .. 84%]
-  const safeTop = Math.round(height * 0.32);
-  const safeBottom = Math.round(height * 0.84);
-  const safeCenterY = safeTop + Math.round((safeBottom - safeTop - cardH) / 2);
-  const cardY = Math.max(safeTop, Math.min(cardTop, safeCenterY));
-
-  // Draw card container
-  drawRoundedRect(ctx, padX, cardY, cardW, cardH, Math.round(width * 0.035));
-  ctx.fillStyle = palette.card;
-  ctx.fill();
-  ctx.lineWidth = Math.max(1.5, Math.round(width * 0.002));
-  ctx.strokeStyle = palette.border;
-  ctx.stroke();
-
-  // Header: Year + Day counter + Yearly progress %
-  const contentX = padX + cardInnerPad;
-  const headerY = cardY + cardInnerPad;
+  const innerW = monthsPerRow * monthBlockW + (monthsPerRow - 1) * monthGapX;
+  const contentX = Math.round((width - innerW) / 2);
+  const headerY = safeTop + Math.floor((availableH - gridH) / 2);
 
   ctx.textBaseline = 'top';
   ctx.fillStyle = palette.inkPrimary;
@@ -324,7 +288,7 @@ export function renderYearHeatmapWallpaperCanvas(
     const my = gridStartY + row * (monthBlockH + monthGapY);
 
     ctx.fillStyle = palette.inkSecondary;
-    ctx.font = `600 ${Math.round(cellSize * 0.62)}px "Inter Tight", system-ui, sans-serif`;
+    ctx.font = `600 ${Math.round(cellSize * 0.94)}px "Inter Tight", system-ui, sans-serif`;
     ctx.fillText(MONTH_SHORT[m], mx, my);
 
     const monthCells = byMonth[m];

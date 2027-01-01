@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { TimeLogo } from './TimeLogo';
+import { LockScreenWallpaperSection } from './LockScreenWallpaperSection';
 import {
   ChevronLeft,
   ChevronRight,
@@ -15,6 +16,7 @@ import {
   CalendarCheck,
   ChartNoAxesColumn,
   Ellipsis,
+  Wallpaper,
   Lock,
   Mail,
   ChevronDown,
@@ -170,6 +172,7 @@ export const Header: React.FC<HeaderProps> = ({
 
   const [isMuted, setIsMuted] = useState<boolean>(() => getSoundMuted());
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [wallpaperOpen, setWallpaperOpen] = useState(false);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
   const [logoutInput, setLogoutInput] = useState('');
@@ -782,6 +785,17 @@ export const Header: React.FC<HeaderProps> = ({
                         <span>Monthly Email Reports</span>
                       </button>
                     )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsMobileMenuOpen(false);
+                        setWallpaperOpen(true);
+                      }}
+                      className="w-full px-3.5 py-2 text-left text-xs font-sans flex items-center gap-2.5 hover:bg-paper-hover disabled:opacity-40 text-ink-secondary"
+                    >
+                      <Wallpaper className="w-4 h-4 text-[var(--gold-ink)]" />
+                      Wallpaper
+                    </button>
                     {onOpenSecuritySettings && (
                       <button
                         type="button"
@@ -976,6 +990,7 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
       )}
+      {wallpaperOpen && <LockScreenWallpaperSection onClose={() => setWallpaperOpen(false)} />}
     </header>
   );
 };
