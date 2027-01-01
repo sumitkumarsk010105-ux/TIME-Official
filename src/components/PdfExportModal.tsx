@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, FileDown, Printer, Grid, Table as TableIcon, Layers, Check } from 'lucide-react';
 import { getTodayDateString } from '../utils/timelogStorage';
+import { getTrustedNow } from '../utils/trustedTime';
 import { useModalKeyboard } from '../utils/useModalKeyboard';
 
 type ReportScope = 'month' | 'day';
@@ -90,7 +91,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
   const [dayMode, setDayMode] = useState<DayMode>('single');
   const [singleDate, setSingleDate] = useState(() => getTodayDateString());
   const [rangeStart, setRangeStart] = useState(() => {
-    const date = new Date();
+    const date = getTrustedNow();
     date.setDate(date.getDate() - 6);
     return getTodayDateString(date);
   });

@@ -97,6 +97,12 @@ import {
   isNativeLockScreenWallpaperSupported,
 } from './utils/lockScreenWallpaperBridge';
 import {
+  getMsUntilTrustedMidnight,
+  getTrustedNow,
+  getTrustedNowIso,
+  syncTrustedTime,
+} from './utils/trustedTime';
+import {
   DAILY_TARGETS_KEY,
   getTargetUserScope,
   hasAnyConfiguredTarget,
@@ -235,8 +241,8 @@ export const App: React.FC = () => {
   // ==========================================
   // 1. RADIAL TRACKER STATE
   // ==========================================
-  const [currentYear, setCurrentYear] = useState<number>(() => new Date().getFullYear());
-  const [currentMonthIndex, setCurrentMonthIndex] = useState<number>(() => new Date().getMonth());
+  const [currentYear, setCurrentYear] = useState<number>(() => getTrustedNow().getFullYear());
+  const [currentMonthIndex, setCurrentMonthIndex] = useState<number>(() => getTrustedNow().getMonth());
 
   const monthKey = useMemo(
     () => formatMonthKey(currentYear, currentMonthIndex),
@@ -247,76 +253,91 @@ export const App: React.FC = () => {
     [currentYear, currentMonthIndex]
   );
   const currentMonthName = MONTH_NAMES[currentMonthIndex];
-  // Live Clock & Midnight Rollover State
-  const [currentRealTime, setCurrentRealTime] = useState<Date>(() => new Date());
+  // Live Trusted Clock & Midnight Rollover State (server-anchored + monotonic offline)
+  const [currentRealTime, setCurrentRealTime] = useState<Date>(() => getTrustedNow());
   const [chronoDate, setChronoDate] = useState<string>(() => getTodayDateString());
+  const lastTodayIsoRef = useRef<string>(getTodayDateString());
 
   const isCurrentActiveMonth =
     currentRealTime.getFullYear() === currentYear && currentRealTime.getMonth() === currentMonthIndex;
   const currentDay = isCurrentActiveMonth ? currentRealTime.getDate() : -1;
 
-  // Precision 12:00:00 AM Midnight Rollover Engine
+  // Centralized Hybrid Trusted Date Sync + Monotonic Midnight Rollover Engine
   useEffect(() => {
-    let midnightTimer: any = null;
+    let midnightTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const reconcileToday = () => {
+      const liveNow = getTrustedNow();
+      const liveIso = getTodayDateString(liveNow);
+      const prevTodayIso = lastTodayIsoRef.current;
+
+      if (liveIso !== prevTodayIso) {
+        const prevDate = new Date(`${prevTodayIso}T12:00:00`);
+        const prevYear = prevDate.getFullYear();
+        const prevMonth = prevDate.getMonth();
+        lastTodayIsoRef.current = liveIso;
+        setCurrentRealTime(liveNow);
+
+        // Preserve intentional historical date selection: only advance view if user was on previous "today"
+        setChronoDate((curr) => (curr === prevTodayIso ? liveIso : curr));
+        setCurrentYear((currYear) => (currYear === prevYear ? liveNow.getFullYear() : currYear));
+        setCurrentMonthIndex((currMonth) => (currMonth === prevMonth ? liveNow.getMonth() : currMonth));
+      }
+    };
 
     const setupMidnightAlarm = () => {
-      const now = new Date();
-      const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0);
-      const msUntilMidnight = tomorrow.getTime() - now.getTime();
-
+      if (midnightTimer) clearTimeout(midnightTimer);
       midnightTimer = setTimeout(() => {
-        const nextDate = new Date();
-        setCurrentRealTime(nextDate);
-        setCurrentYear(nextDate.getFullYear());
-        setCurrentMonthIndex(nextDate.getMonth());
-        setChronoDate(getTodayDateString(nextDate));
+        reconcileToday();
         setupMidnightAlarm();
-      }, Math.max(100, msUntilMidnight));
+      }, getMsUntilTrustedMidnight());
     };
 
+    // Initial server sync + schedule midnight rollover
+    void syncTrustedTime(false).then(() => {
+      reconcileToday();
+      setupMidnightAlarm();
+    });
     setupMidnightAlarm();
 
-    // 1-minute safety check (midnightTimer handles exact midnight rollover, visibility/focus handle wakes)
+    // Lightweight 1-minute monotonic check while visible (zero network traffic)
     const heartbeatInterval = setInterval(() => {
       if (document.visibilityState !== 'visible') return;
-      const liveNow = new Date();
-      if (
-        liveNow.getDate() !== currentRealTime.getDate() ||
-        liveNow.getMonth() !== currentRealTime.getMonth() ||
-        liveNow.getFullYear() !== currentRealTime.getFullYear()
-      ) {
-        setCurrentRealTime(liveNow);
-        setCurrentYear(liveNow.getFullYear());
-        setCurrentMonthIndex(liveNow.getMonth());
-        setChronoDate(getTodayDateString(liveNow));
-      }
+      reconcileToday();
     }, 60000);
 
-    // Device Wake / Tab Focus Listener
-    const handleWake = () => {
-      const wakeNow = new Date();
-      if (
-        wakeNow.getDate() !== currentRealTime.getDate() ||
-        wakeNow.getMonth() !== currentRealTime.getMonth() ||
-        wakeNow.getFullYear() !== currentRealTime.getFullYear()
-      ) {
-        setCurrentRealTime(wakeNow);
-        setCurrentYear(wakeNow.getFullYear());
-        setCurrentMonthIndex(wakeNow.getMonth());
-        setChronoDate(getTodayDateString(wakeNow));
+    // Periodic server re-sync every 30 minutes (minimal battery & network overhead)
+    const resyncInterval = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      void syncTrustedTime(false).then(() => {
+        reconcileToday();
+        setupMidnightAlarm();
+      });
+    }, 30 * 60 * 1000);
+
+    const handleWakeOrOnline = () => {
+      if (document.visibilityState === 'visible') {
+        reconcileToday();
+        void syncTrustedTime(true).then(() => {
+          reconcileToday();
+          setupMidnightAlarm();
+        });
       }
     };
 
-    window.addEventListener('visibilitychange', handleWake);
-    window.addEventListener('focus', handleWake);
+    window.addEventListener('visibilitychange', handleWakeOrOnline);
+    window.addEventListener('focus', handleWakeOrOnline);
+    window.addEventListener('online', handleWakeOrOnline);
 
     return () => {
       if (midnightTimer) clearTimeout(midnightTimer);
       clearInterval(heartbeatInterval);
-      window.removeEventListener('visibilitychange', handleWake);
-      window.removeEventListener('focus', handleWake);
+      clearInterval(resyncInterval);
+      window.removeEventListener('visibilitychange', handleWakeOrOnline);
+      window.removeEventListener('focus', handleWakeOrOnline);
+      window.removeEventListener('online', handleWakeOrOnline);
     };
-  }, [currentRealTime]);
+  }, []);
 
   const [habits, setHabits] = useState<Habit[]>([]);
   const [logs, setLogs] = useState<HabitLog>({});
@@ -341,10 +362,10 @@ export const App: React.FC = () => {
 
   // Shared Quick Mark date across embedded desktop dial cards
   const [quickMarkDay, setQuickMarkDay] = useState<number>(() =>
-    new Date().getDate()
+    getTrustedNow().getDate()
   );
   useEffect(() => {
-    const now = new Date();
+    const now = getTrustedNow();
     const sameMonth = now.getFullYear() === currentYear && now.getMonth() === currentMonthIndex;
     setQuickMarkDay(sameMonth ? Math.min(daysInMonth, now.getDate()) : 1);
   }, [monthKey, currentYear, currentMonthIndex, daysInMonth]);
@@ -1070,7 +1091,7 @@ export const App: React.FC = () => {
       notes?: string;
     }): { saved: boolean; message: string } => {
       const catColor = CATEGORIES[entry.category]?.color || CATEGORIES.prod.color;
-      const nowIso = new Date().toISOString();
+      const nowIso = getTrustedNowIso();
       const newActivity: Activity = {
         id: `focus-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         userId: user.id || 'local-user',
@@ -1700,9 +1721,11 @@ export const App: React.FC = () => {
           setCurrentMonthIndex(m);
         }}
         onJumpToToday={() => {
-          const t = new Date();
+          const t = getTrustedNow();
           setCurrentYear(t.getFullYear());
           setCurrentMonthIndex(t.getMonth());
+          setQuickMarkDay(t.getDate());
+          setChronoDate(getTodayDateString(t));
         }}
         onOpenPdfExport={() => setIsPdfModalOpen(true)}
         user={user}

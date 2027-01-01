@@ -1,5 +1,6 @@
 import type { Activity, CustomSubject, TimeDiaryProfile } from '../types/timelog';
 import { idbSet, STORE_TIMELOGS } from './indexedDbStorage';
+import { getTrustedNow } from './trustedTime';
 
 const TIMELOG_STORAGE_PREFIX = 'chronolog_act_';
 const SUBJECTS_STORAGE_KEY = 'chronolog_subjects';
@@ -11,7 +12,7 @@ export function clearDayActivityCache(): void {
 }
 
 export function getTodayDateString(targetDate?: Date): string {
-  const dObj = targetDate || new Date();
+  const dObj = targetDate || getTrustedNow();
   const y = dObj.getFullYear();
   const m = String(dObj.getMonth() + 1).padStart(2, '0');
   const d = String(dObj.getDate()).padStart(2, '0');

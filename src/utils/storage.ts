@@ -1,5 +1,6 @@
 import { Habit, HabitLog, TaskDeadline, WeeklyTask, CellState } from '../types';
 import { idbSet, STORE_MONTHS } from './indexedDbStorage';
+import { getTrustedNow } from './trustedTime';
 
 export interface MonthData {
   habits: Habit[];
@@ -162,7 +163,7 @@ export function parseCreationDate(createdAt: string | number | undefined): {
   createdMonthKey: string;
 } {
   if (!createdAt) {
-    const now = new Date();
+    const now = getTrustedNow();
     const y = now.getFullYear();
     const m = now.getMonth();
     const d = now.getDate();
@@ -216,7 +217,7 @@ export function parseCreationDate(createdAt: string | number | undefined): {
     };
   }
 
-  const fallback = new Date();
+  const fallback = getTrustedNow();
   return {
     createdYear: fallback.getFullYear(),
     createdMonth: fallback.getMonth(),
@@ -238,7 +239,7 @@ export function getEffectiveCellStatus(
   rawStatus: CellState | undefined
 ): { status: CellState; isBeforeCreation: boolean; isAutoFilledMissed: boolean } {
   const { year, monthIndex } = parseMonthKey(monthKey);
-  const now = new Date();
+  const now = getTrustedNow();
   const currentYear = now.getFullYear();
   const currentMonth = now.getMonth();
   const currentDay = now.getDate();

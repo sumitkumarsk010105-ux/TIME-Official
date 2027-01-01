@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import type { UserProfile } from '../types';
 import { setSoundMuted, getSoundMuted } from '../utils/sound';
+import { getTrustedNow } from '../utils/trustedTime';
 
 export type ActiveAppMode = 'radial' | 'flow' | 'analytics';
 
@@ -227,7 +228,7 @@ export const Header: React.FC<HeaderProps> = ({
     }
   };
 
-  const now = new Date();
+  const now = getTrustedNow();
   const isCurrentMonthNow =
     now.getFullYear() === currentYear && now.getMonth() === currentMonthIndex;
 

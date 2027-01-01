@@ -35,6 +35,7 @@ import {
   shiftDateString,
 } from '../utils/dailyPlanStorage';
 import { formatToDDMMYYYY, getTodayDateString, loadDayActivities } from '../utils/timelogStorage';
+import { getTrustedNowIso } from '../utils/trustedTime';
 import { playCompleteSound } from '../utils/sound';
 
 interface FocusModeViewProps {
@@ -506,7 +507,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
           ? {
               ...g,
               loggedMinutes: (g.loggedMinutes || 0) + rawMins,
-              updatedAt: new Date().toISOString(),
+              updatedAt: getTrustedNowIso(),
             }
           : g
       );
@@ -518,7 +519,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
               ...t,
               completed: true,
               loggedMinutes: (t.loggedMinutes || 0) + rawMins,
-              updatedAt: new Date().toISOString(),
+              updatedAt: getTrustedNowIso(),
             }
           : t
       );
@@ -541,7 +542,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
       !isNaN(rawNum) && rawNum > 0
         ? Math.max(1, Math.min(720, Math.round(newTaskDurationUnit === 'hr' ? rawNum * 60 : rawNum)))
         : 0;
-    const nowIso = new Date().toISOString();
+    const nowIso = getTrustedNowIso();
     const newTask: DailyPlanTask = {
       id: `plan-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       date: planDate,
@@ -581,7 +582,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
   const handleCopyPreviousDay = () => {
     if (prevPlanTasks.length === 0) return;
     const existingTitles = new Set(currentPlanTasks.map((t) => t.title.trim().toLowerCase()));
-    const nowIso = new Date().toISOString();
+    const nowIso = getTrustedNowIso();
     const copied: DailyPlanTask[] = prevPlanTasks
       .filter((t) => !existingTitles.has(t.title.trim().toLowerCase()))
       .map((t, idx) => ({
@@ -665,7 +666,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
         ? newGoalTargetDate
         : computeTargetDateFromDuration(todayStr, Math.max(1, Math.min(3650, Math.round(newGoalAmount || 1))), newGoalUnit);
     const daysSpan = Math.max(1, computeDaysRemaining(targetDate, todayStr));
-    const nowIso = new Date().toISOString();
+    const nowIso = getTrustedNowIso();
     const nextGoal: GoalItem = {
       id: `goal-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       title: trimmed,
@@ -691,7 +692,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
               ...g,
               completed: !g.completed,
               progress: !g.completed ? 100 : g.progress === 100 ? 0 : g.progress,
-              updatedAt: new Date().toISOString(),
+              updatedAt: getTrustedNowIso(),
             }
           : g
       )
@@ -707,7 +708,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
               ...g,
               progress: clamped,
               completed: clamped === 100,
-              updatedAt: new Date().toISOString(),
+              updatedAt: getTrustedNowIso(),
             }
           : g
       )

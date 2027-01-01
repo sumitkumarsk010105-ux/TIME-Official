@@ -1,4 +1,5 @@
 import { loadDayActivities, getTodayDateString } from './timelogStorage';
+import { getTrustedNow } from './trustedTime';
 import type { Activity } from '../types/timelog';
 
 export const WALLPAPER_PREFS_KEY = 'time_lockscreen_wallpaper_v1';
@@ -77,7 +78,7 @@ export function buildCurrentYearHeatmap(
 ): YearHeatmapSummary {
   const todayStr = getTodayDateString();
   const [todayYear] = todayStr.split('-').map(Number);
-  const year = todayYear || new Date().getFullYear();
+  const year = todayYear || getTrustedNow().getFullYear();
   const leap = isLeapYear(year);
   const totalDays = leap ? 366 : 365;
 

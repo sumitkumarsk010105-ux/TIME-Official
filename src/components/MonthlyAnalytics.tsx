@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import type { Habit, CellState, HabitIconMode } from '../types';
 import { getEffectiveCellStatus, parseMonthKey } from '../utils/storage';
+import { getTrustedNow } from '../utils/trustedTime';
 import { resolveHabitIcon } from '../utils/habitIcons';
 import { HABITS_PER_DIAL } from './CircularRadialChart';
 import { playCompleteSound, playMissedSound, playResetSound } from '../utils/sound';
@@ -53,7 +54,7 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
   className = '',
 }) => {
   const { year, monthIndex } = parseMonthKey(monthKey);
-  const now = new Date();
+  const now = getTrustedNow();
   const isCurrentMonth = now.getFullYear() === year && now.getMonth() === monthIndex;
   const todayDay = isCurrentMonth ? now.getDate() : Math.min(daysInMonth, 1);
 
@@ -74,7 +75,7 @@ export const MonthlyAnalytics = React.memo<MonthlyAnalyticsProps>(({
   // Keep uncontrolled selectedDay valid & synced when switching months
   useEffect(() => {
     if (controlledDay === undefined) {
-      const d = new Date();
+      const d = getTrustedNow();
       const sameMonth = d.getFullYear() === year && d.getMonth() === monthIndex;
       setInternalDay(sameMonth ? Math.min(daysInMonth, d.getDate()) : 1);
     }

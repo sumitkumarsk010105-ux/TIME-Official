@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import type { Habit, CellState } from '../types';
 import { getEffectiveCellStatus, parseMonthKey } from '../utils/storage';
+import { getTrustedNow } from '../utils/trustedTime';
 import { playCompleteSound, playMissedSound, playResetSound } from '../utils/sound';
 import { triggerConfetti } from '../utils/confetti';
 import { useHabitDropTarget } from './HabitReorderGrid';
@@ -118,7 +119,7 @@ export const CircularRadialChart = React.memo<CircularRadialChartProps>(({
   // Month & Day calculations
   const { year, monthIndex } = parseMonthKey(monthKey);
   const { isCurrentMonth, currentDay, monthName } = useMemo(() => {
-    const now = new Date();
+    const now = getTrustedNow();
     const isCurrent = now.getFullYear() === year && now.getMonth() === monthIndex;
     const day = isCurrent ? now.getDate() : -1;
     const name = new Date(year, monthIndex, 1).toLocaleDateString('en-US', { month: 'long' });
