@@ -17,10 +17,10 @@
 ## Promotional Video
 
 <div align="center">
-  <a href="https://github.com/sumitkumarsk010105-ux/TIME-Official/releases/download/promo-media/TIME-Phone-Ad-FINAL.mp4">
+  <a href="https://sumitkumarsk010105-ux.github.io/TIME-Official/video.html">
     <img src="docs/media/video-thumbnail.png" width="840" alt="Watch the TIME Promotional Video" />
   </a>
-  <p><sub>Click above to watch / download <strong>TIME-Phone-Ad-FINAL.mp4</strong> (recorded using isolated synthetic demo data — zero personal information).</sub></p>
+  <p><sub>Click above to <strong>watch in browser</strong> · Optional <a href="https://github.com/sumitkumarsk010105-ux/TIME-Official/releases/download/promo-media/TIME-Phone-Ad-FINAL.mp4">Download MP4</a> (synthetic demo data — zero personal information).</sub></p>
 </div>
 
 ---
@@ -137,3 +137,4 @@ npm run build    # Production build + Service Worker asset manifest injection
 ## Backup & Restoration
 - **Desktop Local Mode**: Header **Lock / Security** → **Backup & Restore and Daily Targets** to manage `%LOCALAPPDATA%\TIME\Daily Backups`.
 - **Public Browser Mode**: **Lock / Security** → **Backup & Restore and Daily Targets** → **Export Backup (`.json`)** / **Import / Restore Backup**.
+
