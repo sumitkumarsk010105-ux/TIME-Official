@@ -124,7 +124,7 @@ export function buildCurrentYearHeatmap(
   }
 
   const progressPct = Math.min(100, Math.round((dayOfYear / totalDays) * 100));
-  const fingerprint = `black-v1:${year}:${todayStr}:${activeDays}:${totalProdMinutes}:${hashAcc}`;
+  const fingerprint = `black-v2:${year}:${todayStr}:${activeDays}:${totalProdMinutes}:${hashAcc}`;
 
   return {
     year,
@@ -219,37 +219,39 @@ export function renderYearHeatmapWallpaperCanvas(
   ctx.fillRect(0, 0, width, height);
 
   // Fit all four rows between the native clock/date and the unlock controls.
-  const safeTop = Math.ceil(height * 0.43);
-  const safeBottom = Math.floor(height * 0.82);
-  const headerH = Math.round(width * 0.09);
+  const safeTop = Math.ceil(height * 0.37);
+  const safeBottom = Math.floor(height * 0.83);
+  const headerH = Math.round(width * 0.096);
   const legendH = Math.round(width * 0.055);
   const monthsPerRow = 3;
   const monthRows = 4;
-  const monthGapX = Math.round(width * 0.045);
-  const cellGap = Math.round(width * 0.005);
+  const innerW = Math.round(width * 0.89);
+  const monthGapX = Math.round(width * 0.05);
+  const monthBlockW = Math.floor((innerW - 2 * monthGapX) / monthsPerRow);
+  const monthLabelH = Math.round(width * 0.036);
+  const monthGapY = Math.round(width * 0.018);
+  const cellGap = Math.round(width * 0.004);
   const availableH = safeBottom - safeTop - headerH - legendH;
-  // Each month needs six weeks, five gaps, a label and space before the next row.
+  // Android's cached renderer uses square cells. Spread columns independently on shorter screens.
+  const rowH = (availableH - (monthRows - 1) * monthGapY) / monthRows;
   const cellSize = Math.floor(Math.min(
-    (availableH / monthRows - 5 * cellGap) / 8,
-    (width * 0.84 - 2 * monthGapX - 18 * cellGap) / 21
+    (rowH - monthLabelH - 5 * cellGap) / 6,
+    (monthBlockW - 6 * cellGap) / 7
   ));
-  const monthBlockW = cellSize * 7 + cellGap * 6;
-  const monthLabelH = Math.round(cellSize * 1.25);
+  const columnStep = (monthBlockW - cellSize) / 6;
   const monthBlockH = monthLabelH + cellSize * 6 + cellGap * 5;
-  const monthGapY = Math.floor(cellSize * 0.75);
   const gridH = monthRows * monthBlockH + (monthRows - 1) * monthGapY;
-  const innerW = monthsPerRow * monthBlockW + (monthsPerRow - 1) * monthGapX;
   const contentX = Math.round((width - innerW) / 2);
   const headerY = safeTop + Math.floor((availableH - gridH) / 2);
 
   ctx.textBaseline = 'top';
   ctx.fillStyle = palette.inkPrimary;
-  ctx.font = `700 ${Math.round(width * 0.048)}px "Instrument Serif", Georgia, serif`;
+  ctx.font = `700 ${Math.round(width * 0.055)}px "Instrument Serif", Georgia, serif`;
   ctx.textAlign = 'left';
   ctx.fillText(String(summary.year), contentX, headerY);
 
   ctx.fillStyle = palette.inkSecondary;
-  ctx.font = `600 ${Math.round(width * 0.025)}px "JetBrains Mono", monospace`;
+  ctx.font = `600 ${Math.round(width * 0.029)}px "JetBrains Mono", monospace`;
   ctx.textAlign = 'right';
   if (!drawing) ctx.fillText(
     `DAY ${summary.dayOfYear}/${summary.totalDays}  ·  ${summary.progressPct}%`,
@@ -258,7 +260,7 @@ export function renderYearHeatmapWallpaperCanvas(
   );
 
   // Subtle progress bar under header
-  const barY = headerY + Math.round(width * 0.062);
+  const barY = headerY + Math.round(width * 0.07);
   const barH = Math.max(4, Math.round(width * 0.006));
   drawRoundedRect(ctx, contentX, barY, innerW, barH, barH);
   ctx.fillStyle = palette.heat[0];
@@ -288,7 +290,7 @@ export function renderYearHeatmapWallpaperCanvas(
     const my = gridStartY + row * (monthBlockH + monthGapY);
 
     ctx.fillStyle = palette.inkSecondary;
-    ctx.font = `600 ${Math.round(cellSize * 0.94)}px "Inter Tight", system-ui, sans-serif`;
+    ctx.font = `600 ${Math.round(width * 0.03)}px "Inter Tight", system-ui, sans-serif`;
     ctx.fillText(MONTH_SHORT[m], mx, my);
 
     const monthCells = byMonth[m];
@@ -300,7 +302,7 @@ export function renderYearHeatmapWallpaperCanvas(
       const slot = firstDow + i;
       const cxIdx = slot % 7;
       const cyIdx = Math.floor(slot / 7);
-      const x = mx + cxIdx * (cellSize + cellGap);
+      const x = mx + Math.round(cxIdx * columnStep);
       const y = my + monthLabelH + cyIdx * (cellSize + cellGap);
 
       if (drawing) {
@@ -329,12 +331,12 @@ export function renderYearHeatmapWallpaperCanvas(
   // Footer Legend: Active days + Less ■■■■■ More
   const legendY = gridStartY + gridH + Math.round(legendH * 0.42);
   ctx.textBaseline = 'middle';
-  ctx.font = `500 ${Math.round(width * 0.021)}px "JetBrains Mono", monospace`;
+  ctx.font = `500 ${Math.round(width * 0.026)}px "JetBrains Mono", monospace`;
   ctx.fillStyle = palette.inkSecondary;
   ctx.textAlign = 'left';
   if (!drawing) ctx.fillText(`${summary.activeDays} active days`, contentX, legendY);
 
-  const sqSize = Math.max(10, Math.round(cellSize * 0.62));
+  const sqSize = Math.round(width * 0.023);
   const sqGap = Math.max(3, Math.round(sqSize * 0.25));
   const legendRightX = contentX + innerW;
   ctx.textAlign = 'right';
