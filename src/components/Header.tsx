@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { TimeLogo } from './TimeLogo';
 import { LockScreenWallpaperSection } from './LockScreenWallpaperSection';
+import { DesktopWallpaperModal } from './DesktopWallpaperModal';
+import { isWindowsElectron } from '../utils/windowsDesktopWallpaper';
 import {
   ChevronLeft,
   ChevronRight,
@@ -173,6 +175,8 @@ export const Header: React.FC<HeaderProps> = ({
   const [isMuted, setIsMuted] = useState<boolean>(() => getSoundMuted());
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [wallpaperOpen, setWallpaperOpen] = useState(false);
+  const [desktopWallpaperOpen, setDesktopWallpaperOpen] = useState(false);
+  const isWinDesktop = isWindowsElectron();
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
   const [logoutInput, setLogoutInput] = useState('');
@@ -528,6 +532,18 @@ export const Header: React.FC<HeaderProps> = ({
               {isEmailReportEnabled && (
                 <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.8)]" />
               )}
+            </button>
+          )}
+
+          {isWinDesktop && (
+            <button
+              type="button"
+              onClick={() => setDesktopWallpaperOpen(true)}
+              title="Desktop Wallpaper"
+              aria-label="Desktop Wallpaper"
+              className="p-1.5 xl:p-2 rounded-full border border-[var(--border-paper)] bg-paper-card text-ink-secondary hover:text-[var(--gold-ink)] transition-colors"
+            >
+              <Wallpaper className="w-4 h-4" />
             </button>
           )}
 
@@ -991,6 +1007,9 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
       )}
       {wallpaperOpen && <LockScreenWallpaperSection onClose={() => setWallpaperOpen(false)} />}
+      {isWinDesktop && desktopWallpaperOpen && (
+        <DesktopWallpaperModal onClose={() => setDesktopWallpaperOpen(false)} />
+      )}
     </header>
   );
 };

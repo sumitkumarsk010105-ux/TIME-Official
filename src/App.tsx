@@ -98,6 +98,12 @@ import {
   isNativeLockScreenWallpaperSupported,
 } from './utils/lockScreenWallpaperBridge';
 import {
+  buildCurrentDesktopSnapshot,
+  buildDesktopWallpaperFingerprint,
+  isWindowsElectron,
+  renderDesktopHeatmapCanvas,
+} from './utils/windowsDesktopWallpaper';
+import {
   getMsUntilTrustedMidnight,
   getTrustedNow,
   getTrustedNowIso,
@@ -1063,6 +1069,56 @@ export const App: React.FC = () => {
       window.removeEventListener('time-wallpaper-data', queue);
       window.removeEventListener('time-trusted-epoch', queue);
       document.removeEventListener('visibilitychange', queue);
+    };
+  }, [currentRealTime]);
+
+  // Windows Electron Desktop Wallpaper auto-sync (strictly no-op on browser/mobile/Android)
+  useEffect(() => {
+    if (!isWindowsElectron()) return;
+    const bridge = window.timeDesktop?.wallpaper;
+    if (!bridge) return;
+    let timer: number;
+    let cancelled = false;
+
+    const runSync = async (forceApply = false) => {
+      try {
+        const { config, display } = await bridge.getState();
+        if (cancelled) return;
+        const fresh = buildCurrentDesktopSnapshot();
+        await bridge.saveSnapshot(fresh.snapshot);
+        if (!config.autoUpdate && !forceApply) return;
+        const fp = buildDesktopWallpaperFingerprint(fresh.summary, config, display);
+        if (!forceApply && config.lastFingerprint === fp) return;
+        const canvas = renderDesktopHeatmapCanvas(fresh.snapshot, config, display);
+        await bridge.applyWallpaper({
+          pngDataUrl: canvas.toDataURL('image/png'),
+          fingerprint: fp,
+          year: fresh.summary.year,
+          snapshot: fresh.snapshot,
+        });
+      } catch {
+        // Wallpaper failures must never interfere with TIME.
+      }
+    };
+
+    const queue = (force = false) => {
+      clearTimeout(timer);
+      timer = window.setTimeout(() => void runSync(force), force ? 150 : 1200);
+    };
+
+    queue(false);
+    const onData = () => queue(false);
+    window.addEventListener('time-wallpaper-data', onData);
+    window.addEventListener('time-trusted-epoch', onData);
+    document.addEventListener('visibilitychange', onData);
+    const offRefresh = bridge.onRefreshRequested(() => queue(true));
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      window.removeEventListener('time-wallpaper-data', onData);
+      window.removeEventListener('time-trusted-epoch', onData);
+      document.removeEventListener('visibilitychange', onData);
+      offRefresh();
     };
   }, [currentRealTime]);
   const [dailyPlans, setDailyPlans] = useState<Record<string, DailyPlanTask[]>>(() => loadAllDailyPlans());
