@@ -1,39 +1,98 @@
-<img src="public/time-clock.svg" width="48" height="48" alt="TIME golden clock and checkmark logo" />
+﻿<div align="center">
+  <img src="public/time-clock.svg" width="64" height="64" alt="TIME golden clock and checkmark logo" />
+  <h1>TIME</h1>
+  <p><strong>Local-first circular habit tracker, 24-hour time diary, focus planner, and productivity analytics workspace.</strong></p>
 
-# TIME
-
-**TIME** is a local-first circular habit tracker, 24-hour time diary, and productivity analytics workspace built with React, TypeScript, Tailwind CSS, IndexedDB, and Vite.
-
-It is designed around two strictly separated runtime modes from one shared codebase:
-
-- **Desktop / Local Mode (`127.0.0.1`)**: Local Node/Vite API persistence (`data/local_db.json`), Windows DPAPI-encrypted automatic daily backups (`%LOCALAPPDATA%\TIME\Daily Backups`), scrypt password hashing (`local-db-security.ts`), desktop shortcut tooling (`Refresh_Desktop_Icon.ps1`), and optional local Gmail SMTP monthly reports.
-- **Public Browser Mode (`VITE_PUBLIC_WEB=true` / Vercel)**: Pure static offline PWA. Every browser profile starts with an empty on-device workspace stored strictly in that browser's **IndexedDB + `localStorage`** (`Local Device Profile`), with portable `.json` workspace backup export/import, **zero** `/api/*` server endpoints, **zero** telemetry, and **zero** shared accounts or server-side personal data.
+  <p>
+    <a href="https://time-official.vercel.app">Web App (PWA)</a> ·
+    <a href="https://github.com/sumitkumarsk010105-ux/TIME-Official/releases/latest">Windows Installer</a> ·
+    <a href="https://github.com/sumitkumarsk010105-ux/TIME-Official/releases/tag/promo-media">Promo Video</a> ·
+    <a href="#features">Features</a> ·
+    <a href="#privacy-architecture--storage-limitations">Privacy</a>
+  </p>
+</div>
 
 ---
 
-## Core Features
+## Promotional Video
 
-### 1. Circular Habit Tracker
-- **5-Ring Concentric Open-Arc Dials**: Automatic overflow to `DIAL 02+` when a dial reaches 5 habits (`280°` open arc, outer-to-inner radial rings).
-- **Interactive Day Scheduling & Undo**: Click perimeter day numbers (`DayDetailModal`) or individual ring cells; supports Done/Missed status, pre-creation date awareness, and non-blocking Undo snackbar (`UndoSnackbar`).
-- **Habit Organization**: Drag-and-drop habit reordering (`HabitReorderGrid`), instant search filtering with clear empty state, dial deletion + undo, `Tasks & Deadlines`, and `Weekly Recurring Tasks`.
-- **Smart Copy Month**: Safely copies habit definitions with blank completion logs across months/years (including Dec→Jan year rollover, 28/29/30/31-day calendars, same-month prevention, and existing destination habit preservation).
+<div align="center">
+  <a href="https://github.com/sumitkumarsk010105-ux/TIME-Official/releases/download/promo-media/TIME-Phone-Ad-FINAL.mp4">
+    <img src="docs/media/video-thumbnail.png" width="840" alt="Watch the TIME Promotional Video" />
+  </a>
+  <p><sub>Click above to watch / download <strong>TIME-Phone-Ad-FINAL.mp4</strong> (recorded using isolated synthetic demo data — zero personal information).</sub></p>
+</div>
 
-### 2. 24-Hour Time Diary & NLP Classifier
-- **1440-Minute Split Canvas (`AM` & `PM`)**: 15-minute snapping, drag-to-move, top/bottom drag-to-resize, unlogged gap quick-log pills, `12h`/`24h` formatting, midnight boundary (`23:45–24:00`), overlap warnings with *Jump to Next Free Time*, date navigation, and Clear Day with Undo.
-- **On-Device NLP Activity Classifier (`nlpClassifier.ts`)**: Multi-pass deterministic classification (phrase → exact token → normalized vowel/repeat → strict Levenshtein) across `Productive`, `Fitness & Wellness`, `Sleep & Recovery`, and `Procrastination`, plus automatic >7h sleep Over-sleep awareness.
+---
 
-### 3. Analytics & Custom Daily Targets
-- **Daily & Multi-Day Breakdown (`analyticsMath.ts`, `ChronoAnalytics.tsx`)**: Displays `Logged`, `Unlogged`, `Efficiency %`, category totals/averages, status badges, and monotone cubic Hermite trend curves (`Current Day (24h)`, `7 Days`, `14 Days`, `30 Days`, `Custom Range`).
-- **Adaptive Grid**: 2-column layout for 7-day & `<= 7`-day custom ranges; full-width 1-column layout for `24h`, `14 Days`, `30 Days`, and `> 7`-day custom ranges with per-point hover tooltips.
-- **Custom Daily Targets (`LocalDataSettingsModal.tsx`)**: Configurable min/max hours/minutes for Productive, Fitness & Wellness, Sleep & Recovery, and Procrastination limit—reflected live in analytics metrics, target reference zones, status indicators, and exported PDFs.
+## Screenshots
 
-### 4. Reports & PDF Export
-- **Habit Tracker Reports (`PdfExportModal.tsx` + `PrintableReport.tsx`)**: Monthly (`Single Month`, `Compare Months`, `Month Range` in `Circular Chart`, `Table`, or `Both`) and Daily (`Single Date`, cross-month `Date Range`) print-ready matrices.
-- **24h Time Diary Vector PDF (`pdfGenerators.ts`)**: Multi-page landscape matrix combining executive KPIs, custom daily target status, multi-day breakdown table, and chronological day ledger.
+### Desktop Workspace
 
-### 5. Themes, Audio & Passcode Lock
-- **19 Color Themes (`7` Light + `12` Dark)** with dual-dot theme preview swatches, synchronized lock-screen styling, Quote Banner with browser Web Speech synthesis, synthesized Web Audio feedback toggle, reduced-motion support, and casual interface passcode lock.
+| Circular Habit Dials & Right Marking Rail | 24-Hour Time Diary (AM/PM) |
+| :---: | :---: |
+| ![TIME Desktop Circular Habit Tracker](docs/media/01-desktop-habits.png) | ![TIME Desktop 24h Time Diary](docs/media/02-desktop-diary.png) |
+
+| Focus Timer, To-Do List & Long-Term Goals | Unified Stats, Trends & Heatmap |
+| :---: | :---: |
+| ![TIME Desktop Focus and Daily Plan](docs/media/03-desktop-focus.png) | ![TIME Desktop Unified Stats](docs/media/04-desktop-analytics.png) |
+
+### Windows Desktop Heatmap Wallpaper & Native Tray
+
+| Pure Black 6×2 Landscape Yearly Heatmap | Compact Tray Wallpaper Controls |
+| :---: | :---: |
+| ![Windows Desktop Heatmap Wallpaper](docs/media/10-windows-desktop-wallpaper.png) | ![Windows Tray Wallpaper Panel](docs/media/09-windows-tray-panel.png) |
+
+### Mobile Experience
+
+| Habit Tracker & Quick Mark | Focus Timer | Stats & Heatmap | Lock Screen Wallpaper |
+| :---: | :---: | :---: | :---: |
+| ![Mobile Habits](docs/media/05-mobile-habits.png) | ![Mobile Focus](docs/media/06-mobile-focus.png) | ![Mobile Stats](docs/media/07-mobile-stats.png) | ![Mobile Wallpaper](docs/media/08-mobile-wallpaper.png) |
+
+---
+
+## Availability & Downloads
+
+| Platform | Download / Link | Notes |
+| :--- | :--- | :--- |
+| **Web / PWA** | [time-official.vercel.app](https://time-official.vercel.app) | Offline-first, pure on-device storage (`IndexedDB` + `localStorage`), installable on desktop & mobile |
+| **Windows Desktop** | [Latest Release](https://github.com/sumitkumarsk010105-ux/TIME-Official/releases/latest) | Auto-updating Electron desktop app + lightweight native wallpaper tray helper |
+| **Android** | [Releases](https://github.com/sumitkumarsk010105-ux/TIME-Official/releases) | Flattened mobile UI + optional native Current Year Lock Screen Heatmap Wallpaper |
+
+---
+
+## Features
+
+### 1. Circular Habit Tracker & Quick Mark
+- **5-Ring Concentric Oval Dials**: Automatic overflow to `DIAL 02+` when a dial reaches 5 habits.
+- **Right Marking Rail (Desktop) & Attached Quick Mark (Mobile)**: Single-tap **Done / Missed / Pending** toggles (tap active again to clear), monthly completion percentages, and date navigation (`Prev`, `Next`, `Today`, calendar picker).
+- **Optional Smart Habit Icons**: Local keyword matching (`Auto`, `Custom`, `None`) with English, Hindi & Hinglish search.
+- **Organization**: Drag-and-drop reordering, search, `Ctrl+H` quick-add shortcut, Undo snackbar, **Monthly Targets**, **Weekly Targets**, and smart **Copy Month** (with Dec→Jan rollover).
+
+### 2. 24-Hour Time Diary & Smart Classifier
+- **1440-Minute Split Canvas (`AM` & `PM`)**: 15-minute snapping, drag-to-move, top/bottom drag-to-resize (mouse & touch), unlogged gap quick-log pills, `12h`/`24h` toggle, and Clear Day with Undo.
+- **On-Device NLP Classifier (`nlpClassifier.ts`)**: Deterministic categorization across `Productive`, `Fitness & Wellness`, `Sleep & Recovery`, and `Procrastination`.
+
+### 3. Focus Timer, To-Do List & Long-Term Goals
+- **Focus Timer & Stopwatch**: Customizable minute/hour/decimal-hour presets via compact popover. Automatically logs completed sessions to the 24h Time Diary.
+- **Daily To-Do List**: `Today` / `Tomorrow` planning, priority badges (`High`, `Normal`, `Low`), `Copy Yesterday`, duration estimates, and one-click `Focus`.
+- **Long-Term Goals**: Duration or target-date countdowns, compact progress sliders, and logged focus time tracking.
+
+### 4. Unified Stats, Trends & Consistency Heatmap
+- **Daily Overview**: Logged time, unlogged time, efficiency %, and category durations with custom target status badges.
+- **Wrapped Multi-Track Trends Chart**: `Prod`, `Fit`, `Sleep`, and `Waste` across `24h`, `7d`, `30d`, and `Custom` ranges with zero horizontal scrolling.
+- **Consistency Heatmap**: `90 Days` and `1 Year` views with streak, active days, and day-detail inspection.
+- **Plans & Goals Summary**: To-do completion, focus logged vs. planned, active/completed goals, and priority breakdown (`7D`, `30D`, `All`).
+
+### 5. Yearly Heatmap Wallpapers
+- **Windows Desktop Wallpaper**: Pure `#000000` landscape **6×2** yearly heatmap rendered at exact physical monitor resolution (pixel-snapped, taskbar-safe, lossless PNG), `30%–100%` size (default `65%`), **3×3 alignment grid**, margins, optional Auto-update & Start with Windows (OFF by default), and Restore Previous Wallpaper.
+- **Android Lock Screen Wallpaper**: Complete current calendar year (`365` / `366` days), Auto-Update toggle (OFF by default), Set/Update controls, and PNG fallback.
+
+### 6. Hybrid Trusted Time, Quotes & Reports
+- **Hybrid Trusted Time (`trustedTime.ts`)**: Server timestamp sync when online + monotonic elapsed time (`performance.now()`) offline.
+- **10,000 Offline Non-Repeating Quotes**: Fisher-Yates shuffle bag persisted locally, rotating on open, tab switch, window focus, or refresh.
+- **Backup & PDF Export**: Portable `.json` backup/restore plus print-ready **Habit Tracker** and **24h Time Diary** PDF exports.
+- **19 Color Themes**: `7` Light + `12` Dark themes with optional casual 4-digit passcode lock.
 
 ---
 
@@ -53,15 +112,15 @@ It is designed around two strictly separated runtime modes from one shared codeb
 ## Local Setup & Commands
 
 ### Prerequisites
-- **Node.js** `20+` (verified on Node `v22.14.0`) and **npm**
+- **Node.js** `20+` and **npm**
 
-### Install & Run Locally (Desktop / Local Mode)
+### Install & Run Locally
 ```bash
 npm install
 npm run dev      # Starts Vite on http://127.0.0.1:5174/
 ```
 
-### Build & Preview Public Browser Mode (Zero Local API / Pure PWA)
+### Build & Preview Public Browser Mode (Pure PWA)
 ```bash
 VITE_PUBLIC_WEB=true npm run build
 npm run preview
@@ -69,21 +128,12 @@ npm run preview
 
 ### Automated Verification
 ```bash
-npm run lint                                               # TypeScript type-check (tsc --noEmit)
-npm run build                                              # Production build + Service Worker asset manifest injection
-node --test tests/core.test.mjs                            # Unit & DPAPI/security integration tests (11 tests)
-node --test tests/e2e.playwright.mjs tests/e2e-extended.test.mjs  # Headless Chromium E2E + Public Mode + Offline PWA
+npm run lint     # TypeScript type-check (tsc --noEmit)
+npm run build    # Production build + Service Worker asset manifest injection
 ```
 
 ---
 
 ## Backup & Restoration
-- **Desktop Local Mode**: Open the header **Lock / Security** button → **Backup & Restore and Daily Targets** to configure `%LOCALAPPDATA%\TIME\Daily Backups` retention (`1–365` days), trigger **Back Up Now**, or **Restore Backup** (creates a safety snapshot automatically before restoring).
-- **Public Browser Mode**: Open **Lock / Security** → **Backup & Restore and Daily Targets** → **Export Backup (`.json`)** to save a portable JSON snapshot, or **Import / Restore Backup** to restore into any browser profile.
-
----
-
-## Known Limitations
-- **Time Diary Split/Merge UI**: `splitActivity` and `mergeActivities` utilities and `App.tsx` state handlers exist and pass unit tests, while dedicated UI trigger buttons are not yet rendered inside `ActivityEditorModal`.
-- **Native Windows 11 Taskbar Visual Verification**: High-resolution multi-layer `public/desktop_icon.ico` (`16`–`256px`) and `public/favicon.ico` assets are verified on disk; live visual inspection on the native Windows 11 taskbar requires desktop GUI inspection (reserved for Codex).
-- **Browser Automation Tooling**: Headless Playwright Chromium E2E suites provide full browser/network/PWA coverage where `chrome-devtools-mcp` is unavailable without a system `chrome.exe` installation.
+- **Desktop Local Mode**: Header **Lock / Security** → **Backup & Restore and Daily Targets** to manage `%LOCALAPPDATA%\TIME\Daily Backups`.
+- **Public Browser Mode**: **Lock / Security** → **Backup & Restore and Daily Targets** → **Export Backup (`.json`)** / **Import / Restore Backup**.
