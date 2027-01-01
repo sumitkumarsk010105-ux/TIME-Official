@@ -86,6 +86,17 @@ import { isCloudSyncConfigured } from './utils/supabaseClient';
 import { isLocalDesktopRuntime } from './utils/runtimeEnv';
 import { isBackupRestoring, lastRestoreTime, RESTORE_REVISION_KEY, runDailyBackup } from './utils/localBackups';
 import {
+  buildCurrentYearHeatmap,
+  canvasToPngDataUrl,
+  loadWallpaperPrefs,
+  renderYearHeatmapWallpaperCanvas,
+  saveWallpaperPrefs,
+} from './utils/yearHeatmapWallpaper';
+import {
+  applyLockScreenWallpaper,
+  isNativeLockScreenWallpaperSupported,
+} from './utils/lockScreenWallpaperBridge';
+import {
   DAILY_TARGETS_KEY,
   getTargetUserScope,
   hasAnyConfiguredTarget,
@@ -976,6 +987,60 @@ export const App: React.FC = () => {
     if (appMode === 'flow' && flowView === 'diary') void loadChronoAnalytics();
   }, [appMode, flowView]);
   const [chronoActivities, setChronoActivities] = useState<Activity[]>([]);
+
+  // Optional mobile-only Lock Screen Heatmap Wallpaper auto-update (disabled by default).
+  // Runs strictly on native Android APK when Auto-Update is enabled; zero work when disabled.
+  useEffect(() => {
+    if (!isNativeLockScreenWallpaperSupported()) return;
+    let timer: number | undefined;
+    let midnightTimer: number | undefined;
+
+    const tryAutoUpdate = () => {
+      const prefs = loadWallpaperPrefs();
+      if (!prefs.autoUpdate) return;
+      const summary = buildCurrentYearHeatmap(chronoDate, chronoActivities);
+      if (prefs.lastFingerprint === summary.fingerprint && prefs.lastYear === summary.year) {
+        return;
+      }
+      try {
+        const canvas = renderYearHeatmapWallpaperCanvas(summary);
+        const res = applyLockScreenWallpaper(canvasToPngDataUrl(canvas));
+        if (res.success) {
+          saveWallpaperPrefs({
+            ...prefs,
+            lastUpdatedAt: Date.now(),
+            lastYear: summary.year,
+            lastFingerprint: summary.fingerprint,
+          });
+        }
+      } catch {
+        // Silent failure in background auto-update; user can retry manually in Settings.
+      }
+    };
+
+    timer = window.setTimeout(tryAutoUpdate, 2000);
+
+    const scheduleMidnight = () => {
+      const now = new Date();
+      const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 10);
+      midnightTimer = window.setTimeout(() => {
+        tryAutoUpdate();
+        scheduleMidnight();
+      }, Math.max(1000, next.getTime() - now.getTime()));
+    };
+    scheduleMidnight();
+
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') tryAutoUpdate();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+
+    return () => {
+      if (timer !== undefined) window.clearTimeout(timer);
+      if (midnightTimer !== undefined) window.clearTimeout(midnightTimer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [chronoDate, chronoActivities]);
   const [dailyPlans, setDailyPlans] = useState<Record<string, DailyPlanTask[]>>(() => loadAllDailyPlans());
   const [goals, setGoals] = useState<GoalItem[]>(() => loadGoals());
 

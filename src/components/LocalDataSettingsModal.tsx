@@ -17,6 +17,7 @@ import {
 import type { BackupStatus } from '../utils/localBackups';
 import { isLocalDesktopRuntime } from '../utils/runtimeEnv';
 import { DailyTargetsEditor } from './DailyTargetsEditor';
+import { LockScreenWallpaperSection } from './LockScreenWallpaperSection';
 import { useModalKeyboard } from '../utils/useModalKeyboard';
 
 const field = 'w-full min-w-0 rounded-lg border border-[var(--border-paper)] bg-paper-card px-2.5 py-2 text-sm text-ink-primary';
@@ -206,6 +207,7 @@ export function LocalDataSettingsModal({
                     }}
                   />
                 </div>
+                <LockScreenWallpaperSection />
               </div>
             )
           ) : (
