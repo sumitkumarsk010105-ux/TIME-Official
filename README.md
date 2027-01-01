@@ -34,10 +34,11 @@
 | :---: | :---: |
 | ![Mobile Application Showcase](docs/media/promo/TIME-Phone-preview-frame.jpg) | ![Analytics and Productivity Insights](docs/media/promo/phone-review-4.jpg) |
 
-<div align="center">
-  <img src="docs/media/promo/still-06-wallpapers-v2.webp" width="900" alt="Windows Desktop and Android Lock Screen Heatmap Wallpapers" />
-  <p><sub>Windows Desktop &amp; Android Lock Screen yearly heatmap wallpapers. <em>6.1 MB Private WS is a measured example on an 8 GB RAM Windows laptop with integrated AMD Radeon graphics, not a guaranteed value across all devices.</em></sub></p>
-</div>
+| The Same Day, In Your Hand | Wallpaper Showcase |
+| :---: | :---: |
+| ![Mobile Trio — Habits, Focus & Stats](docs/media/promo/phone-review-3.jpg) | ![Windows Desktop and Android Lock Screen Heatmap Wallpapers](docs/media/promo/still-06-wallpapers-v2.webp) |
+
+<p align="center"><sub><em>6.1 MB Private WS (Windows tray) is a measured example on an 8 GB RAM laptop with integrated AMD Radeon graphics, not a guaranteed value across all devices.</em></sub></p>
 
 ---
 
@@ -139,3 +140,4 @@ npm run build    # Production build + Service Worker asset manifest injection
 ## Backup & Restoration
 - **Desktop Local Mode**: Header **Lock / Security** → **Backup & Restore and Daily Targets** to manage `%LOCALAPPDATA%\TIME\Daily Backups`.
 - **Public Browser Mode**: **Lock / Security** → **Backup & Restore and Daily Targets** → **Export Backup (`.json`)** / **Import / Restore Backup**.
+
