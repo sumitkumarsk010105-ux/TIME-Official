@@ -32,7 +32,7 @@ export interface TrustedDateParts {
 const TRUSTED_TIME_STORAGE_KEY = 'time_trusted_clock_v1';
 const MIN_SYNC_INTERVAL_MS = 60 * 1000; // avoid redundant bursts
 const FETCH_TIMEOUT_MS = 4500;
-const SUPABASE_FALLBACK_URL = 'https://mrrxavtbtplhmpreupyz.supabase.co/rest/v1/';
+const TIME_ORIGIN = 'https://time-official.vercel.app';
 
 let anchorServerMs: number | null = null;
 let anchorMonoMs: number | null = null;
@@ -40,6 +40,7 @@ let lastSyncAttemptMs = 0;
 let lastVerifiedSyncMs: number | null = null;
 let activeSyncPromise: Promise<TrustedTimeSnapshot> | null = null;
 let configuredTimeZone: string | null = null;
+let nativeAnchor = false;
 
 const listeners = new Set<(snap: TrustedTimeSnapshot) => void>();
 
@@ -97,13 +98,27 @@ function getMonoNow(): number {
 }
 
 export function getTrustedTimeSource(): TrustedTimeSource {
-  if (anchorServerMs !== null && anchorMonoMs !== null) {
+  if (nativeEpoch() > 0 || (anchorServerMs !== null && anchorMonoMs !== null)) {
     return typeof navigator !== 'undefined' && navigator.onLine ? 'server' : 'monotonic';
   }
   return 'device-fallback';
 }
 
+function nativeEpoch(): number {
+  if (typeof window === 'undefined') return 0;
+  try {
+    return window.TimeWallpaper?.getTrustedEpoch?.() || 0;
+  } catch {
+    return 0;
+  }
+}
+
 export function getTrustedNowMs(): number {
+  // The Android boot clock keeps ticking during deep sleep and across app restarts.
+  if (nativeAnchor || anchorServerMs === null) {
+    const native = nativeEpoch();
+    if (native > 0) return native;
+  }
   if (anchorServerMs !== null && anchorMonoMs !== null) {
     const elapsed = Math.max(0, getMonoNow() - anchorMonoMs);
     return Math.round(anchorServerMs + elapsed);
@@ -136,7 +151,7 @@ export function getTrustedDateParts(ms: number = getTrustedNowMs(), tz: string =
       hour: '2-digit',
       minute: '2-digit',
       second: '2-digit',
-      hour12: false,
+      hourCycle: 'h23',
     });
     const map: Record<string, number> = {};
     for (const part of fmt.formatToParts(instant)) {
@@ -218,6 +233,9 @@ async function fetchServerDateMs(url: string): Promise<number | null> {
       signal: controller?.signal,
     });
     const endMono = getMonoNow();
+    if (!res.ok || res.redirected) return null;
+    const age = Number(res.headers.get('Age') || 0);
+    if (!Number.isFinite(age) || age > 0) return null;
     const dateHeader = res.headers.get('Date') || res.headers.get('date');
     if (!dateHeader) return null;
     const parsed = Date.parse(dateHeader);
@@ -250,22 +268,38 @@ export async function syncTrustedTime(force = false): Promise<TrustedTimeSnapsho
   lastSyncAttemptMs = monoNow;
   activeSyncPromise = (async () => {
     try {
-      const origin = window.location.origin;
-      const urls: string[] = [];
-      if (origin && origin.startsWith('http')) {
-        urls.push(`${origin}/?t=${Date.now()}`);
-      }
-      urls.push(SUPABASE_FALLBACK_URL);
-
-      for (const url of urls) {
-        const serverMs = await fetchServerDateMs(url);
+      if (window.TimeWallpaper?.requestTrustedEpoch) {
+        await new Promise<void>(resolve => {
+          const done = () => {
+            clearTimeout(timeout);
+            window.removeEventListener('time-trusted-epoch', done);
+            resolve();
+          };
+          const timeout = setTimeout(done, FETCH_TIMEOUT_MS * 2);
+          window.addEventListener('time-trusted-epoch', done, { once: true });
+          try {
+            window.TimeWallpaper?.requestTrustedEpoch?.();
+          } catch {
+            done();
+          }
+        });
+        const serverMs = nativeEpoch();
+        if (serverMs > 0) {
+          nativeAnchor = true;
+          lastVerifiedSyncMs = serverMs;
+          notifyListeners();
+        }
+      } else {
+        // Only a fresh response from TIME's HTTPS origin can establish an anchor.
+        const url = new URL('/', TIME_ORIGIN);
+        url.searchParams.set('clock', String(Math.random()).slice(2));
+        const serverMs = await fetchServerDateMs(url.toString());
         if (serverMs !== null) {
           anchorServerMs = serverMs;
           anchorMonoMs = getMonoNow();
           lastVerifiedSyncMs = serverMs;
           persistClockHint(serverMs, resolveTimeZone());
           notifyListeners();
-          break;
         }
       }
     } finally {
@@ -281,9 +315,18 @@ export async function syncTrustedTime(force = false): Promise<TrustedTimeSnapsho
  * Milliseconds remaining until the next local midnight in the configured time zone.
  */
 export function getMsUntilTrustedMidnight(): number {
-  const parts = getTrustedDateParts();
-  const elapsedTodayMs = ((parts.hour * 60 + parts.minute) * 60 + parts.second) * 1000;
-  return Math.max(100, 24 * 60 * 60 * 1000 - elapsedTodayMs);
+  const now = getTrustedNowMs();
+  const zone = resolveTimeZone();
+  const today = getTrustedDateParts(now, zone).isoDate;
+  let low = now;
+  let high = now + 27 * 60 * 60 * 1000;
+  // Search for the civil-date boundary rather than assuming a 24-hour day.
+  while (high - low > 100) {
+    const mid = Math.floor((low + high) / 2);
+    if (getTrustedDateParts(mid, zone).isoDate === today) low = mid;
+    else high = mid;
+  }
+  return Math.max(100, high - now);
 }
 
 /** Test-only helper to inject a deterministic server anchor */

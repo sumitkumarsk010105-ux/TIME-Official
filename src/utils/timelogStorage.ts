@@ -1,6 +1,6 @@
 import type { Activity, CustomSubject, TimeDiaryProfile } from '../types/timelog';
 import { idbSet, STORE_TIMELOGS } from './indexedDbStorage';
-import { getTrustedNow } from './trustedTime';
+import { getTrustedTodayIso } from './trustedTime';
 
 const TIMELOG_STORAGE_PREFIX = 'chronolog_act_';
 const SUBJECTS_STORAGE_KEY = 'chronolog_subjects';
@@ -9,10 +9,14 @@ const dayActivityCache = new Map<string, { raw: string; activities: Activity[] }
 
 export function clearDayActivityCache(): void {
   dayActivityCache.clear();
+  if (typeof window !== 'undefined' && window.TimeWallpaper) {
+    window.dispatchEvent(new Event('time-wallpaper-data'));
+  }
 }
 
 export function getTodayDateString(targetDate?: Date): string {
-  const dObj = targetDate || getTrustedNow();
+  if (!targetDate) return getTrustedTodayIso();
+  const dObj = targetDate;
   const y = dObj.getFullYear();
   const m = String(dObj.getMonth() + 1).padStart(2, '0');
   const d = String(dObj.getDate()).padStart(2, '0');
@@ -98,6 +102,9 @@ export function saveDayActivities(dateStr: string, activities: Activity[]): void
   } catch (err) {
     console.warn('Failed saving day activities to localStorage (persisting directly to IndexedDB)', err);
     idbSet(STORE_TIMELOGS, { date: dateStr, activities: sorted }).catch(() => {});
+  }
+  if (typeof window !== 'undefined' && window.TimeWallpaper) {
+    window.dispatchEvent(new Event('time-wallpaper-data'));
   }
 }
 

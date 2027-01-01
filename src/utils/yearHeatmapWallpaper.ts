@@ -74,9 +74,9 @@ function toIsoDate(year: number, monthIndex: number, day: number): string {
  */
 export function buildCurrentYearHeatmap(
   overrideDate?: string,
-  overrideActivities?: Activity[]
+  overrideActivities?: Activity[],
+  todayStr = getTodayDateString()
 ): YearHeatmapSummary {
-  const todayStr = getTodayDateString();
   const [todayYear] = todayStr.split('-').map(Number);
   const year = todayYear || getTrustedNow().getFullYear();
   const leap = isLeapYear(year);
@@ -213,9 +213,16 @@ const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
  * - Bottom 16% kept clear for notifications/shortcuts.
  * - Preserves existing TIME theme & heatmap colors and intensity levels.
  */
+interface WallpaperDrawing {
+  cells: Array<[number, number, number, boolean]>;
+  palette?: number[];
+  layout?: number[];
+}
+
 export function renderYearHeatmapWallpaperCanvas(
   summary: YearHeatmapSummary,
-  dimensions?: { width: number; height: number }
+  dimensions?: { width: number; height: number },
+  drawing?: WallpaperDrawing
 ): HTMLCanvasElement {
   const { width, height } = dimensions || getTargetWallpaperDimensions();
   const palette = readThemePalette();
@@ -280,7 +287,7 @@ export function renderYearHeatmapWallpaperCanvas(
   ctx.fillStyle = palette.inkSecondary;
   ctx.font = `600 ${Math.round(width * 0.025)}px "JetBrains Mono", monospace`;
   ctx.textAlign = 'right';
-  ctx.fillText(
+  if (!drawing) ctx.fillText(
     `DAY ${summary.dayOfYear}/${summary.totalDays}  ·  ${summary.progressPct}%`,
     contentX + innerW,
     headerY + Math.round(width * 0.015)
@@ -293,7 +300,7 @@ export function renderYearHeatmapWallpaperCanvas(
   ctx.fillStyle = palette.heat[0];
   ctx.fill();
   const fillW = Math.max(0, Math.round((innerW * summary.progressPct) / 100));
-  if (fillW > 0) {
+  if (!drawing && fillW > 0) {
     drawRoundedRect(ctx, contentX, barY, Math.max(barH, fillW), barH, barH);
     ctx.fillStyle = palette.heat[4];
     ctx.fill();
@@ -332,6 +339,10 @@ export function renderYearHeatmapWallpaperCanvas(
       const x = mx + cxIdx * (cellSize + cellGap);
       const y = my + monthLabelH + cyIdx * (cellSize + cellGap);
 
+      if (drawing) {
+        drawing.cells.push([x, y, intensityLevel(cell.prodMins), cell.prodMins > 0]);
+        continue;
+      }
       drawRoundedRect(ctx, x, y, cellSize, cellSize, cellRadius);
       if (cell.isFuture) {
         ctx.fillStyle = palette.heat[0];
@@ -357,7 +368,7 @@ export function renderYearHeatmapWallpaperCanvas(
   ctx.font = `500 ${Math.round(width * 0.021)}px "JetBrains Mono", monospace`;
   ctx.fillStyle = palette.inkSecondary;
   ctx.textAlign = 'left';
-  ctx.fillText(`${summary.activeDays} active days`, contentX, legendY);
+  if (!drawing) ctx.fillText(`${summary.activeDays} active days`, contentX, legendY);
 
   const sqSize = Math.max(10, Math.round(cellSize * 0.62));
   const sqGap = Math.max(3, Math.round(sqSize * 0.25));
@@ -375,6 +386,20 @@ export function renderYearHeatmapWallpaperCanvas(
   ctx.fillStyle = palette.inkSecondary;
   ctx.fillText('Less', sx + sqSize - Math.round(width * 0.012), legendY);
 
+  if (drawing) {
+    drawing.layout = [contentX, innerW, headerY + Math.round(width * 0.015), barY, barH, cellSize, cellRadius, legendY];
+    const swatch = document.createElement('canvas');
+    swatch.width = swatch.height = 1;
+    const pixel = swatch.getContext('2d')!;
+    drawing.palette = [...palette.heat, palette.inkPrimary, palette.inkSecondary].map(color => {
+      pixel.clearRect(0, 0, 1, 1);
+      pixel.fillStyle = color;
+      pixel.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = pixel.getImageData(0, 0, 1, 1).data;
+      return (a << 24) | (r << 16) | (g << 8) | b;
+    });
+  }
+
   return canvas;
 }
 
@@ -390,4 +415,14 @@ export function downloadWallpaperPng(canvas: HTMLCanvasElement, year: number): v
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
+}
+
+/** Cache the same drawing geometry and colors for Android's closed-app scheduler. */
+export function buildWallpaperSchedule(year: number): string {
+  return JSON.stringify([year, year + 1].map(value => {
+    const drawing: WallpaperDrawing = { cells: [] };
+    const summary = buildCurrentYearHeatmap(undefined, undefined, `${value}-12-31`);
+    const canvas = renderYearHeatmapWallpaperCanvas(summary, undefined, drawing);
+    return { year: value, image: canvas.toDataURL('image/png').split(',')[1], ...drawing };
+  }));
 }

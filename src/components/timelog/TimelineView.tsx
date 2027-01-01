@@ -1,3 +1,4 @@
+import { getTrustedNow } from '../../utils/trustedTime';
 import { CompactSections } from '../CompactSections';
 import React, { useState, useRef, useMemo, useEffect, useCallback } from 'react';
 import {
@@ -61,7 +62,7 @@ export const TimelineView = React.memo<TimelineViewProps>(({
     holdCreateRef.current = null;
   }, []);
   const [period, setPeriod] = useState(() =>
-    currentDate !== getTodayDateString() || new Date().getHours() < 12 ? 'AM' : 'PM'
+    currentDate !== getTodayDateString() || getTrustedNow().getHours() < 12 ? 'AM' : 'PM'
   );
   const [dragState, setDragState] = useState<{
     type: 'create' | 'move' | 'resize-top' | 'resize-bottom';
@@ -386,7 +387,7 @@ export const TimelineView = React.memo<TimelineViewProps>(({
               // Smart Dynamic Slot finder:
               // 1. If currently viewing today, try current real-world time (snapped to 15m)
               // 2. If slot is occupied or viewing another day, pick the next available unlogged gap or current time's free slot
-              const now = new Date();
+              const now = getTrustedNow();
               const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
               const currentMinNow = snapTo15(now.getHours() * 60 + now.getMinutes());
               

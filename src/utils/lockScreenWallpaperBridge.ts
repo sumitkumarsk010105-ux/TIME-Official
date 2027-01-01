@@ -5,6 +5,10 @@ export interface WallpaperApplyResult {
 }
 
 interface NativeTimeWallpaper {
+  configureAutoUpdate?: (enabled: boolean, schedule: string) => boolean;
+  getWallpaperUpdatedAt?: () => number;
+  getTrustedEpoch?: () => number;
+  requestTrustedEpoch?: () => void;
   isSupported?: () => boolean;
   setLockScreenWallpaper?: (base64Png: string) => string;
 }

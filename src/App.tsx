@@ -87,6 +87,7 @@ import { isLocalDesktopRuntime } from './utils/runtimeEnv';
 import { isBackupRestoring, lastRestoreTime, RESTORE_REVISION_KEY, runDailyBackup } from './utils/localBackups';
 import {
   buildCurrentYearHeatmap,
+  buildWallpaperSchedule,
   canvasToPngDataUrl,
   loadWallpaperPrefs,
   renderYearHeatmapWallpaperCanvas,
@@ -101,6 +102,8 @@ import {
   getTrustedNow,
   getTrustedNowIso,
   syncTrustedTime,
+  getTrustedTimeSnapshot,
+  getTrustedNowMs,
 } from './utils/trustedTime';
 import {
   DAILY_TARGETS_KEY,
@@ -262,13 +265,18 @@ export const App: React.FC = () => {
     currentRealTime.getFullYear() === currentYear && currentRealTime.getMonth() === currentMonthIndex;
   const currentDay = isCurrentActiveMonth ? currentRealTime.getDate() : -1;
 
+  const viewedMonthRef = useRef({ year: currentYear, month: currentMonthIndex });
+  viewedMonthRef.current = { year: currentYear, month: currentMonthIndex };
+
   // Centralized Hybrid Trusted Date Sync + Monotonic Midnight Rollover Engine
   useEffect(() => {
     let midnightTimer: ReturnType<typeof setTimeout> | null = null;
+    let disposed = false;
 
     const reconcileToday = () => {
+      if (disposed) return;
       const liveNow = getTrustedNow();
-      const liveIso = getTodayDateString(liveNow);
+      const liveIso = getTodayDateString();
       const prevTodayIso = lastTodayIsoRef.current;
 
       if (liveIso !== prevTodayIso) {
@@ -280,12 +288,15 @@ export const App: React.FC = () => {
 
         // Preserve intentional historical date selection: only advance view if user was on previous "today"
         setChronoDate((curr) => (curr === prevTodayIso ? liveIso : curr));
-        setCurrentYear((currYear) => (currYear === prevYear ? liveNow.getFullYear() : currYear));
-        setCurrentMonthIndex((currMonth) => (currMonth === prevMonth ? liveNow.getMonth() : currMonth));
+        if (viewedMonthRef.current.year === prevYear && viewedMonthRef.current.month === prevMonth) {
+          setCurrentYear(liveNow.getFullYear());
+          setCurrentMonthIndex(liveNow.getMonth());
+        }
       }
     };
 
     const setupMidnightAlarm = () => {
+      if (disposed) return;
       if (midnightTimer) clearTimeout(midnightTimer);
       midnightTimer = setTimeout(() => {
         reconcileToday();
@@ -325,7 +336,7 @@ export const App: React.FC = () => {
       }
     };
 
-    window.addEventListener('visibilitychange', handleWakeOrOnline);
+    document.addEventListener('visibilitychange', handleWakeOrOnline);
     window.addEventListener('focus', handleWakeOrOnline);
     window.addEventListener('online', handleWakeOrOnline);
 
@@ -333,7 +344,8 @@ export const App: React.FC = () => {
       if (midnightTimer) clearTimeout(midnightTimer);
       clearInterval(heartbeatInterval);
       clearInterval(resyncInterval);
-      window.removeEventListener('visibilitychange', handleWakeOrOnline);
+      disposed = true;
+      document.removeEventListener('visibilitychange', handleWakeOrOnline);
       window.removeEventListener('focus', handleWakeOrOnline);
       window.removeEventListener('online', handleWakeOrOnline);
     };
@@ -1008,60 +1020,51 @@ export const App: React.FC = () => {
     if (appMode === 'flow' && flowView === 'diary') void loadChronoAnalytics();
   }, [appMode, flowView]);
   const [chronoActivities, setChronoActivities] = useState<Activity[]>([]);
+  const wallpaperScheduleRef = useRef<string | null>(null);
 
-  // Optional mobile-only Lock Screen Heatmap Wallpaper auto-update (disabled by default).
-  // Runs strictly on native Android APK when Auto-Update is enabled; zero work when disabled.
   useEffect(() => {
     if (!isNativeLockScreenWallpaperSupported()) return;
-    let timer: number | undefined;
-    let midnightTimer: number | undefined;
-
-    const tryAutoUpdate = () => {
+    let timer: number;
+    const update = () => {
       const prefs = loadWallpaperPrefs();
-      if (!prefs.autoUpdate) return;
-      const summary = buildCurrentYearHeatmap(chronoDate, chronoActivities);
-      if (prefs.lastFingerprint === summary.fingerprint && prefs.lastYear === summary.year) {
+      if (!prefs.autoUpdate) {
+        wallpaperScheduleRef.current = null;
         return;
       }
+      if (!getTrustedTimeSnapshot().verified) return;
       try {
+        const summary = buildCurrentYearHeatmap();
+        const native = window.TimeWallpaper;
+        if (wallpaperScheduleRef.current !== summary.fingerprint && native?.configureAutoUpdate) {
+          if (native.configureAutoUpdate(true, buildWallpaperSchedule(summary.year))) {
+            wallpaperScheduleRef.current = summary.fingerprint;
+          }
+        }
+        if (prefs.lastFingerprint === summary.fingerprint) return;
         const canvas = renderYearHeatmapWallpaperCanvas(summary);
-        const res = applyLockScreenWallpaper(canvasToPngDataUrl(canvas));
-        if (res.success) {
-          saveWallpaperPrefs({
-            ...prefs,
-            lastUpdatedAt: Date.now(),
-            lastYear: summary.year,
-            lastFingerprint: summary.fingerprint,
-          });
+        if (applyLockScreenWallpaper(canvasToPngDataUrl(canvas)).success) {
+          saveWallpaperPrefs({ ...prefs, lastUpdatedAt: getTrustedNowMs(),
+            lastYear: summary.year, lastFingerprint: summary.fingerprint });
         }
       } catch {
-        // Silent failure in background auto-update; user can retry manually in Settings.
+        // Settings still supports a manual retry if Android rejects the update.
       }
     };
-
-    timer = window.setTimeout(tryAutoUpdate, 2000);
-
-    const scheduleMidnight = () => {
-      const now = new Date();
-      const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 10);
-      midnightTimer = window.setTimeout(() => {
-        tryAutoUpdate();
-        scheduleMidnight();
-      }, Math.max(1000, next.getTime() - now.getTime()));
+    const queue = () => {
+      clearTimeout(timer);
+      timer = window.setTimeout(update, 1200);
     };
-    scheduleMidnight();
-
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') tryAutoUpdate();
-    };
-    document.addEventListener('visibilitychange', onVisible);
-
+    queue();
+    window.addEventListener('time-wallpaper-data', queue);
+    window.addEventListener('time-trusted-epoch', queue);
+    document.addEventListener('visibilitychange', queue);
     return () => {
-      if (timer !== undefined) window.clearTimeout(timer);
-      if (midnightTimer !== undefined) window.clearTimeout(midnightTimer);
-      document.removeEventListener('visibilitychange', onVisible);
+      clearTimeout(timer);
+      window.removeEventListener('time-wallpaper-data', queue);
+      window.removeEventListener('time-trusted-epoch', queue);
+      document.removeEventListener('visibilitychange', queue);
     };
-  }, [chronoDate, chronoActivities]);
+  }, [currentRealTime]);
   const [dailyPlans, setDailyPlans] = useState<Record<string, DailyPlanTask[]>>(() => loadAllDailyPlans());
   const [goals, setGoals] = useState<GoalItem[]>(() => loadGoals());
 
@@ -1153,8 +1156,8 @@ export const App: React.FC = () => {
       endMinute: endMin,
       color: '#10b981',
       notes: '',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+      createdAt: getTrustedNowIso(),
+      updatedAt: getTrustedNowIso(),
     };
     setEditingActivity(newAct);
     setIsActivityEditorOpen(true);
@@ -1189,8 +1192,8 @@ export const App: React.FC = () => {
         startMinute: splitTime,
         endMinute: saved.endMinute,
         color: '#BE123C',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
+        createdAt: getTrustedNowIso(),
+        updatedAt: getTrustedNowIso(),
       };
       activitiesToAdd = [baseSleepActivity, excessSleepActivity];
     } else {

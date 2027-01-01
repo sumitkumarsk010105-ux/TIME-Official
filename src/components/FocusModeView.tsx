@@ -35,7 +35,7 @@ import {
   shiftDateString,
 } from '../utils/dailyPlanStorage';
 import { formatToDDMMYYYY, getTodayDateString, loadDayActivities } from '../utils/timelogStorage';
-import { getTrustedNowIso } from '../utils/trustedTime';
+import { getTrustedDateParts, getTrustedNowIso, getTrustedNowMs } from '../utils/trustedTime';
 import { playCompleteSound } from '../utils/sound';
 
 interface FocusModeViewProps {
@@ -251,7 +251,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
       ? { id: activeSession.linkedTaskId, date: activeSession.linkedTaskDate }
       : null
   );
-  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [nowMs, setNowMs] = useState<number>(() => getTrustedNowMs());
   const [statusBanner, setStatusBanner] = useState<string>('');
   const completionChimeFiredRef = useRef<boolean>(false);
   const timerCardRef = useRef<HTMLElement>(null);
@@ -292,15 +292,15 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
   // Tick once per second while running & visible (saves CPU/battery when phone is locked or tab is hidden)
   useEffect(() => {
     if (!activeSession || activeSession.pausedAt !== null) return;
-    setNowMs(Date.now());
+    setNowMs(getTrustedNowMs());
     const id = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
-        setNowMs(Date.now());
+        setNowMs(getTrustedNowMs());
       }
     }, 1000);
     const onVisible = () => {
       if (document.visibilityState === 'visible') {
-        setNowMs(Date.now());
+        setNowMs(getTrustedNowMs());
       }
     };
     document.addEventListener('visibilitychange', onVisible);
@@ -404,7 +404,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
   };
 
   const handleStartOrResume = () => {
-    const now = Date.now();
+    const now = getTrustedNowMs();
     if (!activeSession) {
       completionChimeFiredRef.current = false;
       const next: ActiveFocusSession = {
@@ -437,7 +437,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
 
   const handlePause = () => {
     if (!activeSession || activeSession.pausedAt !== null) return;
-    const now = Date.now();
+    const now = getTrustedNowMs();
     setActiveSession({ ...activeSession, pausedAt: now });
     setNowMs(now);
   };
@@ -451,18 +451,18 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
 
   const handleFinishAndLog = () => {
     if (!activeSession) return;
-    const now = Date.now();
+    const now = getTrustedNowMs();
     const totalMs = computeElapsedFocusMs(activeSession, now);
     const rawMins = Math.max(1, Math.round(totalMs / 60000));
-    const endDateObj = new Date(now);
-    const startDateObj = new Date(activeSession.startedAt);
-    const logDate = getTodayDateString(endDateObj);
+    const end = getTrustedDateParts(now);
+    const start = getTrustedDateParts(activeSession.startedAt);
+    const logDate = end.isoDate;
 
-    let endMin = endDateObj.getHours() * 60 + endDateObj.getMinutes();
+    let endMin = end.hour * 60 + end.minute;
     if (endMin === 0 && rawMins > 0) endMin = 1440;
     let startMin =
-      getTodayDateString(startDateObj) === logDate
-        ? startDateObj.getHours() * 60 + startDateObj.getMinutes()
+      start.isoDate === logDate
+        ? start.hour * 60 + start.minute
         : 0;
 
     // Ensure at least a 1-minute valid block, capped at 1440
@@ -567,7 +567,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
     const existing = dailyPlans[planDate] || [];
     const updated = existing.map((t) =>
       t.id === task.id
-        ? { ...t, completed: !t.completed, updatedAt: new Date().toISOString() }
+        ? { ...t, completed: !t.completed, updatedAt: getTrustedNowIso() }
         : t
     );
     onUpdateDailyPlans({ ...dailyPlans, [planDate]: updated });
@@ -618,7 +618,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
     const moved: DailyPlanTask = {
       ...task,
       date: targetDate,
-      updatedAt: new Date().toISOString(),
+      updatedAt: getTrustedNowIso(),
     };
     onUpdateDailyPlans({
       ...dailyPlans,
@@ -629,7 +629,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
   };
 
   const handleStartFocusFromTask = (task: DailyPlanTask) => {
-    const now = Date.now();
+    const now = getTrustedNowMs();
     completionChimeFiredRef.current = false;
     setMode('timer');
     setSelectedCategory(task.category);
@@ -720,7 +720,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
   };
 
   const handleStartFocusFromGoal = (goal: GoalItem) => {
-    const now = Date.now();
+    const now = getTrustedNowMs();
     completionChimeFiredRef.current = false;
     setMode('timer');
     setSelectedCategory(goal.category);

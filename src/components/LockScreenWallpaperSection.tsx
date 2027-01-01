@@ -1,3 +1,4 @@
+import { getTrustedNowMs, getTrustedTimeSnapshot } from '../utils/trustedTime';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshCw, Smartphone } from 'lucide-react';
 import {
@@ -30,7 +31,11 @@ function formatTimestamp(ms: number | null): string {
 }
 
 export const LockScreenWallpaperSection: React.FC = () => {
-  const [prefs, setPrefs] = useState(() => loadWallpaperPrefs());
+  const [prefs, setPrefs] = useState(() => {
+    const saved = loadWallpaperPrefs();
+    const native = window.TimeWallpaper?.getWallpaperUpdatedAt?.() || 0;
+    return { ...saved, lastUpdatedAt: Math.max(saved.lastUpdatedAt || 0, native) || null };
+  });
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'info' | 'err'; text: string } | null>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -54,6 +59,8 @@ export const LockScreenWallpaperSection: React.FC = () => {
     const next = { ...prefs, autoUpdate: !prefs.autoUpdate };
     setPrefs(next);
     saveWallpaperPrefs(next);
+    if (!next.autoUpdate) window.TimeWallpaper?.configureAutoUpdate?.(false, '');
+    window.dispatchEvent(new Event('time-wallpaper-data'));
     if (next.autoUpdate && !nativeSupported) {
       setFeedback({
         kind: 'info',
@@ -79,7 +86,7 @@ export const LockScreenWallpaperSection: React.FC = () => {
         if (res.success) {
           const next = {
             ...prefs,
-            lastUpdatedAt: Date.now(),
+            lastUpdatedAt: getTrustedNowMs(),
             lastYear: fresh.year,
             lastFingerprint: fresh.fingerprint,
           };
@@ -98,14 +105,6 @@ export const LockScreenWallpaperSection: React.FC = () => {
         // Honest fallback: download PNG without claiming the OS lock screen was automatically changed
         downloadWallpaperPng(canvas, fresh.year);
         const res = applyLockScreenWallpaper(dataUrl);
-        const next = {
-          ...prefs,
-          lastUpdatedAt: Date.now(),
-          lastYear: fresh.year,
-          lastFingerprint: fresh.fingerprint,
-        };
-        setPrefs(next);
-        saveWallpaperPrefs(next);
         setFeedback({ kind: 'info', text: res.message });
       }
     } catch (err) {
@@ -192,6 +191,7 @@ export const LockScreenWallpaperSection: React.FC = () => {
 
       <p className="text-[10.5px] font-mono text-ink-muted text-center">
         Last updated: {formatTimestamp(prefs.lastUpdatedAt)}
+        {!getTrustedTimeSnapshot().verified && ' · Device date is unverified until TIME reconnects.'}
       </p>
 
       {feedback && (

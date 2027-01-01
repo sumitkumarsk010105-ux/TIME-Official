@@ -73,7 +73,8 @@ function staticCompressionPlugin(): Plugin {
         fs.writeFileSync(swPath, injected)
       }
 
-      walkAndCompress(distDir)
+      // Android packages the source assets itself. Gzip sidecars collide in AAPT.
+      if (process.env.TIME_ANDROID_BUILD !== '1') walkAndCompress(distDir)
     },
   }
 }

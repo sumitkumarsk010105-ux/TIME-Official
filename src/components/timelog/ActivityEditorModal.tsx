@@ -1,3 +1,4 @@
+import { getTrustedNowIso } from '../../utils/trustedTime';
 import React, { useState, useEffect } from 'react';
 import { X, Sparkles, Trash2, Clock, AlertTriangle } from 'lucide-react';
 import type { Activity, CustomSubject } from '../../types/timelog';
@@ -140,7 +141,7 @@ export const ActivityEditorModal: React.FC<ActivityEditorModalProps> = ({
       startMinute: effectiveStart,
       endMinute: effectiveEnd,
       notes: notes.trim(),
-      updatedAt: new Date().toISOString(),
+      updatedAt: getTrustedNowIso(),
     };
 
     playCompleteSound();

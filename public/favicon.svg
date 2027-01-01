@@ -1,16 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
-  <circle cx="50" cy="50" r="36.5" fill="#FFFBF3" />
-  <path class="ring" d="M 56.4 90.0 A 40.5 40.5 0 1 1 90.4 53.0" stroke="#F4B144" stroke-width="9.2" stroke-linecap="round" />
-  <path class="check" d="M 58.0 73.5 L 66.8 82.2 L 85.6 64.8" stroke="#F4B144" stroke-width="9.6" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="50" cy="50" r="37" fill="#FFFEFB" />
+  <path class="ring" d="M55 91.7A42 42 0 1 1 91.9 53" stroke="#F4B144" stroke-width="9" stroke-linecap="round" />
+  <path class="check" d="M59 73.5 68.5 83 90 63" stroke="#F4B144" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round" />
   <g class="ticks" stroke="#18181B" stroke-width="4.4" stroke-linecap="round">
     <line x1="50" y1="16.8" x2="50" y2="21.8" />
     <line class="side-tick" x1="83.2" y1="50" x2="78.2" y2="50" />
     <line x1="50" y1="83.2" x2="50" y2="78.2" />
     <line class="side-tick" x1="16.8" y1="50" x2="21.8" y2="50" />
   </g>
-  <g class="hands" stroke="#18181B" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
-    <line x1="50" y1="50" x2="50" y2="29.0" />
-    <line x1="50" y1="50" x2="69.0" y2="38.8" />
-  </g>
+  <path class="hands" d="M50 29V50L69 39" stroke="#18181B" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
   <circle cx="50" cy="50" r="5.6" fill="#18181B" />
 </svg>
