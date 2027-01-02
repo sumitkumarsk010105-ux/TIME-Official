@@ -44,6 +44,7 @@ import {
 } from './utils/storage';
 import {
   getTodayDateString,
+  getActivityDisplayTitle,
   loadDayActivities,
   saveDayActivities,
   loadCustomSubjects,
@@ -1465,9 +1466,13 @@ export const App: React.FC = () => {
     persistChronoActivitiesFor(targetDate, updated);
 
     if (target) {
+      const targetLabel = getActivityDisplayTitle(
+        target.title,
+        (CATEGORIES[target.category] || CATEGORIES.prod).name
+      );
       setUndoItem({
         id: `undo-chrono-${Date.now()}`,
-        description: `Activity "${target.title}" deleted`,
+        description: `Activity "${targetLabel}" deleted`,
         timestamp: Date.now(),
         restore: () => {
           persistChronoActivitiesFor(targetDate, previous);

@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import type { Activity } from '../../types/timelog';
 import { CATEGORIES } from '../../types';
-import { minuteToTimeString, formatToDDMMYYYY, getTodayDateString } from '../../utils/timelogStorage';
+import { getActivityDisplayTitle, minuteToTimeString, formatToDDMMYYYY, getTodayDateString } from '../../utils/timelogStorage';
 import { playCompleteSound, playResetSound } from '../../utils/sound';
 
 interface TimelineViewProps {
@@ -454,15 +454,19 @@ export const TimelineView = React.memo<TimelineViewProps>(({
       {shortActivities.length > 0 && (
         <div aria-label="Short activities" role="group"
           className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto px-3 py-2 border-b border-[var(--border-paper)]">
-          {shortActivities.map(act => (
-            <button key={act.id} type="button" onClick={() => onOpenEdit(act)}
-              className="flex items-center min-w-0 max-w-full gap-2 px-2.5 py-1.5 rounded-lg bg-paper-inset text-xs text-ink-primary hover:bg-paper-hover"
-              title={act.title}>
-              <span className="w-2 h-2 shrink-0 rounded-full" style={{ background: act.color }} />
-              <span className="truncate">{act.title}</span>
-              <span className="shrink-0 font-mono">{minuteToTimeString(act.startMinute, timeFormat)} – {minuteToTimeString(act.endMinute, timeFormat)}</span>
-            </button>
-          ))}
+          {shortActivities.map(act => {
+            const cat = CATEGORIES[act.category] || CATEGORIES.prod;
+            const displayTitle = getActivityDisplayTitle(act.title, cat.name);
+            return (
+              <button key={act.id} type="button" onClick={() => onOpenEdit(act)}
+                className="flex items-center min-w-0 max-w-full gap-2 px-2.5 py-1.5 rounded-lg bg-paper-inset text-xs text-ink-primary hover:bg-paper-hover"
+                title={displayTitle}>
+                <span className="w-2 h-2 shrink-0 rounded-full" style={{ background: act.color }} />
+                <span className="truncate">{displayTitle}</span>
+                <span className="shrink-0 font-mono">{minuteToTimeString(act.startMinute, timeFormat)} – {minuteToTimeString(act.endMinute, timeFormat)}</span>
+              </button>
+            );
+          })}
         </div>
       )}
       {/* The same two lanes support switching periods and continuous full-day viewing. */}
@@ -586,6 +590,7 @@ export const TimelineView = React.memo<TimelineViewProps>(({
                       if (segEnd <= segStart) return null;
 
                       const cat = CATEGORIES[act.category] || CATEGORIES.prod;
+                      const displayTitle = getActivityDisplayTitle(act.title, cat.name);
                       const categoryMark = `var(--category-${cat.id}-mark)`;
 
                       return (
@@ -607,7 +612,7 @@ export const TimelineView = React.memo<TimelineViewProps>(({
                             backgroundColor: `color-mix(in srgb, ${categoryMark} 14%, var(--card-paper))`,
                             borderColor: categoryMark,
                           }}
-                          title={act.title}
+                          title={displayTitle}
                           data-short={segEnd - segStart < 60}
                           className={`activity-block absolute left-1.5 right-1.5 rounded-xl border-2 transition-shadow cursor-pointer shadow-sm overflow-hidden flex flex-col group ${
                             isDraggingThis
@@ -659,7 +664,7 @@ export const TimelineView = React.memo<TimelineViewProps>(({
                                 style={{ backgroundColor: categoryMark }}
                               />
                               <span className={`font-serif font-bold text-ink-primary dark:text-ink-darkprimary truncate ${displayEnd - displayStart <= 25 ? 'text-[10.5px] leading-none' : 'text-xs sm:text-sm'}`}>
-                                {act.title}
+                                {displayTitle}
                               </span>
                               {displayEnd - displayStart > 20 && (
                                 <span

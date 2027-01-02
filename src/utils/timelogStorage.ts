@@ -58,6 +58,14 @@ export function formatToDDMMYYYY(dateInput: string | Date, includeWeekday: boole
   return dateFormatted;
 }
 
+export function getActivityDisplayTitle(
+  title: string | undefined | null,
+  categoryName: string
+): string {
+  const trimmed = typeof title === 'string' ? title.trim() : '';
+  return trimmed || categoryName;
+}
+
 export function minuteToTimeString(minute: number, format: '12h' | '24h' = '24h'): string {
   const clamped = Math.max(0, Math.min(1440, minute));
   const h24 = Math.floor(clamped / 60);

@@ -5,7 +5,7 @@ import type { Activity, CustomSubject } from '../../types/timelog';
 import type { CategoryId } from '../../types';
 import { CATEGORIES } from '../../types';
 import { classifyActivityTitle } from '../../utils/nlpClassifier';
-import { minuteToTimeString } from '../../utils/timelogStorage';
+import { getActivityDisplayTitle, minuteToTimeString } from '../../utils/timelogStorage';
 import { playCompleteSound, playResetSound } from '../../utils/sound';
 import { useModalKeyboard } from '../../utils/useModalKeyboard';
 
@@ -49,7 +49,10 @@ export const ActivityEditorModal: React.FC<ActivityEditorModalProps> = ({
       setStartMinute(activity.startMinute);
       setEndMinute(activity.endMinute);
       setNotes(activity.notes || '');
-      setIsManualOverride(Boolean(activity.title && activity.title.trim().length > 0));
+      setIsManualOverride(
+        allDayActivities.some((a) => a.id === activity.id) ||
+          Boolean(activity.title && activity.title.trim().length > 0)
+      );
       setOverlapAttemptError(false);
     }
   }, [activity]);
@@ -125,7 +128,17 @@ export const ActivityEditorModal: React.FC<ActivityEditorModalProps> = ({
 
   const handleSaveSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) return;
+
+    if (!category || !(category in CATEGORIES)) return;
+    if (
+      !Number.isFinite(startMinute) ||
+      !Number.isFinite(endMinute) ||
+      startMinute < 0 ||
+      endMinute > 1440 ||
+      endMinute <= startMinute
+    ) {
+      return;
+    }
 
     if (hasOverlap) {
       setOverlapAttemptError(true);
@@ -194,7 +207,6 @@ export const ActivityEditorModal: React.FC<ActivityEditorModalProps> = ({
               onChange={(e) => handleTitleChange(e.target.value)}
               placeholder="e.g. Deep Work on Operating Systems, Doomscrolling reels, Power nap..."
               className="w-full px-3.5 py-2 text-sm rounded-xl border border-[var(--border-paper)] bg-paper-card text-ink-primary dark:text-ink-darkprimary focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
-              required
             />
 
             {/* Classification Explainer Pill */}
@@ -327,7 +339,7 @@ export const ActivityEditorModal: React.FC<ActivityEditorModalProps> = ({
                   <AlertTriangle className="w-4 h-4 flex-shrink-0" />
                   <span>
                     <strong>Overlap detected!</strong> Conflicting with{' '}
-                    {overlappingActivities.map((a) => `${a.title || 'Untitled'} (${minuteToTimeString(a.startMinute, timeFormat)}–${minuteToTimeString(a.endMinute, timeFormat)})`).join(', ')}.
+                    {overlappingActivities.map((a) => `${getActivityDisplayTitle(a.title, (CATEGORIES[a.category] || CATEGORIES.prod).name)} (${minuteToTimeString(a.startMinute, timeFormat)}–${minuteToTimeString(a.endMinute, timeFormat)})`).join(', ')}.
                   </span>
                 </div>
                 <button
