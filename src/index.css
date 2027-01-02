@@ -762,14 +762,14 @@ hr {
     overflow-y: auto;
   }
   .focus-secondary-panels .focus-panel > :first-child { flex-wrap: wrap; }
-  .focus-todo-form { flex-direction: column; gap: .375rem; flex-shrink: 0; }
-  .focus-todo-form > input { flex: 0 0 auto; width: 100%; }
-  .focus-todo-form > div { flex-wrap: nowrap; gap: .375rem; width: 100%; }
-  .focus-todo-form > div > select { flex: 1 1 0; min-width: 0; padding-inline: .5rem; }
-  .focus-todo-form > div > div { flex: 1.25 1 0; min-width: 0; }
-  .focus-todo-form > div > div > input { flex: 1 1 0; width: 100%; min-width: 0; }
-  .focus-todo-form > div > div > select { flex: 0 0 auto; }
-  .focus-todo-form > div > button { flex: 0 0 auto; padding-inline: .625rem; }
+  .focus-secondary-panels .focus-todo-form { flex-direction: column; gap: .375rem; flex-shrink: 0; }
+  .focus-secondary-panels .focus-todo-form > input { flex: 0 0 auto; width: 100%; }
+  .focus-secondary-panels .focus-todo-form > div { flex-wrap: nowrap; gap: .375rem; width: 100%; }
+  .focus-secondary-panels .focus-todo-form > div > select { flex: 1 1 0; min-width: 0; padding-inline: .5rem; }
+  .focus-secondary-panels .focus-todo-form > div > div { flex: 1.25 1 0; min-width: 0; }
+  .focus-secondary-panels .focus-todo-form > div > div > input { flex: 1 1 0; width: 100%; min-width: 0; }
+  .focus-secondary-panels .focus-todo-form > div > div > select { flex: 0 0 auto; }
+  .focus-secondary-panels .focus-todo-form > div > button { flex: 0 0 auto; padding-inline: .625rem; }
   .focus-secondary-panels .focus-list .truncate,
   .focus-secondary-panels .focus-calculator-tile .truncate {
     white-space: normal;
@@ -869,8 +869,8 @@ hr {
   }
 
   }
-@media screen and (min-width: 1080px) and (max-height: 780px) {
-  /* Start the summaries alongside the daily overview on shorter windows. */
+@media screen and (min-width: 1080px) {
+  /* Keep the laptop reference Analytics layout identical across laptops and desktops. */
   .analytics-layout { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
   .analytics-layout > section:nth-child(2) { grid-column: 1; }
   .analytics-layout .analytics-summary { grid-column: 2; grid-row: 2 / span 2; }

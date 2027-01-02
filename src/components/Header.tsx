@@ -253,9 +253,9 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <header className="no-print sticky top-0 z-40 w-full border-b border-[var(--border-paper)] bg-paper-card">
-      {/* ================= DESKTOP HEADER (md and above) ================= */}
+      {/* ================= DESKTOP HEADER (xl / 1080px and above) ================= */}
       <div
-        className="app-desktop-nav mx-auto max-w-[1408px] hidden md:flex flex-wrap lg:flex-nowrap px-3 xl:px-3 py-2 lg:py-0 lg:h-16 xl:h-12 items-center justify-between gap-2 xl:gap-2.5"
+        className="app-desktop-nav mx-auto max-w-[1408px] hidden xl:flex flex-wrap lg:flex-nowrap px-3 xl:px-3 py-2 lg:py-0 lg:h-16 xl:h-12 items-center justify-between gap-2 xl:gap-2.5"
         onKeyDown={(event) => {
           if (event.key !== 'Escape' || !window.matchMedia('(min-width: 1080px)').matches) return;
           if (!isDarkMenuOpen && !isLightMenuOpen && !isProfileMenuOpen) return;
@@ -685,8 +685,8 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
       </div>
 
-      {/* ================= MOBILE RESPONSIVE HEADER (< md) ================= */}
-      <div className="mobile-nav md:hidden flex flex-col w-full">
+      {/* ================= MOBILE RESPONSIVE HEADER (< xl / 1080px) ================= */}
+      <div className="mobile-nav xl:hidden flex flex-col w-full">
         {/* Mobile Top Bar: Logo + TIME + Essential Controls */}
         <div className="h-14 px-3 flex items-center justify-between border-b border-[var(--border-paper)]">
           {/* Logo & TIME */}
