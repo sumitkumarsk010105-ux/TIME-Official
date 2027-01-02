@@ -1,6 +1,21 @@
 import { CompactSections } from './components/CompactSections';
 import { mergePendingDiary, pendingSnapshot, readPendingDiary, trackDiarySave } from './utils/pendingDiary';
 import { recordChanges, recordMonthChanges, reconcileDeletes } from './utils/workspaceDeletes';
+import {
+  ackPendingSync,
+  hasPendingSync,
+  mergeWorkspacePayloads,
+  pendingSyncKey,
+  readPendingSync,
+  readPendingSyncSnapshot,
+  recordPendingCells,
+  recordPendingDailyPlanChanges,
+  recordPendingDeletesDirty,
+  recordPendingDiaryChanges,
+  recordPendingGoalChanges,
+  recordPendingMeta,
+  recordPendingMonthChanges,
+} from './utils/workspaceMerge';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { triggerConfetti } from './utils/confetti';
 import { Clock, Plus, Search, Timer, X } from 'lucide-react';
@@ -193,6 +208,10 @@ function historyKey(account: UserProfile) {
 
 function diaryQueueKey(account: UserProfile) {
   return 'time_pending_diary:' + account.id + ':' + lastRestoreTime();
+}
+
+function syncQueueKey(account: UserProfile) {
+  return pendingSyncKey(account.id, lastRestoreTime());
 }
 
 const APP_MODE_KEY = 'active_app_mode';
@@ -572,7 +591,7 @@ export const App: React.FC = () => {
   };
 
   useEffect(() => {
-    const data = loadMonthData(monthKey);
+    const data = loadMonthData(monthKey, false);
     setHabits(data.habits || []);
     setLogs(data.logs || {});
     setDeadlines(data.deadlines || []);
@@ -581,6 +600,10 @@ export const App: React.FC = () => {
 
   const deleteKey = historyKey(user);
   const [editVersion, markEdited] = useState(0);
+  const [syncRevision, setSyncRevision] = useState(0);
+  const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'synced' | 'pending' | 'local'>(
+    user.isCloud ? 'idle' : 'local'
+  );
 
   const persistCurrentMonth = useCallback(
     (
@@ -589,18 +612,16 @@ export const App: React.FC = () => {
       newDeadlines: TaskDeadline[],
       newWeekly: WeeklyTask[]
     ) => {
-      recordMonthChanges(deleteKey, monthKey, loadMonthData(monthKey, false), {
+      const before = loadMonthData(monthKey, false);
+      const after = {
         habits: newHabits, logs: newLogs, deadlines: newDeadlines, weeklyTasks: newWeekly,
-      });
+      };
+      recordMonthChanges(deleteKey, monthKey, before, after);
+      if (user.isCloud) recordPendingMonthChanges(syncQueueKey(user), monthKey, before, after);
       markEdited(n => n + 1);
-      saveMonthData(monthKey, {
-        habits: newHabits,
-        logs: newLogs,
-        deadlines: newDeadlines,
-        weeklyTasks: newWeekly,
-      });
+      saveMonthData(monthKey, after);
     },
-    [monthKey, deleteKey]
+    [monthKey, deleteKey, user]
   );
 
   const handleUpdateHabitIcon = useCallback(
@@ -635,6 +656,9 @@ export const App: React.FC = () => {
     if (!updated[habitId]) updated[habitId] = {};
     updated[habitId][day] = nextState;
 
+    if (user.isCloud) {
+      recordPendingCells(syncQueueKey(user), monthKey, [{ habitId, day, state: nextState }]);
+    }
     logsRef.current = updated;
     setLogs(updated);
     persistCurrentMonth(habitsRef.current, updated, deadlinesRef.current, weeklyTasksRef.current);
@@ -658,6 +682,7 @@ export const App: React.FC = () => {
     const seq = ++localMutationSeqRef.current;
     const updated = cloneHabitLog(logsRef.current);
 
+    const batchMutations: Array<{ habitId: string; day: number; state: CellState }> = [];
     habitsRef.current.forEach((habit) => {
       pendingCellMutationsRef.current.set(cellMutationKey(monthKey, habit.id, day), {
         monthKey,
@@ -666,10 +691,14 @@ export const App: React.FC = () => {
         state: nextState,
         seq,
       });
+      batchMutations.push({ habitId: habit.id, day, state: nextState });
       if (!updated[habit.id]) updated[habit.id] = {};
       updated[habit.id][day] = nextState;
     });
 
+    if (user.isCloud && batchMutations.length > 0) {
+      recordPendingCells(syncQueueKey(user), monthKey, batchMutations);
+    }
     logsRef.current = updated;
     setLogs(updated);
     persistCurrentMonth(habitsRef.current, updated, deadlinesRef.current, weeklyTasksRef.current);
@@ -942,6 +971,7 @@ export const App: React.FC = () => {
       logs: nextTargetLogs,
     };
 
+    if (user.isCloud) recordPendingMonthChanges(syncQueueKey(user), targetKey, targetData, nextTargetData);
     saveMonthData(targetKey, nextTargetData);
     markEdited((n) => n + 1);
 
@@ -950,12 +980,14 @@ export const App: React.FC = () => {
       description: `Copied ${copiedCount} habit(s) to ${MONTH_NAMES[targetMonthIndex]} ${targetYear}`,
       timestamp: Date.now(),
       restore: () => {
-        recordChanges(deleteKey, 'habits', targetKey, nextTargetData.habits, previousTargetHabits);
-        saveMonthData(targetKey, {
+        const restoredTarget = {
           ...targetData,
           habits: previousTargetHabits,
           logs: previousTargetLogs,
-        });
+        };
+        recordChanges(deleteKey, 'habits', targetKey, nextTargetData.habits, previousTargetHabits);
+        if (user.isCloud) recordPendingMonthChanges(syncQueueKey(user), targetKey, nextTargetData, restoredTarget);
+        saveMonthData(targetKey, restoredTarget);
         markEdited((n) => n + 1);
       },
     });
@@ -1167,20 +1199,25 @@ export const App: React.FC = () => {
   const [goals, setGoals] = useState<GoalItem[]>(() => loadGoals());
 
   const handleUpdateDailyPlans = useCallback((next: Record<string, DailyPlanTask[]>) => {
-    for (const [date, rows] of Object.entries(loadAllDailyPlans())) {
-      recordChanges(deleteKey, 'dailyPlans', date, rows, next[date] || []);
+    const before = loadAllDailyPlans();
+    const dates = new Set([...Object.keys(before), ...Object.keys(next)]);
+    for (const date of dates) {
+      recordChanges(deleteKey, 'dailyPlans', date, before[date] || [], next[date] || []);
     }
+    if (user.isCloud) recordPendingDailyPlanChanges(syncQueueKey(user), before, next);
     markEdited(n => n + 1);
     setDailyPlans(next);
     saveAllDailyPlans(next);
-  }, [deleteKey]);
+  }, [deleteKey, user]);
 
   const handleUpdateGoals = useCallback((next: GoalItem[]) => {
-    recordChanges(deleteKey, 'goals', '', loadGoals(), next);
+    const before = loadGoals();
+    recordChanges(deleteKey, 'goals', '', before, next);
+    if (user.isCloud) recordPendingGoalChanges(syncQueueKey(user), before, next);
     markEdited(n => n + 1);
     setGoals(next);
     saveGoals(next);
-  }, [deleteKey]);
+  }, [deleteKey, user]);
 
   const handleLogFocusSession = useCallback(
     (entries: FocusDiaryLogEntry[]): { saved: boolean; message: string; addedMins: number } => {
@@ -1239,7 +1276,10 @@ export const App: React.FC = () => {
         const updated = [...existing, ...additions].sort((a, b) => a.startMinute - b.startMinute);
         recordChanges(deleteKey, 'activities', date, existing, updated);
         saveDayActivities(date, updated);
-        if (user.isCloud) trackDiarySave(diaryQueueKey(user), date, existing, updated);
+        if (user.isCloud) {
+          trackDiarySave(diaryQueueKey(user), date, existing, updated);
+          recordPendingDiaryChanges(syncQueueKey(user), date, existing, updated);
+        }
         if (date === chronoDate) {
           setChronoActivities(updated);
         }
@@ -1249,6 +1289,7 @@ export const App: React.FC = () => {
         return { saved: false, addedMins: 0, message: 'This focus session was already logged.' };
       }
 
+      setSyncRevision((n) => n + 1);
       markEdited((n) => n + 1);
       const firstTitle = entries[0].title;
       const hrs = Math.floor(addedMins / 60);
@@ -1279,7 +1320,11 @@ export const App: React.FC = () => {
   const persistChronoActivities = (newActs: Activity[]) => {
     const before = loadDayActivities(chronoDate);
     recordChanges(deleteKey, 'activities', chronoDate, before, newActs);
-    if (user.isCloud) trackDiarySave(diaryQueueKey(user), chronoDate, before, newActs);
+    if (user.isCloud) {
+      trackDiarySave(diaryQueueKey(user), chronoDate, before, newActs);
+      recordPendingDiaryChanges(syncQueueKey(user), chronoDate, before, newActs);
+    }
+    setSyncRevision(n => n + 1);
     markEdited(n => n + 1);
     setChronoActivities(newActs);
     saveDayActivities(chronoDate, newActs);
@@ -1408,9 +1453,11 @@ export const App: React.FC = () => {
 
   // Private Local Database + Optional Supabase Cloud Sync
   const lastSyncTimestampRef = useRef<number>(lastRestoreTime());
+  const lastSyncUpdatedAtIsoRef = useRef<string | null>(null);
   const isSyncingRef = useRef<boolean>(false);
   const isPushingRef = useRef<boolean>(false);
   const lastPushCompletedAtRef = useRef<number>(0);
+  const remoteRefreshPendingRef = useRef<boolean>(false);
   const clientInstanceIdRef = useRef<string>(
     `c-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
   );
@@ -1454,6 +1501,7 @@ export const App: React.FC = () => {
           (k.startsWith('radial_journal_') ||
             k.startsWith('chronolog_act_') ||
             k === diaryQueueKey(userRef.current) ||
+            k === syncQueueKey(userRef.current) ||
             k === 'chronolog_subjects' ||
             k === 'chronolog_profile')
         ) {
@@ -1469,6 +1517,7 @@ export const App: React.FC = () => {
     clearDailyPlansStorage();
     void clearWorkspaceIndexedDb();
     lastSyncTimestampRef.current = 0;
+    lastSyncUpdatedAtIsoRef.current = null;
     localMutationSeqRef.current = 0;
     ackedMutationSeqRef.current = 0;
     pendingCellMutationsRef.current.clear();
@@ -1505,18 +1554,28 @@ export const App: React.FC = () => {
   };
 
   const buildWorkspacePayload = useCallback((): CloudWorkspacePayload => {
-    const allMonthKeys: string[] = [];
+    const allMonthKeys = new Set<string>();
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
       if (k && k.startsWith('radial_journal_')) {
-        allMonthKeys.push(k.replace('radial_journal_', ''));
+        allMonthKeys.add(k.replace('radial_journal_', ''));
       }
     }
     const monthsData: Record<string, any> = {};
     allMonthKeys.forEach((mk) => {
-      monthsData[mk] = loadMonthData(mk);
+      monthsData[mk] = loadMonthData(mk, false);
     });
-    monthsData[monthKey] = { habits, logs, deadlines, weeklyTasks };
+    const activeMonthKey = formatMonthKey(viewedMonthRef.current.year, viewedMonthRef.current.month);
+    const activeMonthData = loadMonthData(activeMonthKey, false);
+    if (
+      monthsData[activeMonthKey] ||
+      activeMonthData.habits.length > 0 ||
+      activeMonthData.deadlines.length > 0 ||
+      activeMonthData.weeklyTasks.length > 0 ||
+      Object.keys(activeMonthData.logs || {}).length > 0
+    ) {
+      monthsData[activeMonthKey] = activeMonthData;
+    }
 
     const timelogData: Record<string, any[]> = {};
     for (let i = 0; i < localStorage.length; i++) {
@@ -1526,51 +1585,47 @@ export const App: React.FC = () => {
         timelogData[dateStr] = loadDayActivities(dateStr);
       }
     }
-    timelogData[chronoDate] = chronoActivities;
+    const activeDate = selectedDiaryDateRef.current;
+    const activeDayActs = loadDayActivities(activeDate);
+    if (timelogData[activeDate] || activeDayActs.length > 0) {
+      timelogData[activeDate] = activeDayActs;
+    }
 
-    return reconcileDeletes(deleteKey, monthKey, {
+    return reconcileDeletes(deleteKey, activeMonthKey, {
       monthsData,
-      habits,
-      logs,
-      deadlines,
-      weeklyTasks,
+      habits: activeMonthData.habits,
+      logs: activeMonthData.logs,
+      deadlines: activeMonthData.deadlines,
+      weeklyTasks: activeMonthData.weeklyTasks,
       timelog_activities: timelogData,
-      customSubjects,
-      profile: chronoProfile,
-      dailyTargets,
-      dailyPlans,
-      goals,
+      customSubjects: loadCustomSubjects(),
+      profile: loadTimeDiaryProfile(),
+      dailyTargets: loadDailyTargets(targetScope),
+      dailyPlans: loadAllDailyPlans(),
+      goals: loadGoals(),
       targetsPrompted: hasCompletedTargetSetup(targetScope),
     }).data;
-  }, [deleteKey, targetScope, dailyTargets, dailyPlans, goals, monthKey, habits, logs, deadlines, weeklyTasks, chronoDate, chronoActivities, customSubjects, chronoProfile]);
+  }, [deleteKey, targetScope]);
 
-  const applyWorkspacePayload = useCallback(
-    (incoming: CloudWorkspacePayload, scopeOverride?: string, account = user) => {
-      const effectiveScope = scopeOverride || targetScope;
-      const pendingDiary = account.isCloud ? readPendingDiary(diaryQueueKey(account)) : {};
-      const payload = Object.keys(pendingDiary).length
-        ? { ...incoming, timelog_activities: mergePendingDiary(incoming.timelog_activities || {}, pendingDiary) }
-        : incoming;
-      const { data: sData, needsSync } = reconcileDeletes(historyKey(account), monthKey, payload);
-      if (needsSync) markEdited(n => n + 1);
+  const persistMergedToLocal = useCallback(
+    (sData: CloudWorkspacePayload, effectiveScope: string, activeMonthKey: string, activeDate: string) => {
       const pending = pendingCellMutationsRef.current;
-      for (const [key, edit] of pending) {
-        const incomingMonth = sData.monthsData?.[edit.monthKey] ?? (edit.monthKey === monthKey ? sData : undefined);
-        if (incomingMonth?.habits && !incomingMonth.habits.some((h: Habit) => h.id === edit.habitId)) {
-          pending.delete(key);
-        }
-      }
       const acked = ackedMutationSeqRef.current;
 
       if (sData.monthsData) {
         Object.entries(sData.monthsData).forEach(([mKey, mVal]: [string, any]) => {
           if (!mVal) return;
           const mergedLogs = mergeMonthLogsWithPending(mKey, mVal.logs, pending, acked);
-          saveMonthData(mKey, { ...mVal, logs: mergedLogs });
+          saveMonthData(mKey, {
+            habits: mVal.habits || [],
+            logs: mergedLogs,
+            deadlines: mVal.deadlines || [],
+            weeklyTasks: mVal.weeklyTasks || [],
+          });
         });
-        if (sData.monthsData[monthKey]) {
-          const m = sData.monthsData[monthKey];
-          const mergedLogs = mergeMonthLogsWithPending(monthKey, m.logs, pending, acked);
+        if (sData.monthsData[activeMonthKey]) {
+          const m = sData.monthsData[activeMonthKey];
+          const mergedLogs = mergeMonthLogsWithPending(activeMonthKey, m.logs, pending, acked);
           habitsRef.current = m.habits || [];
           logsRef.current = mergedLogs;
           deadlinesRef.current = m.deadlines || [];
@@ -1581,10 +1636,12 @@ export const App: React.FC = () => {
           setWeeklyTasks(m.weeklyTasks || []);
         }
       } else if (sData.habits) {
-        const mergedLogs = mergeMonthLogsWithPending(monthKey, sData.logs, pending, acked);
-        saveMonthData(monthKey, {
-          habits: sData.habits, logs: mergedLogs,
-          deadlines: sData.deadlines || [], weeklyTasks: sData.weeklyTasks || [],
+        const mergedLogs = mergeMonthLogsWithPending(activeMonthKey, sData.logs, pending, acked);
+        saveMonthData(activeMonthKey, {
+          habits: sData.habits,
+          logs: mergedLogs,
+          deadlines: sData.deadlines || [],
+          weeklyTasks: sData.weeklyTasks || [],
         });
         habitsRef.current = sData.habits || [];
         logsRef.current = mergedLogs;
@@ -1599,8 +1656,8 @@ export const App: React.FC = () => {
         Object.entries(sData.timelog_activities).forEach(([dateStr, acts]: [string, any]) => {
           if (Array.isArray(acts)) saveDayActivities(dateStr, acts);
         });
-        if (sData.timelog_activities[chronoDate]) {
-          setChronoActivities(sData.timelog_activities[chronoDate]);
+        if (Array.isArray(sData.timelog_activities[activeDate])) {
+          setChronoActivities(sData.timelog_activities[activeDate]);
         }
       }
       if (sData.customSubjects) {
@@ -1609,6 +1666,7 @@ export const App: React.FC = () => {
       }
       if (sData.profile) {
         setChronoProfile(sData.profile);
+        saveTimeDiaryProfile(sData.profile);
       }
       if (sData.dailyPlans && typeof sData.dailyPlans === 'object') {
         setDailyPlans(sData.dailyPlans);
@@ -1626,8 +1684,43 @@ export const App: React.FC = () => {
         markTargetSetupCompleted(effectiveScope);
         setIsTargetSetupOpen(false);
       }
+      setSyncRevision((n) => n + 1);
     },
-    [targetScope, monthKey, chronoDate, user]
+    []
+  );
+
+  const applyWorkspacePayload = useCallback(
+    (incoming: CloudWorkspacePayload, scopeOverride?: string, account = user) => {
+      const effectiveScope = scopeOverride || targetScope;
+      const activeMonthKey = formatMonthKey(viewedMonthRef.current.year, viewedMonthRef.current.month);
+      const activeDate = selectedDiaryDateRef.current;
+
+      const pendingDiary = account.isCloud ? readPendingDiary(diaryQueueKey(account)) : {};
+      const withLegacyDiary = Object.keys(pendingDiary).length
+        ? { ...incoming, timelog_activities: mergePendingDiary(incoming.timelog_activities || {}, pendingDiary) }
+        : incoming;
+
+      const pendingSync = account.isCloud ? readPendingSync(syncQueueKey(account)) : null;
+      const hasPending = Boolean(pendingSync && hasPendingSync(pendingSync));
+      const mergedIncoming = hasPending && pendingSync
+        ? mergeWorkspacePayloads(buildWorkspacePayload(), withLegacyDiary, pendingSync, activeMonthKey)
+        : withLegacyDiary;
+
+      const { data: sData, needsSync } = reconcileDeletes(historyKey(account), activeMonthKey, mergedIncoming);
+      if (needsSync) {
+        if (account.isCloud) recordPendingDeletesDirty(syncQueueKey(account));
+        markEdited(n => n + 1);
+      }
+      const pending = pendingCellMutationsRef.current;
+      for (const [key, edit] of pending) {
+        const incomingMonth = sData.monthsData?.[edit.monthKey] ?? (edit.monthKey === activeMonthKey ? sData : undefined);
+        if (incomingMonth?.habits && !incomingMonth.habits.some((h: Habit) => h.id === edit.habitId)) {
+          pending.delete(key);
+        }
+      }
+      persistMergedToLocal(sData, effectiveScope, activeMonthKey, activeDate);
+    },
+    [targetScope, user, buildWorkspacePayload, persistMergedToLocal]
   );
 
   // Single-flight push worker (always reads the latest payloadRef snapshot)
@@ -1644,58 +1737,126 @@ export const App: React.FC = () => {
     if (activeUser.isGuest || !activeUser.username || isBackupRestoring()) return;
     const pushSeq = localMutationSeqRef.current;
     try {
-      const payload = buildWorkspacePayloadRef.current();
       if (activeUser.isCloud && isCloudSyncConfigured()) {
         isPushingRef.current = true;
+        setSyncStatus('syncing');
         const queueKey = diaryQueueKey(activeUser);
-        const snapshot = pendingSnapshot(queueKey);
-        if (snapshot) {
-          // A laptop may have logged a different block while the phone was offline.
-          // Merge by ID before replacing the workspace, respecting recorded deletes.
+        const sKey = syncQueueKey(activeUser);
+        const activeMonthKey = formatMonthKey(viewedMonthRef.current.year, viewedMonthRef.current.month);
+        const activeDate = selectedDiaryDateRef.current;
+        const effectiveScope = getTargetUserScope(activeUser, isLocalDesktopRuntime());
+
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const snapshot = pendingSnapshot(queueKey);
+          const syncSnap = readPendingSyncSnapshot(sKey);
+          const pendingSync = readPendingSync(sKey);
+          const localPayload = buildWorkspacePayloadRef.current();
+
+          // Always pull latest cloud state before pushing so concurrent edits on
+          // any data type (habits, habit logs, tasks, goals, diary, targets, deletes)
+          // are merged instead of overwritten.
           const latest = await cloudPullWorkspace(activeUser.id);
-          if (!latest.success || userRef.current.id !== activeUser.id || isBackupRestoring() ||
-              queueKey !== diaryQueueKey(activeUser) || snapshot !== pendingSnapshot(queueKey)) return;
-          if (latest.data?.timelog_activities) {
-            const days = { ...payload.timelog_activities };
-            for (const [date, remote] of Object.entries(latest.data.timelog_activities)) {
-              const rows = new Map(remote.map(row => [row.id, row]));
-              for (const local of days[date] || []) {
-                const other = rows.get(local.id);
-                if (!other || local.updatedAt >= other.updatedAt) rows.set(local.id, local);
-              }
-              days[date] = [...rows.values()].sort((a, b) => a.startMinute - b.startMinute);
-            }
-            const merged = reconcileDeletes(historyKey(activeUser), monthKey, {
-              ...payload, timelog_activities: days, deletionVersions: latest.data.deletionVersions,
-            }).data;
-            payload.timelog_activities = merged.timelog_activities;
-            payload.deletionVersions = merged.deletionVersions;
+          if (!latest.success) {
+            setSyncStatus('pending');
+            return;
           }
-        }
-        const taggedPayload = { ...payload, _clientId: clientInstanceIdRef.current } as any;
-        const res = await cloudPushWorkspace(activeUser.id, activeUser.username, taggedPayload);
-        lastPushCompletedAtRef.current = Date.now();
-        if (res.success) {
+          if (
+            userRef.current.id !== activeUser.id ||
+            isBackupRestoring() ||
+            queueKey !== diaryQueueKey(activeUser) ||
+            sKey !== syncQueueKey(activeUser)
+          ) {
+            return;
+          }
+          if (snapshot !== pendingSnapshot(queueKey) || syncSnap !== readPendingSyncSnapshot(sKey)) {
+            continue;
+          }
+
+          let payloadToPush = localPayload;
+          if (latest.data) {
+            const legacyPendingDiary = readPendingDiary(queueKey);
+            const effectivePending = {
+              ...pendingSync,
+              diary: { ...pendingSync.diary },
+            };
+            for (const [date, ids] of Object.entries(legacyPendingDiary)) {
+              effectivePending.diary[date] = [...new Set([...(effectivePending.diary[date] || []), ...ids])];
+            }
+            const mergedPayload = mergeWorkspacePayloads(
+              localPayload,
+              latest.data,
+              effectivePending,
+              activeMonthKey
+            );
+            payloadToPush = reconcileDeletes(historyKey(activeUser), activeMonthKey, mergedPayload).data;
+          }
+
+          const expectedUpdatedAt = latest.data
+            ? latest.updatedAtIso ?? undefined
+            : null;
+          const taggedPayload = { ...payloadToPush, _clientId: clientInstanceIdRef.current } as any;
+          const res = await cloudPushWorkspace(
+            activeUser.id,
+            activeUser.username,
+            taggedPayload,
+            expectedUpdatedAt
+          );
+          lastPushCompletedAtRef.current = Date.now();
+
+          if (res.conflict) {
+            continue;
+          }
+
+          if (!res.success) {
+            setSyncStatus('pending');
+            return;
+          }
+
           if (userRef.current.id !== activeUser.id || isBackupRestoring()) return;
-          if (snapshot && diaryQueueKey(activeUser) === queueKey && pendingSnapshot(queueKey) === snapshot &&
-              editVersion === currentEditVersionRef.current) {
+
+          // Clear acknowledged pending records only if no new edit happened while pushing.
+          const diaryUnchanged =
+            diaryQueueKey(activeUser) === queueKey &&
+            pendingSnapshot(queueKey) === snapshot &&
+            editVersion === currentEditVersionRef.current;
+          if (snapshot && diaryUnchanged) {
             localStorage.removeItem(queueKey);
-            for (const [date, rows] of Object.entries(payload.timelog_activities)) {
+          }
+          if (syncQueueKey(activeUser) === sKey && readPendingSyncSnapshot(sKey) === syncSnap) {
+            ackPendingSync(sKey, pendingSync);
+          }
+
+          // Persist merged cloud items back locally when the remote row contributed updates.
+          if (latest.data && diaryUnchanged && readPendingSyncSnapshot(sKey) === null) {
+            persistMergedToLocal(payloadToPush, effectiveScope, activeMonthKey, activeDate);
+          } else if (latest.data && snapshot && diaryUnchanged) {
+            for (const [date, rows] of Object.entries(payloadToPush.timelog_activities || {})) {
               const local = loadDayActivities(date);
               if (rows.length !== local.length || rows.some((row, i) => row.id !== local[i]?.id || row.updatedAt !== local[i]?.updatedAt)) {
                 saveDayActivities(date, rows);
                 if (date === selectedDiaryDateRef.current) setChronoActivities(rows);
               }
             }
+            setSyncRevision((n) => n + 1);
           }
+
           ackedMutationSeqRef.current = Math.max(ackedMutationSeqRef.current, pushSeq);
           pruneAckedMutations(pendingCellMutationsRef.current, ackedMutationSeqRef.current);
           if (res.updatedAt) {
             lastSyncTimestampRef.current = Math.max(lastSyncTimestampRef.current, res.updatedAt);
           }
+          if (res.updatedAtIso) {
+            lastSyncUpdatedAtIsoRef.current = res.updatedAtIso;
+          }
+          const stillPending =
+            hasPendingSync(readPendingSync(sKey)) || Boolean(pendingSnapshot(queueKey));
+          setSyncStatus(stillPending ? 'pending' : 'synced');
+          return;
         }
+        setSyncStatus('pending');
         return;
       }
+      const payload = buildWorkspacePayloadRef.current();
       if (!isLocalDesktopRuntime()) return;
       const res = await apiSyncUserData(activeUser.username, payload as any);
       if (res.success) {
@@ -1706,9 +1867,16 @@ export const App: React.FC = () => {
         }
       }
     } catch {
-      // Keep pendingCellMutations intact so the next push / reconnect safely retries
+      if (activeUser.isCloud) setSyncStatus('pending');
+      // Keep pending mutations intact so the next push / reconnect safely retries
     } finally {
       isPushingRef.current = false;
+      if (remoteRefreshPendingRef.current) {
+        remoteRefreshPendingRef.current = false;
+        window.setTimeout(() => {
+          void pullFromLocalDbRef.current();
+        }, 0);
+      }
     }
   };
 
@@ -1718,27 +1886,49 @@ export const App: React.FC = () => {
   }, []);
 
   // Pull from local database (desktop) or Supabase cloud
+  const pullFromLocalDbRef = useRef<() => Promise<void>>(async () => {});
   const pullFromLocalDb = useCallback(async () => {
     if (user.isGuest || !user.username || isSyncingRef.current || isBackupRestoring()) return;
     try {
       isSyncingRef.current = true;
       if (user.isCloud && isCloudSyncConfigured()) {
-        if (isPushingRef.current) return;
-        if (pendingSnapshot(diaryQueueKey(user))) {
+        if (isPushingRef.current) {
+          remoteRefreshPendingRef.current = true;
+          return;
+        }
+        if (
+          pendingSnapshot(diaryQueueKey(user)) ||
+          hasPendingSync(readPendingSync(syncQueueKey(user)))
+        ) {
           await syncToLocalDb();
           return;
         }
-        if (Date.now() - lastPushCompletedAtRef.current < 1500) return;
         const res = await cloudPullWorkspace(user.id);
         if (userRef.current.id !== user.id || isBackupRestoring() || isPushingRef.current) return;
-        if (res.success && res.data && res.updatedAt && res.updatedAt > lastSyncTimestampRef.current) {
+        if (!res.success) {
+          setSyncStatus('pending');
+          return;
+        }
+        const isNewerRemote = Boolean(
+          res.data &&
+            res.updatedAt &&
+            (res.updatedAt > lastSyncTimestampRef.current ||
+              (res.updatedAt === lastSyncTimestampRef.current &&
+                Boolean(res.updatedAtIso) &&
+                res.updatedAtIso !== lastSyncUpdatedAtIsoRef.current))
+        );
+        if (isNewerRemote && res.data && res.updatedAt) {
           if ((res.data as any)?._clientId === clientInstanceIdRef.current) {
             lastSyncTimestampRef.current = Math.max(lastSyncTimestampRef.current, res.updatedAt);
+            if (res.updatedAtIso) lastSyncUpdatedAtIsoRef.current = res.updatedAtIso;
+            setSyncStatus('synced');
             return;
           }
           lastSyncTimestampRef.current = res.updatedAt;
+          if (res.updatedAtIso) lastSyncUpdatedAtIsoRef.current = res.updatedAtIso;
           applyWorkspacePayload(res.data);
         }
+        setSyncStatus('synced');
         return;
       }
       if (!isLocalDesktopRuntime()) return;
@@ -1752,11 +1942,12 @@ export const App: React.FC = () => {
         }
       }
     } catch {
-      // offline / quiet
+      if (user.isCloud) setSyncStatus('pending');
     } finally {
       isSyncingRef.current = false;
     }
   }, [user, applyWorkspacePayload, syncToLocalDb]);
+  pullFromLocalDbRef.current = pullFromLocalDb;
 
   // Restore active Supabase session on startup (getSession -> getUser + onAuthStateChange)
   useEffect(() => {
@@ -1764,6 +1955,14 @@ export const App: React.FC = () => {
     let active = true;
 
     const persistCloudUser = (cloudUser: UserProfile) => {
+      if (userRef.current.id !== cloudUser.id) {
+        lastSyncTimestampRef.current = 0;
+        lastSyncUpdatedAtIsoRef.current = null;
+        localMutationSeqRef.current = 0;
+        ackedMutationSeqRef.current = 0;
+        pendingCellMutationsRef.current.clear();
+        setSyncStatus('idle');
+      }
       setUser(cloudUser);
       try {
         localStorage.setItem('radial_auth_user', JSON.stringify(cloudUser));
@@ -1813,15 +2012,24 @@ export const App: React.FC = () => {
     let unsubscribeRealtime = () => {};
     if (user.isCloud && isCloudSyncConfigured() && user.id) {
       unsubscribeRealtime = cloudSubscribeWorkspace(user.id, (remotePayload, updatedAt) => {
-        if (userRef.current.id !== user.id || isBackupRestoring() || isPushingRef.current) return;
+        if (userRef.current.id !== user.id || isBackupRestoring()) return;
         // Ignore echoes of our own writes so local clicks never flicker or revert
         if ((remotePayload as any)?._clientId === clientInstanceIdRef.current) {
           lastSyncTimestampRef.current = Math.max(lastSyncTimestampRef.current, updatedAt);
           return;
         }
+        if (isPushingRef.current) {
+          remoteRefreshPendingRef.current = true;
+          return;
+        }
         if (updatedAt > lastSyncTimestampRef.current) {
           lastSyncTimestampRef.current = updatedAt;
           applyWorkspacePayload(remotePayload);
+          setSyncStatus(
+            hasPendingSync(readPendingSync(syncQueueKey(user))) || Boolean(pendingSnapshot(diaryQueueKey(user)))
+              ? 'pending'
+              : 'synced'
+          );
         }
       });
     }
@@ -1921,6 +2129,7 @@ export const App: React.FC = () => {
         }}
         onOpenPdfExport={() => setIsPdfModalOpen(true)}
         user={user}
+        syncStatus={user.isCloud ? syncStatus : 'local'}
         onOpenAuth={() => setIsAuthModalOpen(true)}
         onSignOut={handleSignOut}
         isSecurityEnabled={securityConfig.enabled}
@@ -2245,6 +2454,7 @@ export const App: React.FC = () => {
                   timeFormat={chronoProfile.timeFormat}
                   onChangeTimeFormat={(fmt) => {
                     const updated = { ...chronoProfile, timeFormat: fmt };
+                    if (user.isCloud) recordPendingMeta(syncQueueKey(user), 'profile');
                     markEdited(n => n + 1);
                     setChronoProfile(updated);
                     saveTimeDiaryProfile(updated);
@@ -2273,6 +2483,7 @@ export const App: React.FC = () => {
                   dailyTargets={dailyTargets}
                   timeFormat={chronoProfile.timeFormat}
                   onLogFocusSession={handleLogFocusSession}
+                  syncRevision={syncRevision}
                   mobilePanel={mobileFocusPanel}
                   onChangeMobilePanel={setMobileFocusPanel}
                 />
@@ -2298,6 +2509,7 @@ export const App: React.FC = () => {
               today={getTodayDateString(currentRealTime)}
               currentDate={chronoDate}
               activities={chronoActivities}
+              syncRevision={syncRevision}
               timeFormat={chronoProfile.timeFormat}
               userName={user.username}
               quote={activeQuote}
@@ -2401,7 +2613,15 @@ export const App: React.FC = () => {
               ) {
                 clearLocalWorkspaceCache();
               }
+              if (newAuthUser.id !== user.id) {
+                lastSyncTimestampRef.current = 0;
+                lastSyncUpdatedAtIsoRef.current = null;
+                localMutationSeqRef.current = 0;
+                ackedMutationSeqRef.current = 0;
+                pendingCellMutationsRef.current.clear();
+              }
               setUser(newAuthUser);
+              setSyncStatus(newAuthUser.isCloud ? 'idle' : 'local');
               if (initialData) {
                 if (initialData.lastUpdated) {
                   lastSyncTimestampRef.current = initialData.lastUpdated;
@@ -2458,6 +2678,7 @@ export const App: React.FC = () => {
         <LocalDataSettingsModal
           onClose={() => setIsDataSettingsOpen(false)}
           onTargetsSaved={(targets) => {
+            if (user.isCloud) recordPendingMeta(syncQueueKey(user), 'targets');
             setDailyTargets(targets);
             markEdited(n => n + 1);
           }}
@@ -2468,11 +2689,13 @@ export const App: React.FC = () => {
         isOpen={isTargetSetupOpen && !isDataSettingsOpen}
         onSave={(savedTargets) => {
           const clean = saveDailyTargets(savedTargets, targetScope);
+          if (user.isCloud) recordPendingMeta(syncQueueKey(user), 'targets');
           markEdited(n => n + 1);
           setDailyTargets(clean);
           setIsTargetSetupOpen(false);
         }}
         onSkip={() => {
+          if (user.isCloud) recordPendingMeta(syncQueueKey(user), 'targetsPrompted');
           markEdited(n => n + 1);
           markTargetSetupCompleted(targetScope);
           setIsTargetSetupOpen(false);

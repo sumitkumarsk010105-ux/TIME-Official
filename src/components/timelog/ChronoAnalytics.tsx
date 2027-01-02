@@ -44,6 +44,7 @@ interface ChronoAnalyticsProps {
   today: string;
   currentDate: string; // 'YYYY-MM-DD'
   activities: Activity[];
+  syncRevision?: number;
   timeFormat?: '24h' | '12h';
   userName?: string;
   quote?: CuratedQuote;
@@ -151,6 +152,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
   today,
   currentDate,
   activities,
+  syncRevision = 0,
   timeFormat = '12h',
   userName = 'Traveler',
   quote,
@@ -313,7 +315,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
       maxSleepMins,
       maxWasteMins,
     };
-  }, [currentDate, activities, selectedPreset, customStartDate, customEndDate, timeFormat]);
+  }, [currentDate, activities, syncRevision, selectedPreset, customStartDate, customEndDate, timeFormat]);
 
   const exportPdf = async () => {
     const { buildTimeDiaryPdfDocument } = await import('../../utils/pdfGenerators');
@@ -647,7 +649,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
 
       {/* ================= 3. CONSISTENCY & 4. PLANS & GOALS (Side by Side on Laptop, Stacked on Mobile) ================= */}
       <div className="analytics-summary grid grid-cols-1 lg:grid-cols-2 gap-3.5 xl:gap-3 items-start">
-        <ConsistencyHeatmap key={today.slice(0, 4)} today={today} currentDate={currentDate} activities={activities} />
+        <ConsistencyHeatmap key={today.slice(0, 4)} today={today} currentDate={currentDate} activities={activities} syncRevision={syncRevision} />
         <PlanGoalsSummaryCard dailyPlans={dailyPlans} goals={goals} />
       </div>
     </div>

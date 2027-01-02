@@ -8,6 +8,7 @@ interface ConsistencyHeatmapProps {
   today: string;
   currentDate: string;
   activities: Activity[];
+  syncRevision?: number;
 }
 
 type DayCell = YearHeatmapSummary['cells'][number];
@@ -35,6 +36,7 @@ export const ConsistencyHeatmap: React.FC<ConsistencyHeatmapProps> = React.memo(
   today,
   currentDate,
   activities,
+  syncRevision = 0,
 }) => {
   const currentYear = Number(today.slice(0, 4));
   const [year, setYear] = useState(currentYear);
@@ -82,7 +84,7 @@ export const ConsistencyHeatmap: React.FC<ConsistencyHeatmapProps> = React.memo(
       weeks, cells, activeDays, currentStreak, monthMarkers,
       avgProdMins: Math.round(totalProdMinutes / dayOfYear),
     };
-  }, [through, currentDate, activities, year, currentYear]);
+  }, [through, currentDate, activities, syncRevision, year, currentYear]);
   const selectedCell = selectedDate && cells.find(cell => cell.date === selectedDate);
 
   // Split only between whole weeks so weekday alignment stays the same.

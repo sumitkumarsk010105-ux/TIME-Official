@@ -146,6 +146,7 @@ export async function cloudLogin(
   success: boolean;
   user?: UserProfile;
   data?: CloudWorkspacePayload | null;
+  pullError?: string;
   error?: string;
 }> {
   const client = getSupabaseClient();
@@ -179,6 +180,7 @@ export async function cloudLogin(
     success: true,
     user: toUserProfile(data.user, displayUsername),
     data: pulled.success ? pulled.data || null : null,
+    pullError: pulled.success ? undefined : pulled.error || 'Could not load cloud workspace.',
   };
 }
 
@@ -248,6 +250,7 @@ export async function cloudPullWorkspace(
   success: boolean;
   data?: CloudWorkspacePayload | null;
   updatedAt?: number;
+  updatedAtIso?: string | null;
   error?: string;
 }> {
   const client = getSupabaseClient();
@@ -264,15 +267,17 @@ export async function cloudPullWorkspace(
       return { success: false, error: error.message };
     }
     if (!data) {
-      return { success: true, data: null, updatedAt: 0 };
+      return { success: true, data: null, updatedAt: 0, updatedAtIso: null };
     }
 
-    const updatedAt = data.updated_at ? new Date(data.updated_at).getTime() : 0;
+    const updatedAtIso = typeof data.updated_at === 'string' ? data.updated_at : null;
+    const updatedAt = updatedAtIso ? new Date(updatedAtIso).getTime() : 0;
     const payload = (data.payload || {}) as CloudWorkspacePayload;
     return {
       success: true,
       data: { ...payload, lastUpdated: updatedAt || payload.lastUpdated || 0 },
       updatedAt,
+      updatedAtIso,
     };
   } catch (err: any) {
     return { success: false, error: err?.message || 'Failed to load cloud workspace.' };
@@ -282,20 +287,76 @@ export async function cloudPullWorkspace(
 export async function cloudPushWorkspace(
   userId: string,
   username: string,
-  payload: CloudWorkspacePayload
-): Promise<{ success: boolean; updatedAt?: number; error?: string }> {
+  payload: CloudWorkspacePayload,
+  expectedUpdatedAt?: string | null
+): Promise<{
+  success: boolean;
+  updatedAt?: number;
+  updatedAtIso?: string | null;
+  conflict?: boolean;
+  error?: string;
+}> {
   const client = getSupabaseClient();
   if (!client) return { success: false, error: 'Cloud sync is not configured.' };
+  if (!userId) return { success: false, error: 'Missing account ID.' };
 
   try {
     const nowIso = new Date().toISOString();
+    const nextPayload = { ...payload, lastUpdated: Date.now() };
+
+    // Compare-and-swap update when the caller pulled an existing row timestamp.
+    if (typeof expectedUpdatedAt === 'string' && expectedUpdatedAt.length > 0) {
+      const { data, error } = await client
+        .from('user_workspaces')
+        .update({
+          username,
+          payload: nextPayload,
+          updated_at: nowIso,
+        })
+        .eq('user_id', userId)
+        .eq('updated_at', expectedUpdatedAt)
+        .select('updated_at');
+
+      if (error) {
+        return { success: false, error: error.message };
+      }
+      if (!Array.isArray(data) || data.length === 0) {
+        return { success: false, conflict: true, error: 'Cloud workspace updated by another device.' };
+      }
+      const updatedAtIso = typeof data[0]?.updated_at === 'string' ? data[0].updated_at : nowIso;
+      return { success: true, updatedAt: new Date(updatedAtIso).getTime(), updatedAtIso };
+    }
+
+    // Insert when caller observed no cloud row yet so a simultaneous first write triggers conflict retry.
+    if (expectedUpdatedAt === null) {
+      const { data, error } = await client
+        .from('user_workspaces')
+        .insert({
+          user_id: userId,
+          username,
+          payload: nextPayload,
+          updated_at: nowIso,
+        })
+        .select('updated_at')
+        .single();
+
+      if (error) {
+        if (error.code === '23505') {
+          return { success: false, conflict: true, error: 'Cloud workspace created by another device.' };
+        }
+        return { success: false, error: error.message };
+      }
+      const updatedAtIso = typeof data?.updated_at === 'string' ? data.updated_at : nowIso;
+      return { success: true, updatedAt: new Date(updatedAtIso).getTime(), updatedAtIso };
+    }
+
     const { data, error } = await client
       .from('user_workspaces')
       .upsert(
         {
           user_id: userId,
           username,
-          payload: { ...payload, lastUpdated: Date.now() },
+          payload: nextPayload,
           updated_at: nowIso,
         },
         { onConflict: 'user_id' }
@@ -306,8 +367,9 @@ export async function cloudPushWorkspace(
     if (error) {
       return { success: false, error: error.message };
     }
-    const updatedAt = data?.updated_at ? new Date(data.updated_at).getTime() : Date.now();
-    return { success: true, updatedAt };
+    const updatedAtIso = typeof data?.updated_at === 'string' ? data.updated_at : nowIso;
+    const updatedAt = new Date(updatedAtIso).getTime();
+    return { success: true, updatedAt, updatedAtIso };
   } catch (err: any) {
     return { success: false, error: err?.message || 'Failed to sync cloud workspace.' };
   }

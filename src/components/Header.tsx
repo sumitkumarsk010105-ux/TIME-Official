@@ -41,6 +41,7 @@ interface HeaderProps {
   onOpenPdfExport: () => void;
   // Common
   user: UserProfile;
+  syncStatus?: 'idle' | 'syncing' | 'synced' | 'pending' | 'local';
   onOpenAuth: () => void;
   onSignOut: () => void;
   // Security Passcode Lock
@@ -77,6 +78,7 @@ export const Header: React.FC<HeaderProps> = ({
   onJumpToToday,
   onOpenPdfExport,
   user,
+  syncStatus = user.isCloud ? 'idle' : 'local',
   onOpenAuth,
   onSignOut,
   isSecurityEnabled = false,
@@ -610,8 +612,32 @@ export const Header: React.FC<HeaderProps> = ({
                       <p className="font-sans font-bold text-xs text-ink-primary truncate">
                         {user.username}
                       </p>
-                      <p className="text-xs text-emerald-600 dark:text-emerald-400 font-mono">
-                        ● Cloud Synced
+                      {user.email && (
+                        <p className="text-[11px] text-ink-muted font-mono truncate" title={user.email}>
+                          {user.email}
+                        </p>
+                      )}
+                      <p className="text-[10px] text-ink-muted font-mono truncate" title={user.id}>
+                        ID: {user.id.length > 14 ? `${user.id.slice(0, 8)}…${user.id.slice(-4)}` : user.id}
+                      </p>
+                      <p className={`text-xs font-mono ${
+                        !user.isCloud
+                          ? 'text-ink-muted'
+                          : syncStatus === 'pending'
+                          ? 'text-amber-600 dark:text-amber-400'
+                          : syncStatus === 'syncing'
+                          ? 'text-sky-600 dark:text-sky-400'
+                          : 'text-emerald-600 dark:text-emerald-400'
+                      }`}>
+                        {!user.isCloud
+                          ? '● Local Only'
+                          : syncStatus === 'pending'
+                          ? '● Sync Pending'
+                          : syncStatus === 'syncing'
+                          ? '● Syncing…'
+                          : syncStatus === 'synced'
+                          ? '● Cloud Synced'
+                          : '● Cloud Ready'}
                       </p>
                     </div>
                   </div>
@@ -719,6 +745,36 @@ export const Header: React.FC<HeaderProps> = ({
               {isMobileMenuOpen && (
                 <>
                   <div className="absolute right-0 top-full mt-1.5 w-60 max-w-[calc(100vw-2rem)] max-h-[75dvh] overflow-y-auto py-1.5 bg-paper-card border border-[var(--border-paper)] rounded-xl shadow-xl z-50 animate-in fade-in zoom-in-95 duration-100">
+                    {!user.isGuest && (
+                      <div className="px-3 py-1.5 border-b border-[var(--border-paper)] space-y-0.5">
+                        <p className="text-xs font-sans font-semibold text-ink-primary truncate">{user.username}</p>
+                        {user.email && (
+                          <p className="text-[10px] font-mono text-ink-muted truncate" title={user.email}>{user.email}</p>
+                        )}
+                        <p className="text-[10px] font-mono text-ink-muted truncate" title={user.id}>
+                          ID: {user.id.length > 14 ? `${user.id.slice(0, 8)}…${user.id.slice(-4)}` : user.id}
+                        </p>
+                        <p className={`text-[10px] font-mono ${
+                          !user.isCloud
+                            ? 'text-ink-muted'
+                            : syncStatus === 'pending'
+                            ? 'text-amber-600 dark:text-amber-400'
+                            : syncStatus === 'syncing'
+                            ? 'text-sky-600 dark:text-sky-400'
+                            : 'text-emerald-600 dark:text-emerald-400'
+                        }`}>
+                          {!user.isCloud
+                            ? '● Local Only'
+                            : syncStatus === 'pending'
+                            ? '● Sync Pending'
+                            : syncStatus === 'syncing'
+                            ? '● Syncing…'
+                            : syncStatus === 'synced'
+                            ? '● Cloud Synced'
+                            : '● Cloud Ready'}
+                        </p>
+                      </div>
+                    )}
                     {/* Theme Picker (All 7 Light + 12 Dark themes) */}
                     <div className="px-3 py-1.5 border-b border-[var(--border-paper)]">
                       <div className="flex items-center justify-between mb-1.5">

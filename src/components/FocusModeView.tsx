@@ -50,6 +50,7 @@ interface FocusModeViewProps {
   dailyTargets: DailyTargets;
   timeFormat: '12h' | '24h';
   onLogFocusSession: (entries: FocusDiaryLogEntry[]) => { saved: boolean; message: string; addedMins: number };
+  syncRevision?: number;
   mobilePanel?: 'Focus' | 'Planner';
   onChangeMobilePanel?: (panel: 'Focus' | 'Planner') => void;
 }
@@ -151,6 +152,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
   dailyTargets,
   timeFormat,
   onLogFocusSession,
+  syncRevision = 0,
   mobilePanel,
   onChangeMobilePanel,
 }) => {
@@ -341,8 +343,9 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
   const [diaryRefreshNonce, setDiaryRefreshNonce] = useState(0);
   const todayActivities: Activity[] = useMemo(() => {
     void diaryRefreshNonce;
+    void syncRevision;
     return loadDayActivities(todayStr);
-  }, [todayStr, diaryRefreshNonce]);
+  }, [todayStr, diaryRefreshNonce, syncRevision]);
 
   const focusedTodayByCategory = useMemo(() => {
     const totals: Record<CategoryId, number> = { prod: 0, fitness: 0, sleep: 0, waste: 0 };

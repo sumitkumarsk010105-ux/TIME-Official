@@ -165,7 +165,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           // ignore
         }
 
-        setSuccessToast(`Welcome back, ${existingUser.username}! Synced from Cloud.`);
+        setSuccessToast(
+          res.pullError
+            ? `Signed in as ${existingUser.username}. Cloud sync will retry shortly.`
+            : `Welcome back, ${existingUser.username}! Synced from Cloud.`
+        );
         setTimeout(() => {
           onLoginSuccess(existingUser, res.data || undefined);
           onClose();
