@@ -49,7 +49,7 @@ interface FocusModeViewProps {
   onUpdateGoals: (next: GoalItem[]) => void;
   dailyTargets: DailyTargets;
   timeFormat: '12h' | '24h';
-  onLogFocusSession: (entries: FocusDiaryLogEntry[]) => { saved: boolean; message: string };
+  onLogFocusSession: (entries: FocusDiaryLogEntry[]) => { saved: boolean; message: string; addedMins: number };
   mobilePanel?: 'Focus' | 'Planner';
   onChangeMobilePanel?: (panel: 'Focus' | 'Planner') => void;
 }
@@ -471,7 +471,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
       label.trim() ||
       `${(CATEGORIES[savedSession.category] || CATEGORIES.prod).name} Session`;
 
-    const { entries, totalActiveMinutes } = buildDiaryEntriesFromFocusSession(savedSession, now, {
+    const { entries } = buildDiaryEntriesFromFocusSession(savedSession, now, {
       fallbackTitle,
     });
 
@@ -484,7 +484,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
     const res = onLogFocusSession(entries);
 
     // If linked to a Daily Plan task OR Goal, update it with actual active logged minutes only
-    const loggedMins = Math.max(0, totalActiveMinutes);
+    const loggedMins = res.addedMins;
     const tId = savedSession.linkedTaskId || linkedTask?.id;
     const tDate = savedSession.linkedTaskDate || linkedTask?.date;
     if (loggedMins > 0 && tId && tDate === '__goal__') {

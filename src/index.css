@@ -1128,7 +1128,6 @@ body {
   header button { white-space: nowrap; }
   main:is(.focus-view, .diary-view) > :first-child { padding-bottom: 0; margin-bottom: 0; }
   main:is(.focus-view, .diary-view) > section { margin-top: .5rem; }
-  .diary-lanes .activity-block { --entry-min: 0px; }
 
   .diary-lanes .diary-time { font-size: .6875rem; }
   .diary-lanes .activity-block[data-short="true"] .diary-time { display: none; }

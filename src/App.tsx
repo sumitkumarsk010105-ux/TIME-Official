@@ -1176,21 +1176,22 @@ export const App: React.FC = () => {
   }, [deleteKey]);
 
   const handleLogFocusSession = useCallback(
-    (entries: FocusDiaryLogEntry[]): { saved: boolean; message: string } => {
+    (entries: FocusDiaryLogEntry[]): { saved: boolean; message: string; addedMins: number } => {
       if (!entries.length) {
-        return { saved: false, message: 'No active session time to log.' };
+        return { saved: false, addedMins: 0, message: 'No active session time to log.' };
       }
 
       const nowIso = getTrustedNowIso();
       const byDate = new Map<string, FocusDiaryLogEntry[]>();
       for (const entry of entries) {
-        if (!entry || entry.endMinute <= entry.startMinute) continue;
+        if (!entry || entry.endMinute < entry.startMinute ||
+            (entry.endMinute === entry.startMinute && !entry.focusRange)) continue;
         const list = byDate.get(entry.date) || [];
         list.push(entry);
         byDate.set(entry.date, list);
       }
       if (byDate.size === 0) {
-        return { saved: false, message: 'No active session time to log.' };
+        return { saved: false, addedMins: 0, message: 'No active session time to log.' };
       }
 
       let hasOverlap = false;
@@ -1218,6 +1219,7 @@ export const App: React.FC = () => {
             category: entry.category,
             startMinute: entry.startMinute,
             endMinute: entry.endMinute,
+            focusRange: entry.focusRange,
             color: catColor,
             notes: entry.notes,
             createdAt: nowIso,
@@ -1236,7 +1238,7 @@ export const App: React.FC = () => {
       }
 
       if (addedCount === 0) {
-        return { saved: false, message: 'This focus session was already logged.' };
+        return { saved: false, addedMins: 0, message: 'This focus session was already logged.' };
       }
 
       markEdited((n) => n + 1);
@@ -1247,6 +1249,7 @@ export const App: React.FC = () => {
       const partsText = addedCount > 1 ? ` across ${addedCount} blocks` : '';
       return {
         saved: true,
+        addedMins,
         message: hasOverlap
           ? `Logged "${firstTitle}" (${durText}${partsText}) to 24h Time Diary (note: overlaps an existing block).`
           : `Logged "${firstTitle}" (${durText}${partsText}) to your 24h Time Diary!`,
@@ -1362,7 +1365,7 @@ export const App: React.FC = () => {
     }
 
     const updated = chronoActivities.map((a) =>
-      a.id === id ? { ...a, startMinute: startMin, endMinute: endMin } : a
+      a.id === id ? { ...a, startMinute: startMin, endMinute: endMin, focusRange: undefined } : a
     );
     persistChronoActivities(updated);
   };

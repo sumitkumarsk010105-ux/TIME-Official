@@ -51,6 +51,8 @@ async function openIsolatedApp(t, initialIso, { initialMode = 'focus', seed = {}
         },
       });
     }
+    if (req.method() !== 'GET') return route.abort();
+    if (process.env.TIME_TEST_PRODUCTION === '1') return route.continue();
     const reqPath = url.pathname === '/' ? '/index.html' : url.pathname;
     const filePath = path.join(DIST_DIR, reqPath.replace(/^\/+/, ''));
     if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
@@ -287,3 +289,96 @@ test('Visual inspection of 1m, 2m, and 5m pauses in 24h Time Diary (no Paused la
 
   assert.deepEqual(errors, []);
 });
+
+async function readDay(page, date = '2027-01-02') {
+  return page.evaluate(d => JSON.parse(localStorage['chronolog_act_' + d] || '[]'), date);
+}
+
+const minutes = rows => rows.reduce((sum, a) => sum + a.endMinute - a.startMinute, 0);
+
+for (const mode of ['Timer', 'Stopwatch']) {
+  for (const [start, seconds, expected] of [
+    ['00:00:00', [20], 1],
+    ['23:53:00', [440], 7],
+    ['10:00:00', [125, 45, 130], 4],
+    ['10:00:00', [170, 20, 110], 5],
+    ['10:00:00', [40, 60, 40], 1],
+    ['10:00:00', [420, 60, 420, 120, 420, 180, 420, 240, 420, 300, 420], 42],
+  ]) {
+    test(mode + ' active timing and diary geometry ' + start + ' ' + seconds.join('/'), async t => {
+      let now = istMs('2027-01-02', start);
+      const { page, advanceTo } = await openIsolatedApp(t, new Date(now).toISOString());
+      const click = name => page.getByRole('button', { name, exact: true }).first().click();
+      if (mode === 'Stopwatch') await click(mode);
+      await page.getByPlaceholder(/Optional label/i).fill('Timing');
+      await click('Start Focus');
+      for (const [i, duration] of seconds.entries()) {
+        now += duration * 1000;
+        await advanceTo(new Date(now).toISOString());
+        await click(i === seconds.length - 1 ? /Finish & Log/i : i % 2 ? 'Resume' : 'Pause');
+      }
+      const rows = await readDay(page);
+      const next = await readDay(page, '2027-01-03');
+      assert.equal(minutes(rows) + minutes(next), expected);
+      if (start === '23:53:00') {
+        assert.equal(minutes(rows), 7);
+        assert.equal(next.length, 1);
+        assert.ok(next[0].focusRange[1] > 0 && next[0].focusRange[1] < 1);
+        return;
+      }
+      assert.equal(rows.length, (seconds.length + 1) / 2);
+      await click(/24h Time Diary/i);
+      const blocks = page.locator('.diary-card .activity-block');
+      await blocks.first().waitFor();
+      for (const format of ['12h', '24h']) {
+        if (format === '24h') await click(format);
+        const bounds = await blocks.evaluateAll(nodes => nodes.map(n => {
+          const { top, bottom, height } = n.getBoundingClientRect();
+          return { top, bottom, height };
+        }));
+        assert.equal(bounds.length, rows.length);
+        for (const [i, block] of bounds.entries()) {
+          assert.ok(block.height > 0);
+          if (i) assert.ok(block.top > bounds[i - 1].bottom, format + ' pause must stay blank');
+        }
+      }
+    });
+  }
+}
+
+for (const kind of ['task', 'goal']) {
+  test('Retry of linked ' + kind + ' credits newly saved minutes only', async t => {
+    const date = '2027-01-02';
+    const initial = date + 'T10:00:00+05:30';
+    const row = { id: 'x', title: 'Retry', date, category: 'prod', estimatedMinutes: 45,
+      completed: false, loggedMinutes: 3, startDate: date, targetDate: '2027-03-01',
+      durationAmount: 58, durationUnit: 'days', progress: 0, createdAt: initial, updatedAt: initial };
+    const task = kind === 'task';
+    const key = task ? 'time_daily_plans_v1' : 'time_long_term_goals_v1';
+    const seed = { [key]: task ? { [date]: [row] } : [row] };
+    const { page, advanceTo } = await openIsolatedApp(t, initial, { seed });
+    const title = task ? 'Start Focus for this to-do' : 'Focus on this goal';
+    await page.locator('[title="' + title + '"]:visible').first().click();
+    await advanceTo(date + 'T10:07:00+05:30');
+    await page.getByRole('button', { name: 'Pause' }).click();
+    await advanceTo(date + 'T10:10:00+05:30');
+    await page.getByRole('button', { name: 'Resume' }).click();
+    await advanceTo(date + 'T10:17:00+05:30');
+    const session = await page.evaluate(() => localStorage.time_active_focus_session_v1);
+    assert.ok(session);
+    for (const retry of [false, true]) {
+      if (retry) {
+        await page.evaluate(s => localStorage.setItem('time_active_focus_session_v1', s), session);
+        await page.reload();
+        await page.locator('.focus-dial').waitFor();
+      }
+      await page.getByRole('button', { name: /Finish & Log/i }).click();
+      await page.waitForTimeout(150);
+      const rows = await readDay(page);
+      assert.equal(rows.length, 2);
+      assert.equal(minutes(rows), 14);
+      const data = await page.evaluate(k => JSON.parse(localStorage[k]), key);
+      assert.equal((task ? data[date] : data)[0].loggedMinutes, 17);
+    }
+  });
+}

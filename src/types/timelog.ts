@@ -8,6 +8,7 @@ export interface Activity {
   category: CategoryId;
   startMinute: number; // 0..1439
   endMinute: number; // 1..1440
+  focusRange?: [number, number]; // Exact local minutes for rendering partial minutes.
   color: string;
   notes?: string;
   createdAt: string;

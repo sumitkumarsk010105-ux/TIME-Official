@@ -559,8 +559,9 @@ export const TimelineView = React.memo<TimelineViewProps>(({
                         ? dragState.currentEnd
                         : act.endMinute;
 
-                      const segStart = Math.max(displayStart, halfStart);
-                      const segEnd = Math.min(displayEnd, halfEnd);
+                      const exact = isDraggingThis ? undefined : act.focusRange;
+                      const segStart = Math.max(exact?.[0] ?? displayStart, halfStart);
+                      const segEnd = Math.min(exact?.[1] ?? displayEnd, halfEnd);
                       if (segEnd <= segStart) return null;
 
                       const cat = CATEGORIES[act.category] || CATEGORIES.prod;
@@ -579,10 +580,13 @@ export const TimelineView = React.memo<TimelineViewProps>(({
                           }}
                           style={{
                             top: timelinePosition(segStart - halfStart),
-                            height: `max(var(--entry-min, 24px), ${timelinePosition(segEnd - segStart)})`,
+                            height: timelinePosition(segEnd - segStart),
+                            borderWidth: segEnd - segStart < 10 ? 0 : undefined,
+                            boxShadow: segEnd - segStart < 40 ? 'none' : undefined,
                             backgroundColor: `color-mix(in srgb, ${categoryMark} 14%, var(--card-paper))`,
                             borderColor: categoryMark,
                           }}
+                          title={act.title}
                           data-short={segEnd - segStart < 60}
                           className={`activity-block absolute left-1.5 right-1.5 rounded-xl border-2 transition-shadow cursor-pointer shadow-sm overflow-hidden flex flex-col group ${
                             isDraggingThis

@@ -374,7 +374,7 @@ for (const pauseMins of [1, 2, 3, 4, 5]) {
   });
 }
 
-test('sub-minute pause behavior (same minute vs crossing minute boundary) is documented & deterministic', () => {
+test('round actual active time regardless of which clock boundaries a pause crosses', () => {
   // Case A: 30s pause inside the same clock minute (13:30:10 -> 13:30:40)
   const sameMin = makeSession({
     sessionId: 'submin-same-min',
@@ -384,7 +384,6 @@ test('sub-minute pause behavior (same minute vs crossing minute boundary) is doc
     ],
   });
   const resA = buildDiaryEntriesFromFocusSession(sameMin, ist('2027-01-02', '14:00'), { timeZone: TZ });
-  // Active ms is 59m 30s; floor-to-minute produces [780, 810] + [810, 840] = 60m (matches rounded 59.5m -> 60m).
   assert.equal(computeElapsedFocusMs(sameMin, ist('2027-01-02', '14:00')), 3_570_000);
   assert.deepEqual(resA.entries.map((e) => [e.startMinute, e.endMinute]), [[780, 810], [810, 840]]);
   assert.equal(resA.totalActiveMinutes, 60);
@@ -398,10 +397,9 @@ test('sub-minute pause behavior (same minute vs crossing minute boundary) is doc
     ],
   });
   const resB = buildDiaryEntriesFromFocusSession(crossMin, ist('2027-01-02', '14:00'), { timeZone: TZ });
-  // Active ms is 59m 40s; floor-to-minute leaves [810, 811] gap = 59m logged (40s truncated by whole-minute diary model).
   assert.equal(computeElapsedFocusMs(crossMin, ist('2027-01-02', '14:00')), 3_580_000);
-  assert.deepEqual(resB.entries.map((e) => [e.startMinute, e.endMinute]), [[780, 810], [811, 840]]);
-  assert.equal(resB.totalActiveMinutes, 59);
+  assert.deepEqual(resB.entries.map((e) => [e.startMinute, e.endMinute]), [[780, 811], [811, 840]]);
+  assert.equal(resB.totalActiveMinutes, 60);
 
   // Case C: 45s pause inside the same minute (13:30:05 -> 13:30:50)
   const pause45s = makeSession({
@@ -413,7 +411,28 @@ test('sub-minute pause behavior (same minute vs crossing minute boundary) is doc
   });
   const resC = buildDiaryEntriesFromFocusSession(pause45s, ist('2027-01-02', '14:00'), { timeZone: TZ });
   assert.equal(computeElapsedFocusMs(pause45s, ist('2027-01-02', '14:00')), 3_555_000); // 59m 15s
-  assert.deepEqual(resC.entries.map((e) => [e.startMinute, e.endMinute]), [[780, 810], [810, 840]]);
-  assert.equal(resC.totalActiveMinutes, 60); // 45s pause cannot be represented at whole-minute granularity inside the same minute
+  assert.deepEqual(resC.entries.map((e) => [e.startMinute, e.endMinute]), [[780, 810], [810, 839]]);
+  assert.equal(resC.totalActiveMinutes, 59);
 });
 
+
+test('midnight first minute never expands into a full day', () => {
+  const startedAt = ist('2027-01-02', '00:00');
+  const session = makeSession({ startedAt, segments: [{ startedAt, endedAt: null }] });
+  for (const [seconds, expected] of [[20, 1], [59, 1], [89, 1], [90, 2], [119, 2]]) {
+    const result = buildDiaryEntriesFromFocusSession(session, startedAt + seconds * 1000, { timeZone: TZ });
+    assert.equal(result.totalActiveMinutes, expected);
+    assert.deepEqual(result.entries[0].focusRange, [0, seconds / 60]);
+  }
+});
+
+test('many short segments retain precise positions and share one rounded total', () => {
+  const startedAt = ist('2027-01-02', '10:00');
+  const segments = Array.from({ length: 10 }, (_, i) => ({
+    startedAt: startedAt + i * 60000, endedAt: startedAt + i * 60000 + 10000,
+  }));
+  const session = makeSession({ startedAt, segments });
+  const result = buildDiaryEntriesFromFocusSession(session, segments.at(-1).endedAt, { timeZone: TZ });
+  assert.equal(result.totalActiveMinutes, 2);
+  assert.deepEqual(result.entries.map(e => e.focusRange), segments.map((_, i) => [600 + i, 600 + i + 1/6]));
+});

@@ -44,6 +44,7 @@ export interface FocusDiaryLogEntry {
   category: CategoryId;
   startMinute: number;
   endMinute: number;
+  focusRange?: [number, number];
   notes?: string;
   linkedTaskId?: string;
   linkedTaskDate?: string;
@@ -227,7 +228,7 @@ function findNextCivilMidnightMs(fromMs: number, timeZone: string): number {
   let low = fromMs;
   let high = fromMs + 27 * 60 * 60 * 1000;
   // Binary search for the exact civil-date rollover (DST-safe and timezone-safe).
-  while (high - low > 100) {
+  while (high - low > 1) {
     const mid = Math.floor((low + high) / 2);
     if (getTrustedDateParts(mid, timeZone).isoDate === startDate) {
       low = mid;
@@ -235,11 +236,7 @@ function findNextCivilMidnightMs(fromMs: number, timeZone: string): number {
       high = mid;
     }
   }
-  // Snap cleanly to the first whole second at/after the midnight boundary when close.
-  const snapped = Math.ceil(high / 1000) * 1000;
-  return getTrustedDateParts(snapped, timeZone).isoDate !== startDate && snapped - high < 1000
-    ? snapped
-    : high;
+  return high;
 }
 
 export function loadActiveFocusSession(): ActiveFocusSession | null {
@@ -352,66 +349,42 @@ export function buildDiaryEntriesFromFocusSession(
     }
   }
 
-  const rawChunks: Array<{
-    segIndex: number;
-    chunkIndex: number;
-    date: string;
-    startMinute: number;
-    endMinute: number;
-  }> = [];
-
-  for (let segIndex = 0; segIndex < closedSegments.length; segIndex++) {
-    const seg = closedSegments[segIndex];
-    let cursorMs = seg.startedAt;
+  // Round elapsed active time once across pauses and civil dates. Assign
+  // each chunk the change in the running rounded total so errors cannot accumulate.
+  const rawChunks = [];
+  const roundedMinutes = totalActiveMs > 0 ? Math.max(1, Math.round(totalActiveMs / 60000)) : 0;
+  let elapsedMs = 0;
+  let allocated = 0;
+  for (const [segIndex, seg] of closedSegments.entries()) {
+    let cursor = seg.startedAt;
     let chunkIndex = 0;
-    let safety = 0;
+    const end = getTrustedDateParts(seg.endedAt, timeZone);
+    while (cursor < seg.endedAt && chunkIndex < 3660) {
+      const start = getTrustedDateParts(cursor, timeZone);
+      const until = end.isoDate === start.isoDate
+        ? seg.endedAt
+        : findNextCivilMidnightMs(cursor, timeZone);
+      const durationMs = until - cursor;
+      elapsedMs += durationMs;
+      const cumulative = segIndex === closedSegments.length - 1 && until === seg.endedAt
+        ? roundedMinutes
+        : Math.round(elapsedMs / 60000);
+      const minutes = cumulative - allocated;
+      allocated = cumulative;
 
-    while (cursorMs < seg.endedAt && safety < 3660) {
-      safety++;
-      const startParts = getTrustedDateParts(cursorMs, timeZone);
-      const nextMidnightMs = findNextCivilMidnightMs(cursorMs, timeZone);
-      const crossesMidnight = seg.endedAt >= nextMidnightMs;
-      const chunkEndMs = crossesMidnight ? nextMidnightMs : seg.endedAt;
-
-      const startMinute = startParts.hour * 60 + startParts.minute;
-      let endMinute: number;
-      if (crossesMidnight) {
-        endMinute = 1440;
-      } else {
-        const endParts = getTrustedDateParts(chunkEndMs, timeZone);
-        endMinute = endParts.hour * 60 + endParts.minute;
-        if (endMinute === 0 && chunkEndMs > cursorMs) {
-          endMinute = 1440;
-        }
-      }
-
-      if (endMinute > startMinute && startMinute < 1440) {
-        rawChunks.push({
-          segIndex,
-          chunkIndex,
-          date: startParts.isoDate,
-          startMinute: Math.max(0, startMinute),
-          endMinute: Math.min(1440, endMinute),
-        });
-      }
-
-      cursorMs = chunkEndMs;
+      const exactStart = start.hour * 60 + start.minute + (start.second * 1000 + cursor % 1000) / 60000;
+      const exactEnd = Math.min(1440, exactStart + durationMs / 60000);
+      const startMinute = Math.max(0, Math.min(Math.floor(exactStart), 1440 - minutes));
+      // A partial minute may earn zero whole minutes. Keep its actual span
+      // for the diary without inflating Analytics or linked progress.
+      const focusRange: [number, number] = [exactStart, exactEnd];
+      rawChunks.push({
+        segIndex, chunkIndex, date: start.isoDate, startMinute,
+        endMinute: startMinute + minutes, focusRange,
+      });
+      cursor = until;
       chunkIndex++;
     }
-  }
-
-  // Sub-minute quick session fallback (only when no full-minute chunk exists).
-  if (rawChunks.length === 0 && closedSegments.length > 0 && totalActiveMs > 0) {
-    const lastSeg = closedSegments[closedSegments.length - 1];
-    const startParts = getTrustedDateParts(lastSeg.startedAt, timeZone);
-    const sMin = Math.min(1439, startParts.hour * 60 + startParts.minute);
-    rawChunks.push({
-      segIndex: closedSegments.length - 1,
-      chunkIndex: 0,
-      date: startParts.isoDate,
-      startMinute: sMin,
-      endMinute: Math.min(1440, sMin + 1),
-    });
   }
 
   const totalParts = rawChunks.length;
@@ -429,6 +402,7 @@ export function buildDiaryEntriesFromFocusSession(
       category: session.category,
       startMinute: chunk.startMinute,
       endMinute: chunk.endMinute,
+      focusRange: chunk.focusRange,
       notes: `Logged from Focus Mode (${formatSegmentDurationShort(dur)}${partSuffix})`,
       linkedTaskId: session.linkedTaskId,
       linkedTaskDate: session.linkedTaskDate,
