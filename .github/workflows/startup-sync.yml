@@ -1,0 +1,28 @@
+name: Startup and sync regression tests
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VITE_PUBLIC_WEB: 'true'
+      VITE_SUPABASE_URL: https://isolated.invalid
+      VITE_SUPABASE_ANON_KEY: isolated-test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build -- --outDir dist-sync-verified
+      - run: ln -s dist-sync-verified dist-diary-verified
+      - run: node --test tests/{sync-regressions,workspace-merge,workspace-deletes,habit-sync-merge,daily-targets-sync}.test.mjs
+      - run: node --test --test-concurrency=1 tests/{startup-overwrite,account-switch-sync,whole-app-sync,diary-sync}.playwright.mjs

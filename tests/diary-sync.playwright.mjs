@@ -49,11 +49,19 @@ test('isolated phone and laptop diary round trip', async t => {
         return route.continue();
       }
       if(u.hostname!=='isolated.invalid')return route.abort();
-      const headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'POST,GET,OPTIONS'};
+      const headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'POST,PATCH,GET,OPTIONS'};
       const reply=(json,status=200)=>route.fulfill({headers,json,status});
       if(req.method()==='OPTIONS')return route.fulfill({headers,status:204});
       if(u.pathname==='/auth/v1/user')return reply({id:account.id,email:'test@example.invalid',user_metadata:{username:account.username}});
       if(u.pathname!=='/rest/v1/user_workspaces')return route.abort();
+      if(req.method()==='PATCH'){
+        uploads++;
+        if(fail)return reply({message:'offline'},503);
+        if(!remote || u.searchParams.get('user_id')!=='eq.'+remote.user_id ||
+            u.searchParams.get('updated_at')!=='eq.'+remote.updated_at)return reply([]);
+        remote={...remote,...req.postDataJSON(),updated_at:new Date(++stamp).toISOString()};
+        return reply([{updated_at:remote.updated_at}]);
+      }
       if(req.method()==='POST'){
         uploads++;
         if(fail)return reply({message:'offline'},503);

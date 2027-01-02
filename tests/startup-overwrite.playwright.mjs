@@ -195,6 +195,25 @@ test('Startup reload with hasPendingSync=false merges older/partial cloud snapsh
   assert.ok(cloudGetCount >= 1, 'Startup must have pulled the mock cloud row');
   await page.waitForTimeout(500);
 
+  // Exercise a real reload without reseeding. The same account must be
+  // recovered from the auth session even if the cached profile is absent.
+  await page.evaluate(() => {
+    localStorage.removeItem('radial_auth_user');
+    const jan = JSON.parse(localStorage.getItem('radial_journal_2027-01'));
+    jan.habits = jan.habits.filter(h => h.id !== 'h-cloud');
+    localStorage.setItem('radial_journal_2027-01', JSON.stringify(jan));
+  });
+  const beforeReload = cloudGetCount;
+  await page.reload();
+  await page.waitForFunction(id =>
+    JSON.parse(localStorage.getItem('radial_auth_user') || 'null')?.id === id, ACCOUNT.id);
+  for (let i = 0; i < 40 && cloudGetCount === beforeReload; i++) {
+    await page.waitForTimeout(100);
+  }
+  assert.ok(cloudGetCount > beforeReload, 'Reload must independently fetch the stale snapshot');
+  await page.waitForFunction(() =>
+    JSON.parse(localStorage.getItem('radial_journal_2027-01') || '{}').habits?.some(h => h.id === 'h-cloud'));
+
   const after = await page.evaluate(({ today, yesterday, oldDay, id }) => ({
     jan: JSON.parse(localStorage.getItem('radial_journal_2027-01') || '{}'),
     dec: JSON.parse(localStorage.getItem('radial_journal_2026-12') || '{}'),
