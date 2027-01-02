@@ -1,20 +1,17 @@
 import React, { useMemo, useState } from 'react';
-import { Flame } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Flame } from 'lucide-react';
 import type { Activity } from '../../types/timelog';
-import { formatToDDMMYYYY, getTodayDateString, loadDayActivities } from '../../utils/timelogStorage';
+import { formatToDDMMYYYY } from '../../utils/timelogStorage';
+import { buildCurrentYearHeatmap, intensityLevel, type YearHeatmapSummary } from '../../utils/yearHeatmapWallpaper';
 
 interface ConsistencyHeatmapProps {
+  today: string;
   currentDate: string;
   activities: Activity[];
 }
 
-interface DayCell {
-  date: string;
-  prodMins: number;
-  totalMins: number;
-  dayOfWeek: number; // 0=Sun..6=Sat
-  monthLabel: string;
-}
+type DayCell = YearHeatmapSummary['cells'][number];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 function fmtHoursShort(mins: number): string {
   const safe = Math.max(0, Math.round(mins));
@@ -26,13 +23,6 @@ function fmtHoursShort(mins: number): string {
   return `${h}h ${m}m`;
 }
 
-function toIsoDate(d: Date): string {
-  const yy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return `${yy}-${mm}-${dd}`;
-}
-
 const HEATMAP_COLORS = [
   'var(--heatmap-0)',
   'var(--heatmap-1)',
@@ -41,20 +31,18 @@ const HEATMAP_COLORS = [
   'var(--heatmap-4)',
 ];
 
-function cellColor(prodMins: number): string {
-  if (prodMins <= 0) return HEATMAP_COLORS[0];
-  if (prodMins < 60) return HEATMAP_COLORS[1];
-  if (prodMins < 180) return HEATMAP_COLORS[2];
-  if (prodMins < 360) return HEATMAP_COLORS[3];
-  return HEATMAP_COLORS[4];
-}
-
 export const ConsistencyHeatmap: React.FC<ConsistencyHeatmapProps> = React.memo(({
+  today,
   currentDate,
   activities,
 }) => {
-  const [rangeDays, setRangeDays] = useState<90 | 365>(90);
-  const [selectedCell, setSelectedCell] = useState<DayCell | null>(null);
+  const currentYear = Number(today.slice(0, 4));
+  const [year, setYear] = useState(currentYear);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const changeYear = (next: number) => {
+    setSelectedDate(null);
+    setYear(next);
+  };
 
   const [phone, setPhone] = useState(() => window.matchMedia('(max-width: 767px)').matches);
   React.useEffect(() => {
@@ -64,84 +52,41 @@ export const ConsistencyHeatmap: React.FC<ConsistencyHeatmapProps> = React.memo(
     return () => media.removeEventListener('change', resize);
   }, []);
 
-  const { weeks, activeDays, currentStreak, avgProdMins, monthMarkers } = useMemo(() => {
-    const todayStr = getTodayDateString();
-    const endDateObj = new Date(`${todayStr}T12:00:00`);
-    const cells: DayCell[] = [];
+  // The app's trusted midnight handler updates today even when the diary is on an older date.
+  const through = year === currentYear ? today : `${year}-12-31`;
+  const { weeks, cells, activeDays, currentStreak, avgProdMins, monthMarkers } = useMemo(() => {
+    const summary = buildCurrentYearHeatmap(currentDate, activities, through);
+    const { cells, dayOfYear, activeDays, totalProdMinutes } = summary;
+    let end = dayOfYear - 1;
+    // Give today time to fill in. Completed years always end on December 31.
+    if (year === currentYear && cells[end].prodMins === 0) end--;
+    let currentStreak = 0;
+    while (end >= 0 && cells[end--].prodMins > 0) currentStreak++;
 
-    let activeCount = 0;
-    let totalProdAll = 0;
+    const offset = cells[0].dayOfWeek;
+    const weeks = Array.from({ length: Math.ceil((offset + cells.length) / 7) },
+      () => Array<DayCell | null>(7).fill(null));
+    cells.forEach((cell, index) => {
+      weeks[Math.floor((offset + index) / 7)][cell.dayOfWeek] = cell;
+    });
 
-    for (let i = rangeDays - 1; i >= 0; i--) {
-      const d = new Date(endDateObj);
-      d.setDate(d.getDate() - i);
-      const iso = toIsoDate(d);
-      const dayActs = iso === currentDate ? activities : loadDayActivities(iso);
-      let prodMins = 0;
-      let totalMins = 0;
-      dayActs.forEach((a) => {
-        const dur = Math.max(0, (a.endMinute || 0) - (a.startMinute || 0));
-        totalMins += dur;
-        if (a.category === 'prod') prodMins += dur;
-      });
-      if (prodMins > 0) activeCount++;
-      totalProdAll += prodMins;
-      cells.push({
-        date: iso,
-        prodMins,
-        totalMins,
-        dayOfWeek: d.getDay(),
-        monthLabel: d.toLocaleDateString('en-US', { month: 'short' }),
-      });
-    }
-
-    // Current streak (counting backward from today; allow today empty if yesterday active)
-    let streak = 0;
-    for (let i = cells.length - 1; i >= 0; i--) {
-      if (cells[i].prodMins > 0) {
-        streak++;
-      } else if (i === cells.length - 1) {
-        continue;
-      } else {
-        break;
-      }
-    }
-
-    // Group into vertical columns (Sun..Sat)
-    const grouped: (DayCell | null)[][] = [];
-    if (cells.length > 0) {
-      let col: (DayCell | null)[] = new Array(7).fill(null);
-      cells.forEach((cell) => {
-        col[cell.dayOfWeek] = cell;
-        if (cell.dayOfWeek === 6) {
-          grouped.push(col);
-          col = new Array(7).fill(null);
-        }
-      });
-      if (col.some(Boolean)) grouped.push(col);
-    }
-
-    const markers: { colIndex: number; label: string }[] = [];
-    let lastMonth = '';
-    grouped.forEach((week, idx) => {
-      const firstReal = week.find(Boolean);
-      if (firstReal && firstReal.monthLabel !== lastMonth) {
-        lastMonth = firstReal.monthLabel;
-        markers.push({ colIndex: idx, label: firstReal.monthLabel });
+    const monthMarkers: { colIndex: number; label: string }[] = [];
+    weeks.forEach((week, colIndex) => {
+      const first = week.find(cell => cell !== null);
+      if (first && first.month === monthMarkers.length) {
+        monthMarkers.push({ colIndex, label: MONTHS[first.month] });
       }
     });
 
     return {
-      weeks: grouped,
-      activeDays: activeCount,
-      currentStreak: streak,
-      avgProdMins: Math.round(totalProdAll / Math.max(1, rangeDays)),
-      monthMarkers: markers,
+      weeks, cells, activeDays, currentStreak, monthMarkers,
+      avgProdMins: Math.round(totalProdMinutes / dayOfYear),
     };
-  }, [rangeDays, currentDate, activities]);
+  }, [through, currentDate, activities, year, currentYear]);
+  const selectedCell = selectedDate && cells.find(cell => cell.date === selectedDate);
 
   // Split only between whole weeks so weekday alignment stays the same.
-  const rowSize = phone && rangeDays === 365 ? Math.ceil(weeks.length / 2) : weeks.length;
+  const rowSize = phone ? Math.ceil(weeks.length / 2) : weeks.length;
   const rows = weeks.length > rowSize ? [0, rowSize] : [0];
 
   return (
@@ -157,28 +102,26 @@ export const ConsistencyHeatmap: React.FC<ConsistencyHeatmapProps> = React.memo(
           </p>
         </div>
 
-        <div className="inline-flex p-0.5 rounded-xl bg-paper-track border border-[var(--border-paper)] self-start">
+        <div role="group" aria-label="Heatmap year"
+          className="inline-flex items-center p-0.5 rounded-xl bg-paper-track border border-[var(--border-paper)] self-start">
           <button
             type="button"
-            onClick={() => setRangeDays(90)}
-            className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold transition-all ${
-              rangeDays === 90
-                ? 'bg-paper-card text-ink-primary shadow-sm'
-                : 'text-ink-secondary hover:text-ink-primary'
-            }`}
+            aria-label="Previous year"
+            disabled={year <= 1000}
+            onClick={() => changeYear(year - 1)}
+            className="p-1.5 rounded-lg text-ink-secondary hover:text-ink-primary disabled:opacity-40"
           >
-            90 Days
+            <ChevronLeft className="w-4 h-4" />
           </button>
+          <span aria-live="polite" className="px-1.5 font-mono text-xs font-semibold tabular-nums">{year}</span>
           <button
             type="button"
-            onClick={() => setRangeDays(365)}
-            className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold transition-all ${
-              rangeDays === 365
-                ? 'bg-paper-card text-ink-primary shadow-sm'
-                : 'text-ink-secondary hover:text-ink-primary'
-            }`}
+            aria-label="Next year"
+            disabled={year >= currentYear}
+            onClick={() => changeYear(year + 1)}
+            className="p-1.5 rounded-lg text-ink-secondary hover:text-ink-primary disabled:opacity-40"
           >
-            1 Year
+            <ChevronRight className="w-4 h-4" />
           </button>
         </div>
       </div>
@@ -186,7 +129,7 @@ export const ConsistencyHeatmap: React.FC<ConsistencyHeatmapProps> = React.memo(
       {/* Scrollable Heatmap Grid (never shakes mobile page!) */}
       <div className="w-full max-w-full overflow-x-auto overscroll-x-contain pb-1">
         {rows.map(start => (
-          <div key={start} className={`heatmap-grid inline-flex flex-col gap-1 min-w-max ${rangeDays === 365 ? 'heatmap-year' : ''}`}>
+          <div key={start} className="heatmap-grid heatmap-year inline-flex flex-col gap-1 min-w-max">
             {/* Month labels */}
             <div className="heatmap-months flex items-center gap-1 pl-7 h-3.5 text-[10px] font-mono text-ink-secondary relative">
               {weeks.slice(start, start + rowSize).map((_, idx) => {
@@ -218,13 +161,13 @@ export const ConsistencyHeatmap: React.FC<ConsistencyHeatmapProps> = React.memo(
                       <button
                         key={cell.date}
                         type="button"
-                        onClick={() => setSelectedCell(cell)}
-                        onMouseEnter={() => setSelectedCell(cell)}
+                        onClick={() => setSelectedDate(cell.date)}
+                        onMouseEnter={() => setSelectedDate(cell.date)}
                         title={`${formatToDDMMYYYY(cell.date)} · Prod: ${fmtHoursShort(cell.prodMins)} · Logged: ${fmtHoursShort(cell.totalMins)}`}
                         aria-label={`${formatToDDMMYYYY(cell.date)}: ${fmtHoursShort(cell.prodMins)} productive`}
-                        style={{ backgroundColor: cellColor(cell.prodMins) }}
+                        style={{ backgroundColor: HEATMAP_COLORS[intensityLevel(cell.prodMins)] }}
                         className={`w-3 h-3 rounded-[3px] border border-[var(--border-paper-inner)] transition-transform hover:scale-125 ${
-                          selectedCell?.date === cell.date ? 'ring-2 ring-[var(--gold-ink)]' : ''
+                          selectedDate === cell.date ? 'ring-2 ring-[var(--gold-ink)]' : ''
                         }`}
                       />
                     ) : (

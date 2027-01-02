@@ -676,13 +676,9 @@ hr {
   .diary-view .activity-block > .cursor-ns-resize:first-child { top: 0; }
   .diary-view .activity-block > .cursor-ns-resize:last-child { bottom: 0; }
 
-  /* Month captions and days share one column pitch at each range. */
+  /* Month captions and days share the same weekly columns. */
   .heatmap-grid {
-    --cell-width: 1.125rem;
-    --cell-gap: .375rem;
     padding: .25rem;
-  }
-  .heatmap-year {
     --cell-width: .5625rem;
     --cell-gap: .0625rem;
   }
@@ -807,8 +803,7 @@ hr {
   .analytics-controls > :last-child { margin-left: auto; }
   .trends-card, .heatmap-card, .plans-summary { padding: .625rem .75rem; }
   .heatmap-card h3, .plans-summary h3 { font-size: 1rem; }
-  .heatmap-card .heatmap-grid { --cell-width: .875rem; --cell-gap: .1875rem; }
-  .heatmap-card .heatmap-year { --cell-width: .45rem; --cell-gap: .0625rem; }
+  .heatmap-card .heatmap-grid { --cell-width: .45rem; --cell-gap: .0625rem; }
   .heatmap-week > * { height: .875rem; }
   .heatmap-days { grid-template-rows: repeat(7, .875rem); }
 
@@ -836,8 +831,7 @@ hr {
   .focus-panel .focus-calculator-tile { padding: .375rem .625rem; }
 
   .analytics-layout .analytics-summary { grid-template-columns: minmax(0, 1fr); }
-  .analytics-summary .heatmap-card .heatmap-grid { --cell-width: .8125rem; --cell-gap: .125rem; }
-  .analytics-summary .heatmap-card .heatmap-year { --cell-width: .375rem; --cell-gap: .0625rem; }
+  .analytics-summary .heatmap-card .heatmap-grid { --cell-width: .375rem; --cell-gap: .0625rem; }
   .analytics-summary .heatmap-week > * { height: .75rem; }
   .analytics-summary .heatmap-days { grid-template-rows: repeat(7, .75rem); }
   .analytics-summary .heatmap-card > :not([hidden]) ~ :not([hidden]) { margin-top: .25rem; }

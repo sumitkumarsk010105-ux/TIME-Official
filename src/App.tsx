@@ -2196,6 +2196,7 @@ export const App: React.FC = () => {
             }
           >
             <ChronoAnalytics
+              today={getTodayDateString(currentRealTime)}
               currentDate={chronoDate}
               activities={chronoActivities}
               timeFormat={chronoProfile.timeFormat}

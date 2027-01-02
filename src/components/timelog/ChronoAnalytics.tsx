@@ -41,6 +41,7 @@ function formatToDDMMYYYY(dateStr: string): string {
 }
 
 interface ChronoAnalyticsProps {
+  today: string;
   currentDate: string; // 'YYYY-MM-DD'
   activities: Activity[];
   timeFormat?: '24h' | '12h';
@@ -147,6 +148,7 @@ function badgeClassesForStatus(evaluated: EvaluatedTargetStatus): string {
 }
 
 export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
+  today,
   currentDate,
   activities,
   timeFormat = '12h',
@@ -645,7 +647,7 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
 
       {/* ================= 3. CONSISTENCY & 4. PLANS & GOALS (Side by Side on Laptop, Stacked on Mobile) ================= */}
       <div className="analytics-summary grid grid-cols-1 lg:grid-cols-2 gap-3.5 xl:gap-3 items-start">
-        <ConsistencyHeatmap currentDate={currentDate} activities={activities} />
+        <ConsistencyHeatmap key={today.slice(0, 4)} today={today} currentDate={currentDate} activities={activities} />
         <PlanGoalsSummaryCard dailyPlans={dailyPlans} goals={goals} />
       </div>
     </div>

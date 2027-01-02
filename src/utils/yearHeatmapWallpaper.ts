@@ -25,6 +25,7 @@ export interface YearHeatmapSummary {
     month: number; // 0..11
     dayOfWeek: number; // 0=Sun..6=Sat
     prodMins: number;
+    totalMins: number;
     isFuture: boolean;
     isToday: boolean;
   }>;
@@ -95,6 +96,7 @@ export function buildCurrentYearHeatmap(
     const isToday = iso === todayStr;
 
     let prodMins = 0;
+    let totalMins = 0;
     if (!isFuture) {
       dayOfYear = i + 1;
       const dayActs =
@@ -103,9 +105,9 @@ export function buildCurrentYearHeatmap(
           : loadDayActivities(iso);
       for (let j = 0; j < dayActs.length; j++) {
         const a = dayActs[j];
-        if (a.category === 'prod') {
-          prodMins += Math.max(0, (a.endMinute || 0) - (a.startMinute || 0));
-        }
+        const minutes = Math.max(0, (a.endMinute || 0) - (a.startMinute || 0));
+        totalMins += minutes;
+        if (a.category === 'prod') prodMins += minutes;
       }
       if (prodMins > 0) activeDays++;
       totalProdMinutes += prodMins;
@@ -117,6 +119,7 @@ export function buildCurrentYearHeatmap(
       month: d.getMonth(),
       dayOfWeek: d.getDay(),
       prodMins,
+      totalMins,
       isFuture,
       isToday,
     });
@@ -152,7 +155,7 @@ function readThemePalette() {
   };
 }
 
-function intensityLevel(prodMins: number): number {
+export function intensityLevel(prodMins: number): number {
   if (prodMins <= 0) return 0;
   if (prodMins < 60) return 1;
   if (prodMins < 180) return 2;
