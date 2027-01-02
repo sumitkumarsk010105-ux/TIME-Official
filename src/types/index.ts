@@ -63,6 +63,7 @@ export interface Habit {
   order: number;
   iconMode?: HabitIconMode; // optional: 'auto' (default) | 'custom' | 'none'
   iconName?: string; // icon id when iconMode === 'custom'
+  updatedAt?: string;
 }
 
 export interface HabitLog {
@@ -78,6 +79,7 @@ export interface TaskDeadline {
   completed: boolean;
   category: CategoryId;
   monthKey: string; // 'YYYY-MM'
+  updatedAt?: string;
 }
 
 export interface WeeklyTask {
@@ -88,6 +90,7 @@ export interface WeeklyTask {
   completedDays: number[]; // days completed this week
   category: CategoryId;
   monthKey: string;
+  updatedAt?: string;
 }
 
 export interface UserProfile {

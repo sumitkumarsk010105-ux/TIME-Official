@@ -440,23 +440,12 @@ function mergeTimestampedRows<T extends { id: string; updatedAt?: string }>(
   return [...byId.values()];
 }
 
-function mergePlainRows<T extends { id: string }>(
+function mergePlainRows<T extends { id: string; updatedAt?: string }>(
   remoteRows: T[] | undefined,
   localRows: T[] | undefined,
   dirtyIds: ReadonlySet<string>
 ): T[] {
-  const byId = new Map<string, T>();
-  for (const row of remoteRows || []) {
-    if (row && typeof row.id === 'string') byId.set(row.id, row);
-  }
-  for (const local of localRows || []) {
-    if (!local || typeof local.id !== 'string') continue;
-    const remote = byId.get(local.id);
-    if (!remote || dirtyIds.has(local.id)) {
-      byId.set(local.id, local);
-    }
-  }
-  return [...byId.values()];
+  return mergeTimestampedRows(remoteRows, localRows, dirtyIds);
 }
 
 function mergeHabitLogs(

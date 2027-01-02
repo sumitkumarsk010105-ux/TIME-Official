@@ -11,8 +11,9 @@ import { TimeLogo } from './TimeLogo';
 interface AuthModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onLoginSuccess: (user: UserProfile, initialData?: any) => void;
+  onLoginSuccess: (user: UserProfile, initialData?: any, initialUpdatedAtIso?: string | null) => void;
   getCurrentWorkspacePayload?: () => CloudWorkspacePayload;
+  isCloudAccountActive?: boolean;
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({
@@ -20,6 +21,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onClose,
   onLoginSuccess,
   getCurrentWorkspacePayload,
+  isCloudAccountActive = false,
 }) => {
   const isDesktopLocal = import.meta.env.VITE_PUBLIC_WEB !== 'true' && isLocalDesktopRuntime();
   const isCloudAvailable = isCloudSyncConfigured();
@@ -92,7 +94,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       }
 
       if (isCloudAvailable) {
-        const initialPayload = getCurrentWorkspacePayload ? getCurrentWorkspacePayload() : undefined;
+        // Never upload an active cloud account's cached data into a newly registered account.
+        const initialPayload =
+          !isCloudAccountActive && getCurrentWorkspacePayload ? getCurrentWorkspacePayload() : undefined;
         const res = await cloudRegister(username.trim(), password, initialPayload);
         setIsLoading(false);
 
@@ -114,11 +118,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           // ignore
         }
 
-        setSuccessToast('Cloud account created! Your workspace will now sync across all devices.');
-        setTimeout(() => {
-          onLoginSuccess(newUser, res.data);
-          onClose();
-        }, 600);
+        onLoginSuccess(newUser, res.data, null);
+        onClose();
         return;
       }
 
@@ -165,15 +166,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           // ignore
         }
 
-        setSuccessToast(
-          res.pullError
-            ? `Signed in as ${existingUser.username}. Cloud sync will retry shortly.`
-            : `Welcome back, ${existingUser.username}! Synced from Cloud.`
-        );
-        setTimeout(() => {
-          onLoginSuccess(existingUser, res.data || undefined);
-          onClose();
-        }, 500);
+        onLoginSuccess(existingUser, res.data || undefined, res.updatedAtIso ?? null);
+        onClose();
         return;
       }
 

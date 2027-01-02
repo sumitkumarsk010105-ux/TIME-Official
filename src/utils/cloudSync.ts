@@ -129,7 +129,15 @@ export async function cloudRegister(
   }
 
   if (initialData) {
-    await cloudPushWorkspace(data.user.id, displayUsername, initialData);
+    const pushRes = await cloudPushWorkspace(data.user.id, displayUsername, initialData);
+    if (!pushRes.success) {
+      return {
+        success: true,
+        user: toUserProfile(data.user, displayUsername),
+        data: initialData,
+        error: pushRes.error || 'Account created, but initial cloud sync is pending.',
+      };
+    }
   }
 
   return {
@@ -146,6 +154,7 @@ export async function cloudLogin(
   success: boolean;
   user?: UserProfile;
   data?: CloudWorkspacePayload | null;
+  updatedAtIso?: string | null;
   pullError?: string;
   error?: string;
 }> {
@@ -180,6 +189,7 @@ export async function cloudLogin(
     success: true,
     user: toUserProfile(data.user, displayUsername),
     data: pulled.success ? pulled.data || null : null,
+    updatedAtIso: pulled.success ? pulled.updatedAtIso ?? null : null,
     pullError: pulled.success ? undefined : pulled.error || 'Could not load cloud workspace.',
   };
 }
@@ -381,7 +391,7 @@ export async function cloudPushWorkspace(
  */
 export function cloudSubscribeWorkspace(
   userId: string,
-  onRemoteUpdate: (payload: CloudWorkspacePayload, updatedAt: number) => void
+  onRemoteUpdate: (payload: CloudWorkspacePayload, updatedAt: number, updatedAtIso: string | null) => void
 ): () => void {
   const client = getSupabaseClient();
   if (!client || !userId) return () => {};
@@ -399,9 +409,14 @@ export function cloudSubscribeWorkspace(
       (change: any) => {
         const row = change?.new;
         if (!row || !row.payload) return;
-        const updatedAt = row.updated_at ? new Date(row.updated_at).getTime() : Date.now();
+        const updatedAtIso = typeof row.updated_at === 'string' ? row.updated_at : null;
+        const updatedAt = updatedAtIso ? new Date(updatedAtIso).getTime() : Date.now();
         const payload = row.payload as CloudWorkspacePayload;
-        onRemoteUpdate({ ...payload, lastUpdated: updatedAt || payload.lastUpdated || 0 }, updatedAt);
+        onRemoteUpdate(
+          { ...payload, lastUpdated: updatedAt || payload.lastUpdated || 0 },
+          updatedAt,
+          updatedAtIso
+        );
       }
     )
     .subscribe();

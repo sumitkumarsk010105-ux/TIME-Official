@@ -643,6 +643,7 @@ export const App: React.FC = () => {
               ...h,
               iconMode,
               iconName: iconMode === 'custom' ? iconName : undefined,
+              updatedAt: getTrustedNowIso(),
             }
           : h
       );
@@ -745,14 +746,19 @@ export const App: React.FC = () => {
 
     // When filtering, reorder the visible habits in their existing slots and leave the other habits in place.
     const visibleIds = new Set(visibleHabits.map(({ id }) => id));
+    const currentHabits = habitsRef.current;
+    const nowIso = getTrustedNowIso();
     let nextVisibleIndex = 0;
-    const updated = habits.map((habit, order) => {
+    const updated = currentHabits.map((habit, order) => {
       if (!visibleIds.has(habit.id)) return habit;
       const reorderedHabit = reordered[nextVisibleIndex++];
-      return reorderedHabit.order === order ? reorderedHabit : { ...reorderedHabit, order };
+      return reorderedHabit.order === order
+        ? reorderedHabit
+        : { ...reorderedHabit, order, updatedAt: nowIso };
     });
+    habitsRef.current = updated;
     setHabits(updated);
-    persistCurrentMonth(updated, logs, deadlines, weeklyTasks);
+    persistCurrentMonth(updated, logsRef.current, deadlinesRef.current, weeklyTasksRef.current);
   };
 
   // Open Direct Add Habit Modal (auto-overflows to next open or new dial if target is full)
@@ -805,9 +811,10 @@ export const App: React.FC = () => {
         ? currentDay
         : 1;
     const startDayStr = String(effectiveStartDay).padStart(2, '0');
+    const currentHabits = habitsRef.current;
     // Find the first empty/placeholder slot from index 0 upwards; otherwise append
-    const firstEmptyIndex = habits.findIndex((h) => !h || !h.name?.trim());
-    const insertIndex = firstEmptyIndex !== -1 ? firstEmptyIndex : habits.length;
+    const firstEmptyIndex = currentHabits.findIndex((h) => !h || !h.name?.trim());
+    const insertIndex = firstEmptyIndex !== -1 ? firstEmptyIndex : currentHabits.length;
 
     const newHabit: Habit = {
       id: `habit-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -816,11 +823,12 @@ export const App: React.FC = () => {
       createdAt: `${monthKey}-${startDayStr}`,
       monthKey,
       order: insertIndex,
+      updatedAt: getTrustedNowIso(),
       ...(iconMode ? { iconMode } : {}),
       ...(iconMode === 'custom' && iconName ? { iconName } : {}),
     };
 
-    const newHabits = [...habits];
+    const newHabits = [...currentHabits];
     newHabits[insertIndex] = newHabit;
     habitsRef.current = newHabits;
     setHabits(newHabits);
@@ -839,72 +847,93 @@ export const App: React.FC = () => {
   };
 
   const handleDeleteHabit = (habitId: string) => {
-    const target = habits.find((h) => h.id === habitId);
+    const currentHabits = habitsRef.current;
+    const currentLogs = cloneHabitLog(logsRef.current);
+    const target = currentHabits.find((h) => h.id === habitId);
     if (!target) return;
 
-    const previousHabits = [...habits];
-    const previousLogs = { ...logs };
+    const previousHabits = [...currentHabits];
+    const previousLogs = cloneHabitLog(logsRef.current);
 
-    const newHabits = habits.filter((h) => h.id !== habitId);
+    const newHabits = currentHabits.filter((h) => h.id !== habitId);
+    delete currentLogs[habitId];
+    habitsRef.current = newHabits;
+    logsRef.current = currentLogs;
     setHabits(newHabits);
-    persistCurrentMonth(newHabits, logs, deadlines, weeklyTasks);
+    setLogs(currentLogs);
+    persistCurrentMonth(newHabits, currentLogs, deadlinesRef.current, weeklyTasksRef.current);
 
     setUndoItem({
       id: `undo-${Date.now()}`,
       description: `Habit "${target.name}" deleted`,
       timestamp: Date.now(),
       restore: () => {
+        habitsRef.current = previousHabits;
+        logsRef.current = previousLogs;
         setHabits(previousHabits);
         setLogs(previousLogs);
-        persistCurrentMonth(previousHabits, previousLogs, deadlines, weeklyTasks);
+        persistCurrentMonth(previousHabits, previousLogs, deadlinesRef.current, weeklyTasksRef.current);
       },
     });
   };
 
   const handleDeleteChart = (chartIndexToDelete: number) => {
+    const currentHabits = habitsRef.current;
     const startIndex = chartIndexToDelete * HABITS_PER_DIAL;
-    const habitsToDelete = habits.slice(startIndex, startIndex + HABITS_PER_DIAL);
+    const habitsToDelete = currentHabits.slice(startIndex, startIndex + HABITS_PER_DIAL);
     if (habitsToDelete.length === 0) return;
 
-    const previousHabits = [...habits];
-    const previousLogs = { ...logs };
+    const previousHabits = [...currentHabits];
+    const previousLogs = cloneHabitLog(logsRef.current);
+    const nextLogs = cloneHabitLog(logsRef.current);
 
     const deleteIds = new Set(habitsToDelete.map((h) => h.id));
-    const newHabits = habits.filter((h) => !deleteIds.has(h.id));
+    const newHabits = currentHabits.filter((h) => !deleteIds.has(h.id));
+    deleteIds.forEach((id) => { delete nextLogs[id]; });
 
+    habitsRef.current = newHabits;
+    logsRef.current = nextLogs;
     setHabits(newHabits);
-    persistCurrentMonth(newHabits, logs, deadlines, weeklyTasks);
+    setLogs(nextLogs);
+    persistCurrentMonth(newHabits, nextLogs, deadlinesRef.current, weeklyTasksRef.current);
 
     setUndoItem({
       id: `undo-${Date.now()}`,
       description: `Chart ${chartIndexToDelete + 1} (${habitsToDelete.length} habits) deleted`,
       timestamp: Date.now(),
       restore: () => {
+        habitsRef.current = previousHabits;
+        logsRef.current = previousLogs;
         setHabits(previousHabits);
         setLogs(previousLogs);
-        persistCurrentMonth(previousHabits, previousLogs, deadlines, weeklyTasks);
+        persistCurrentMonth(previousHabits, previousLogs, deadlinesRef.current, weeklyTasksRef.current);
       },
     });
   };
 
   const handleDeleteAllMonthTasks = () => {
-    if (habits.length === 0) return;
+    const currentHabits = habitsRef.current;
+    if (currentHabits.length === 0) return;
 
-    const previousHabits = [...habits];
-    const previousLogs = { ...logs };
+    const previousHabits = [...currentHabits];
+    const previousLogs = cloneHabitLog(logsRef.current);
 
+    habitsRef.current = [];
+    logsRef.current = {};
     setHabits([]);
     setLogs({});
-    persistCurrentMonth([], {}, deadlines, weeklyTasks);
+    persistCurrentMonth([], {}, deadlinesRef.current, weeklyTasksRef.current);
 
     setUndoItem({
       id: `undo-${Date.now()}`,
       description: `All ${previousHabits.length} month habits deleted`,
       timestamp: Date.now(),
       restore: () => {
+        habitsRef.current = previousHabits;
+        logsRef.current = previousLogs;
         setHabits(previousHabits);
         setLogs(previousLogs);
-        persistCurrentMonth(previousHabits, previousLogs, deadlines, weeklyTasks);
+        persistCurrentMonth(previousHabits, previousLogs, deadlinesRef.current, weeklyTasksRef.current);
       },
     });
   };
@@ -929,28 +958,32 @@ export const App: React.FC = () => {
       return;
     }
 
-    const previousHabits = [...habits];
-    const previousLogs = { ...logs };
+    const previousHabits = [...habitsRef.current];
+    const previousLogs = cloneHabitLog(logsRef.current);
     const { habits: newHabits, logs: newLogs, copiedCount } = buildCopiedHabits(
       validPrevHabits,
       monthKey,
-      habits,
-      logs,
+      previousHabits,
+      previousLogs,
       'copied'
     );
 
+    habitsRef.current = newHabits;
+    logsRef.current = newLogs;
     setHabits(newHabits);
     setLogs(newLogs);
-    persistCurrentMonth(newHabits, newLogs, deadlines, weeklyTasks);
+    persistCurrentMonth(newHabits, newLogs, deadlinesRef.current, weeklyTasksRef.current);
 
     setUndoItem({
       id: `undo-copy-prev-${Date.now()}`,
       description: `Copied ${copiedCount} habit(s) from ${prevKey}`,
       timestamp: Date.now(),
       restore: () => {
+        habitsRef.current = previousHabits;
+        logsRef.current = previousLogs;
         setHabits(previousHabits);
         setLogs(previousLogs);
-        persistCurrentMonth(previousHabits, previousLogs, deadlines, weeklyTasks);
+        persistCurrentMonth(previousHabits, previousLogs, deadlinesRef.current, weeklyTasksRef.current);
       },
     });
   };
@@ -1012,22 +1045,29 @@ export const App: React.FC = () => {
       completed: false,
       category,
       monthKey,
+      updatedAt: getTrustedNowIso(),
     };
-    const newDeadlines = [...deadlines, newDeadline];
+    const newDeadlines = [...deadlinesRef.current, newDeadline];
+    deadlinesRef.current = newDeadlines;
     setDeadlines(newDeadlines);
-    persistCurrentMonth(habits, logs, newDeadlines, weeklyTasks);
+    persistCurrentMonth(habitsRef.current, logsRef.current, newDeadlines, weeklyTasksRef.current);
   };
 
   const handleToggleDeadline = (id: string) => {
-    const updated = deadlines.map((d) => (d.id === id ? { ...d, completed: !d.completed } : d));
+    const nowIso = getTrustedNowIso();
+    const updated = deadlinesRef.current.map((d) =>
+      d.id === id ? { ...d, completed: !d.completed, updatedAt: nowIso } : d
+    );
+    deadlinesRef.current = updated;
     setDeadlines(updated);
-    persistCurrentMonth(habits, logs, updated, weeklyTasks);
+    persistCurrentMonth(habitsRef.current, logsRef.current, updated, weeklyTasksRef.current);
   };
 
   const handleDeleteDeadline = (id: string) => {
-    const updated = deadlines.filter((d) => d.id !== id);
+    const updated = deadlinesRef.current.filter((d) => d.id !== id);
+    deadlinesRef.current = updated;
     setDeadlines(updated);
-    persistCurrentMonth(habits, logs, updated, weeklyTasks);
+    persistCurrentMonth(habitsRef.current, logsRef.current, updated, weeklyTasksRef.current);
   };
 
   const handleAddWeeklyTask = (
@@ -1044,29 +1084,34 @@ export const App: React.FC = () => {
       completedDays: [],
       category,
       monthKey,
+      updatedAt: getTrustedNowIso(),
     };
-    const newWeeklyTasks = [...weeklyTasks, newWeekly];
+    const newWeeklyTasks = [...weeklyTasksRef.current, newWeekly];
+    weeklyTasksRef.current = newWeeklyTasks;
     setWeeklyTasks(newWeeklyTasks);
-    persistCurrentMonth(habits, logs, deadlines, newWeeklyTasks);
+    persistCurrentMonth(habitsRef.current, logsRef.current, deadlinesRef.current, newWeeklyTasks);
   };
 
   const handleToggleWeeklyDay = (taskId: string, dayIndex: number) => {
-    const updated = weeklyTasks.map((w) => {
+    const nowIso = getTrustedNowIso();
+    const updated = weeklyTasksRef.current.map((w) => {
       if (w.id !== taskId) return w;
       const completed = w.completedDays || [];
       const newDays = completed.includes(dayIndex)
         ? completed.filter((d) => d !== dayIndex)
         : [...completed, dayIndex].sort();
-      return { ...w, completedDays: newDays };
+      return { ...w, completedDays: newDays, updatedAt: nowIso };
     });
+    weeklyTasksRef.current = updated;
     setWeeklyTasks(updated);
-    persistCurrentMonth(habits, logs, deadlines, updated);
+    persistCurrentMonth(habitsRef.current, logsRef.current, deadlinesRef.current, updated);
   };
 
   const handleDeleteWeeklyTask = (taskId: string) => {
-    const updated = weeklyTasks.filter((w) => w.id !== taskId);
+    const updated = weeklyTasksRef.current.filter((w) => w.id !== taskId);
+    weeklyTasksRef.current = updated;
     setWeeklyTasks(updated);
-    persistCurrentMonth(habits, logs, deadlines, updated);
+    persistCurrentMonth(habitsRef.current, logsRef.current, deadlinesRef.current, updated);
   };
 
   // ==========================================
@@ -1328,17 +1373,23 @@ export const App: React.FC = () => {
     setChronoActivities(loaded);
   }, [chronoDate]);
 
-  const persistChronoActivities = (newActs: Activity[]) => {
-    const before = loadDayActivities(chronoDate);
-    recordChanges(deleteKey, 'activities', chronoDate, before, newActs);
+  const persistChronoActivitiesFor = (targetDate: string, newActs: Activity[]) => {
+    const before = loadDayActivities(targetDate);
+    recordChanges(deleteKey, 'activities', targetDate, before, newActs);
     if (user.isCloud) {
-      trackDiarySave(diaryQueueKey(user), chronoDate, before, newActs);
-      recordPendingDiaryChanges(syncQueueKey(user), chronoDate, before, newActs);
+      trackDiarySave(diaryQueueKey(user), targetDate, before, newActs);
+      recordPendingDiaryChanges(syncQueueKey(user), targetDate, before, newActs);
     }
     setSyncRevision(n => n + 1);
     markEdited(n => n + 1);
-    setChronoActivities(newActs);
-    saveDayActivities(chronoDate, newActs);
+    saveDayActivities(targetDate, newActs);
+    if (targetDate === selectedDiaryDateRef.current) {
+      setChronoActivities(newActs);
+    }
+  };
+
+  const persistChronoActivities = (newActs: Activity[]) => {
+    persistChronoActivitiesFor(selectedDiaryDateRef.current, newActs);
   };
 
   const handleOpenCreateActivity = (startMin: number, endMin: number) => {
@@ -1369,6 +1420,8 @@ export const App: React.FC = () => {
     // Keep 7 hours (420 min) as Health & Soul, and automatically split the excess into Procrastination!
     const isSleep = /sleep|slept|sleeping|nap|soya|soye/i.test(saved.title);
     const duration = saved.endMinute - saved.startMinute;
+    const nowIso = getTrustedNowIso();
+    const targetDate = saved.date || selectedDiaryDateRef.current;
 
     let activitiesToAdd: Activity[] = [];
 
@@ -1378,34 +1431,38 @@ export const App: React.FC = () => {
         ...saved,
         endMinute: splitTime,
         category: 'sleep',
+        updatedAt: nowIso,
       };
       const excessSleepActivity: Activity = {
         id: `chrono-oversleep-${Date.now()}`,
         userId: saved.userId || user.id,
-        date: saved.date,
+        date: targetDate,
         title: `${saved.title} (Over-sleep)`,
         category: 'waste',
         startMinute: splitTime,
         endMinute: saved.endMinute,
         color: '#BE123C',
-        createdAt: getTrustedNowIso(),
-        updatedAt: getTrustedNowIso(),
+        createdAt: nowIso,
+        updatedAt: nowIso,
       };
       activitiesToAdd = [baseSleepActivity, excessSleepActivity];
     } else {
-      activitiesToAdd = [saved];
+      activitiesToAdd = [{ ...saved, date: targetDate, updatedAt: nowIso }];
     }
 
-    const withoutCurrent = chronoActivities.filter((a) => a.id !== saved.id);
+    const currentActs = loadDayActivities(targetDate);
+    const withoutCurrent = currentActs.filter((a) => a.id !== saved.id);
     const updated = [...withoutCurrent, ...activitiesToAdd];
-    persistChronoActivities(updated);
+    persistChronoActivitiesFor(targetDate, updated);
   };
 
   const handleDeleteActivity = (id: string) => {
-    const previous = [...chronoActivities];
-    const target = chronoActivities.find((a) => a.id === id);
-    const updated = chronoActivities.filter((a) => a.id !== id);
-    persistChronoActivities(updated);
+    const targetDate = selectedDiaryDateRef.current;
+    const currentActs = loadDayActivities(targetDate);
+    const previous = [...currentActs];
+    const target = currentActs.find((a) => a.id === id);
+    const updated = currentActs.filter((a) => a.id !== id);
+    persistChronoActivitiesFor(targetDate, updated);
 
     if (target) {
       setUndoItem({
@@ -1413,15 +1470,17 @@ export const App: React.FC = () => {
         description: `Activity "${target.title}" deleted`,
         timestamp: Date.now(),
         restore: () => {
-          persistChronoActivities(previous);
+          persistChronoActivitiesFor(targetDate, previous);
         },
       });
     }
   };
 
   const handleUpdateActivityTimes = (id: string, startMin: number, endMin: number) => {
+    const targetDate = selectedDiaryDateRef.current;
+    const currentActs = loadDayActivities(targetDate);
     // Prevent dragging/resizing over existing activities
-    const isConflict = chronoActivities.some(
+    const isConflict = currentActs.some(
       (a) => a.id !== id && startMin < a.endMinute && endMin > a.startMinute
     );
 
@@ -1430,34 +1489,42 @@ export const App: React.FC = () => {
       return;
     }
 
-    const updated = chronoActivities.map((a) =>
-      a.id === id ? { ...a, startMinute: startMin, endMinute: endMin, focusRange: undefined } : a
+    const nowIso = getTrustedNowIso();
+    const updated = currentActs.map((a) =>
+      a.id === id
+        ? { ...a, startMinute: startMin, endMinute: endMin, focusRange: undefined, updatedAt: nowIso }
+        : a
     );
-    persistChronoActivities(updated);
+    persistChronoActivitiesFor(targetDate, updated);
   };
 
   const handleSplitActivity = (act: Activity, splitMin: number) => {
+    const targetDate = act.date || selectedDiaryDateRef.current;
+    const currentActs = loadDayActivities(targetDate);
     const [part1, part2] = splitActivity(act, splitMin);
-    const filtered = chronoActivities.filter((a) => a.id !== act.id);
-    persistChronoActivities([...filtered, part1, part2]);
+    const filtered = currentActs.filter((a) => a.id !== act.id);
+    persistChronoActivitiesFor(targetDate, [...filtered, part1, part2]);
   };
 
   const handleMergeActivities = (actA: Activity, actB: Activity) => {
+    const targetDate = actA.date || selectedDiaryDateRef.current;
+    const currentActs = loadDayActivities(targetDate);
     const merged = mergeActivities(actA, actB);
-    const filtered = chronoActivities.filter((a) => a.id !== actA.id && a.id !== actB.id);
-    persistChronoActivities([...filtered, merged]);
+    const filtered = currentActs.filter((a) => a.id !== actA.id && a.id !== actB.id);
+    persistChronoActivitiesFor(targetDate, [...filtered, merged]);
   };
 
   const handleClearDay = () => {
-    const previous = [...chronoActivities];
-    persistChronoActivities([]);
+    const targetDate = selectedDiaryDateRef.current;
+    const previous = [...loadDayActivities(targetDate)];
+    persistChronoActivitiesFor(targetDate, []);
 
     setUndoItem({
       id: `undo-day-${Date.now()}`,
-      description: `Wiped all activities for ${chronoDate}`,
+      description: `Wiped all activities for ${targetDate}`,
       timestamp: Date.now(),
       restore: () => {
-        persistChronoActivities(previous);
+        persistChronoActivitiesFor(targetDate, previous);
       },
     });
   };
@@ -1469,6 +1536,7 @@ export const App: React.FC = () => {
   const isPushingRef = useRef<boolean>(false);
   const lastPushCompletedAtRef = useRef<number>(0);
   const remoteRefreshPendingRef = useRef<boolean>(false);
+  const pendingPullRetryRef = useRef<boolean>(false);
   const clientInstanceIdRef = useRef<string>(
     `c-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
   );
@@ -1502,7 +1570,8 @@ export const App: React.FC = () => {
     pushRunnerRef.current = createSerializedPushRunner(() => runSinglePushRef.current());
   }
 
-  const clearLocalWorkspaceCache = useCallback(() => {
+  const clearLocalWorkspaceCache = useCallback((prevAccount?: UserProfile) => {
+    const accountToClear = prevAccount || userRef.current;
     try {
       const keysToRemove: string[] = [];
       for (let i = 0; i < localStorage.length; i++) {
@@ -1511,8 +1580,8 @@ export const App: React.FC = () => {
           k &&
           (k.startsWith('radial_journal_') ||
             k.startsWith('chronolog_act_') ||
-            k === diaryQueueKey(userRef.current) ||
-            k === syncQueueKey(userRef.current) ||
+            k === diaryQueueKey(accountToClear) ||
+            k === syncQueueKey(accountToClear) ||
             k === 'chronolog_subjects' ||
             k === 'chronolog_profile')
         ) {
@@ -1529,6 +1598,9 @@ export const App: React.FC = () => {
     void clearWorkspaceIndexedDb();
     lastSyncTimestampRef.current = 0;
     lastSyncUpdatedAtIsoRef.current = null;
+    lastPushCompletedAtRef.current = 0;
+    remoteRefreshPendingRef.current = false;
+    pendingPullRetryRef.current = false;
     localMutationSeqRef.current = 0;
     ackedMutationSeqRef.current = 0;
     pendingCellMutationsRef.current.clear();
@@ -1536,20 +1608,23 @@ export const App: React.FC = () => {
     habitsRef.current = [];
     deadlinesRef.current = [];
     weeklyTasksRef.current = [];
+    setUndoItem(null);
     setHabits([]);
     setLogs({});
     setDeadlines([]);
     setWeeklyTasks([]);
     setChronoActivities([]);
     setCustomSubjects([]);
+    setChronoProfile(loadTimeDiaryProfile());
     setDailyPlans({});
     setGoals([]);
+    setSyncRevision((n) => n + 1);
   }, []);
 
   const handleSignOut = () => {
     if (user.isCloud) {
       void cloudLogout();
-      clearLocalWorkspaceCache();
+      clearLocalWorkspaceCache(user);
     }
     const guest: UserProfile = {
       id: 'guest-user',
@@ -1557,6 +1632,7 @@ export const App: React.FC = () => {
       isGuest: true,
     };
     setUser(guest);
+    setSyncStatus('local');
     try {
       localStorage.removeItem('radial_auth_user');
     } catch {
@@ -1564,66 +1640,74 @@ export const App: React.FC = () => {
     }
   };
 
-  const buildWorkspacePayload = useCallback((): CloudWorkspacePayload => {
-    const allMonthKeys = new Set<string>();
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k && k.startsWith('radial_journal_')) {
-        allMonthKeys.add(k.replace('radial_journal_', ''));
+  const buildWorkspacePayloadFor = useCallback(
+    (account: UserProfile, scope: string): CloudWorkspacePayload => {
+      const allMonthKeys = new Set<string>();
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('radial_journal_')) {
+          allMonthKeys.add(k.replace('radial_journal_', ''));
+        }
       }
-    }
-    const monthsData: Record<string, any> = {};
-    allMonthKeys.forEach((mk) => {
-      monthsData[mk] = loadMonthData(mk, false);
-    });
-    const activeMonthKey = formatMonthKey(viewedMonthRef.current.year, viewedMonthRef.current.month);
-    const activeMonthData = loadMonthData(activeMonthKey, false);
-    if (
-      monthsData[activeMonthKey] ||
-      activeMonthData.habits.length > 0 ||
-      activeMonthData.deadlines.length > 0 ||
-      activeMonthData.weeklyTasks.length > 0 ||
-      Object.keys(activeMonthData.logs || {}).length > 0
-    ) {
-      monthsData[activeMonthKey] = activeMonthData;
-    }
-
-    const timelogData: Record<string, any[]> = {};
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k && k.startsWith('chronolog_act_')) {
-        const dateStr = k.replace('chronolog_act_', '');
-        timelogData[dateStr] = loadDayActivities(dateStr);
+      const monthsData: Record<string, any> = {};
+      allMonthKeys.forEach((mk) => {
+        monthsData[mk] = loadMonthData(mk, false);
+      });
+      const activeMonthKey = formatMonthKey(viewedMonthRef.current.year, viewedMonthRef.current.month);
+      const activeMonthData = loadMonthData(activeMonthKey, false);
+      if (
+        monthsData[activeMonthKey] ||
+        activeMonthData.habits.length > 0 ||
+        activeMonthData.deadlines.length > 0 ||
+        activeMonthData.weeklyTasks.length > 0 ||
+        Object.keys(activeMonthData.logs || {}).length > 0
+      ) {
+        monthsData[activeMonthKey] = activeMonthData;
       }
-    }
-    const activeDate = selectedDiaryDateRef.current;
-    const activeDayActs = loadDayActivities(activeDate);
-    if (timelogData[activeDate] || activeDayActs.length > 0) {
-      timelogData[activeDate] = activeDayActs;
-    }
 
-    const scopedTargets = targetScope.startsWith('cloud:')
-      ? loadScopedDailyTargets(targetScope)
-      : loadDailyTargets(targetScope);
-    const scopedPrompted = targetScope.startsWith('cloud:')
-      ? hasScopedTargetPrompt(targetScope) || scopedTargets !== undefined
-      : hasCompletedTargetSetup(targetScope);
+      const timelogData: Record<string, any[]> = {};
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('chronolog_act_')) {
+          const dateStr = k.replace('chronolog_act_', '');
+          timelogData[dateStr] = loadDayActivities(dateStr);
+        }
+      }
+      const activeDate = selectedDiaryDateRef.current;
+      const activeDayActs = loadDayActivities(activeDate);
+      if (timelogData[activeDate] || activeDayActs.length > 0) {
+        timelogData[activeDate] = activeDayActs;
+      }
 
-    return reconcileDeletes(deleteKey, activeMonthKey, {
-      monthsData,
-      habits: activeMonthData.habits,
-      logs: activeMonthData.logs,
-      deadlines: activeMonthData.deadlines,
-      weeklyTasks: activeMonthData.weeklyTasks,
-      timelog_activities: timelogData,
-      customSubjects: loadCustomSubjects(),
-      profile: loadTimeDiaryProfile(),
-      ...(scopedTargets !== undefined ? { dailyTargets: scopedTargets } : {}),
-      dailyPlans: loadAllDailyPlans(),
-      goals: loadGoals(),
-      targetsPrompted: scopedPrompted,
-    }).data;
-  }, [deleteKey, targetScope]);
+      const scopedTargets = scope.startsWith('cloud:')
+        ? loadScopedDailyTargets(scope)
+        : loadDailyTargets(scope);
+      const scopedPrompted = scope.startsWith('cloud:')
+        ? hasScopedTargetPrompt(scope) || scopedTargets !== undefined
+        : hasCompletedTargetSetup(scope);
+
+      return reconcileDeletes(historyKey(account), activeMonthKey, {
+        monthsData,
+        habits: activeMonthData.habits,
+        logs: activeMonthData.logs,
+        deadlines: activeMonthData.deadlines,
+        weeklyTasks: activeMonthData.weeklyTasks,
+        timelog_activities: timelogData,
+        customSubjects: loadCustomSubjects(),
+        profile: loadTimeDiaryProfile(),
+        ...(scopedTargets !== undefined ? { dailyTargets: scopedTargets } : {}),
+        dailyPlans: loadAllDailyPlans(),
+        goals: loadGoals(),
+        targetsPrompted: scopedPrompted,
+      }).data;
+    },
+    []
+  );
+
+  const buildWorkspacePayload = useCallback(
+    (): CloudWorkspacePayload => buildWorkspacePayloadFor(user, targetScope),
+    [buildWorkspacePayloadFor, user, targetScope]
+  );
 
   const persistMergedToLocal = useCallback(
     (sData: CloudWorkspacePayload, effectiveScope: string, activeMonthKey: string, activeDate: string) => {
@@ -1768,7 +1852,7 @@ export const App: React.FC = () => {
           const snapshot = pendingSnapshot(queueKey);
           const syncSnap = readPendingSyncSnapshot(sKey);
           const pendingSync = readPendingSync(sKey);
-          const localPayload = buildWorkspacePayloadRef.current();
+          const localPayload = buildWorkspacePayloadFor(activeUser, effectiveScope);
 
           // Always pull latest cloud state before pushing so concurrent edits on
           // any data type (habits, habit logs, tasks, goals, diary, targets, deletes)
@@ -1844,9 +1928,25 @@ export const App: React.FC = () => {
             ackPendingSync(sKey, pendingSync);
           }
 
-          // Persist merged cloud items back locally when the remote row contributed updates.
-          if (latest.data && diaryUnchanged && readPendingSyncSnapshot(sKey) === null) {
-            persistMergedToLocal(payloadToPush, effectiveScope, activeMonthKey, activeDate);
+          // Persist merged cloud items back locally even when another slice received an in-flight edit,
+          // so concurrent remote updates on other devices are never dropped from local state.
+          if (latest.data && diaryUnchanged) {
+            const currentPending = readPendingSync(sKey);
+            if (!hasPendingSync(currentPending)) {
+              persistMergedToLocal(payloadToPush, effectiveScope, activeMonthKey, activeDate);
+            } else {
+              const safeMerged = reconcileDeletes(
+                historyKey(activeUser),
+                activeMonthKey,
+                mergeWorkspacePayloads(
+                  buildWorkspacePayloadFor(activeUser, effectiveScope),
+                  payloadToPush,
+                  currentPending,
+                  activeMonthKey
+                )
+              ).data;
+              persistMergedToLocal(safeMerged, effectiveScope, activeMonthKey, activeDate);
+            }
           } else if (latest.data && snapshot && diaryUnchanged) {
             for (const [date, rows] of Object.entries(payloadToPush.timelog_activities || {})) {
               const local = loadDayActivities(date);
@@ -1906,7 +2006,11 @@ export const App: React.FC = () => {
   // Pull from local database (desktop) or Supabase cloud
   const pullFromLocalDbRef = useRef<() => Promise<void>>(async () => {});
   const pullFromLocalDb = useCallback(async () => {
-    if (user.isGuest || !user.username || isSyncingRef.current || isBackupRestoring()) return;
+    if (user.isGuest || !user.username || isBackupRestoring()) return;
+    if (isSyncingRef.current) {
+      pendingPullRetryRef.current = true;
+      return;
+    }
     try {
       isSyncingRef.current = true;
       if (user.isCloud && isCloudSyncConfigured()) {
@@ -1939,14 +2043,16 @@ export const App: React.FC = () => {
           if ((res.data as any)?._clientId === clientInstanceIdRef.current) {
             lastSyncTimestampRef.current = Math.max(lastSyncTimestampRef.current, res.updatedAt);
             if (res.updatedAtIso) lastSyncUpdatedAtIsoRef.current = res.updatedAtIso;
-            setSyncStatus('synced');
-            return;
+          } else {
+            lastSyncTimestampRef.current = res.updatedAt;
+            if (res.updatedAtIso) lastSyncUpdatedAtIsoRef.current = res.updatedAtIso;
+            applyWorkspacePayload(res.data);
           }
-          lastSyncTimestampRef.current = res.updatedAt;
-          if (res.updatedAtIso) lastSyncUpdatedAtIsoRef.current = res.updatedAtIso;
-          applyWorkspacePayload(res.data);
         }
-        setSyncStatus('synced');
+        const stillPending =
+          hasPendingSync(readPendingSync(syncQueueKey(user))) ||
+          Boolean(pendingSnapshot(diaryQueueKey(user)));
+        setSyncStatus(stillPending ? 'pending' : 'synced');
         return;
       }
       if (!isLocalDesktopRuntime()) return;
@@ -1963,6 +2069,12 @@ export const App: React.FC = () => {
       if (user.isCloud) setSyncStatus('pending');
     } finally {
       isSyncingRef.current = false;
+      if (pendingPullRetryRef.current && !isPushingRef.current) {
+        pendingPullRetryRef.current = false;
+        window.setTimeout(() => {
+          void pullFromLocalDbRef.current();
+        }, 0);
+      }
     }
   }, [user, applyWorkspacePayload, syncToLocalDb]);
   pullFromLocalDbRef.current = pullFromLocalDb;
@@ -1973,7 +2085,12 @@ export const App: React.FC = () => {
     let active = true;
 
     const persistCloudUser = (cloudUser: UserProfile) => {
-      if (userRef.current.id !== cloudUser.id) {
+      const prevUser = userRef.current;
+      if (prevUser.id !== cloudUser.id) {
+        if (prevUser.isCloud && !prevUser.isGuest) {
+          clearLocalWorkspaceCache(prevUser);
+        }
+        userRef.current = cloudUser;
         lastSyncTimestampRef.current = 0;
         lastSyncUpdatedAtIsoRef.current = null;
         localMutationSeqRef.current = 0;
@@ -2029,19 +2146,26 @@ export const App: React.FC = () => {
 
     let unsubscribeRealtime = () => {};
     if (user.isCloud && isCloudSyncConfigured() && user.id) {
-      unsubscribeRealtime = cloudSubscribeWorkspace(user.id, (remotePayload, updatedAt) => {
+      unsubscribeRealtime = cloudSubscribeWorkspace(user.id, (remotePayload, updatedAt, updatedAtIso) => {
         if (userRef.current.id !== user.id || isBackupRestoring()) return;
         // Ignore echoes of our own writes so local clicks never flicker or revert
         if ((remotePayload as any)?._clientId === clientInstanceIdRef.current) {
           lastSyncTimestampRef.current = Math.max(lastSyncTimestampRef.current, updatedAt);
+          if (updatedAtIso) lastSyncUpdatedAtIsoRef.current = updatedAtIso;
           return;
         }
         if (isPushingRef.current) {
           remoteRefreshPendingRef.current = true;
           return;
         }
-        if (updatedAt > lastSyncTimestampRef.current) {
+        const isNewer =
+          updatedAt > lastSyncTimestampRef.current ||
+          (updatedAt === lastSyncTimestampRef.current &&
+            Boolean(updatedAtIso) &&
+            updatedAtIso !== lastSyncUpdatedAtIsoRef.current);
+        if (isNewer) {
           lastSyncTimestampRef.current = updatedAt;
+          if (updatedAtIso) lastSyncUpdatedAtIsoRef.current = updatedAtIso;
           applyWorkspacePayload(remotePayload);
           setSyncStatus(
             hasPendingSync(readPendingSync(syncQueueKey(user))) || Boolean(pendingSnapshot(diaryQueueKey(user)))
@@ -2059,13 +2183,18 @@ export const App: React.FC = () => {
       }
     }, intervalMs);
     const onFocusOrOnline = () => pullFromLocalDb();
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') pullFromLocalDb();
+    };
     window.addEventListener('focus', onFocusOrOnline);
     window.addEventListener('online', onFocusOrOnline);
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
       unsubscribeRealtime();
       clearInterval(interval);
       window.removeEventListener('focus', onFocusOrOnline);
       window.removeEventListener('online', onFocusOrOnline);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [user.isGuest, user.isCloud, user.id, user.username, pullFromLocalDb, applyWorkspacePayload]);
 
@@ -2621,17 +2750,20 @@ export const App: React.FC = () => {
             isOpen={isAuthModalOpen}
             onClose={() => setIsAuthModalOpen(false)}
             getCurrentWorkspacePayload={buildWorkspacePayload}
-            onLoginSuccess={(newAuthUser, initialData) => {
+            isCloudAccountActive={Boolean(user.isCloud && !user.isGuest)}
+            onLoginSuccess={(newAuthUser, initialData, initialUpdatedAtIso) => {
               const nextScope = getTargetUserScope(newAuthUser, isLocalDesktopRuntime());
+              const prevUser = userRef.current;
               if (
-                user.isCloud &&
-                !user.isGuest &&
+                prevUser.isCloud &&
+                !prevUser.isGuest &&
                 newAuthUser.isCloud &&
-                newAuthUser.id !== user.id
+                newAuthUser.id !== prevUser.id
               ) {
-                clearLocalWorkspaceCache();
+                clearLocalWorkspaceCache(prevUser);
               }
-              if (newAuthUser.id !== user.id) {
+              if (newAuthUser.id !== prevUser.id) {
+                userRef.current = newAuthUser;
                 lastSyncTimestampRef.current = 0;
                 lastSyncUpdatedAtIsoRef.current = null;
                 localMutationSeqRef.current = 0;
@@ -2643,6 +2775,9 @@ export const App: React.FC = () => {
               if (initialData) {
                 if (initialData.lastUpdated) {
                   lastSyncTimestampRef.current = initialData.lastUpdated;
+                }
+                if (initialUpdatedAtIso) {
+                  lastSyncUpdatedAtIsoRef.current = initialUpdatedAtIso;
                 }
                 applyWorkspacePayload(initialData, nextScope, newAuthUser);
               }

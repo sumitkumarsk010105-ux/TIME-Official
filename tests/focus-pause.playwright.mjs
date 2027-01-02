@@ -360,7 +360,7 @@ for (const kind of ['task', 'goal']) {
     const title = task ? 'Start Focus for this to-do' : 'Focus on this goal';
     await page.locator('[title="' + title + '"]:visible').first().click();
     await advanceTo(date + 'T10:07:00+05:30');
-    await page.getByRole('button', { name: 'Pause' }).click();
+    await page.getByRole('button', { name: 'Pause', exact: true }).click();
     await advanceTo(date + 'T10:10:00+05:30');
     await page.getByRole('button', { name: 'Resume' }).click();
     await advanceTo(date + 'T10:17:00+05:30');
