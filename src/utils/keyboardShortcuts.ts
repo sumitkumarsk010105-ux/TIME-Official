@@ -11,7 +11,8 @@ export type ShortcutAction =
   | 'toggle-theme'
   | 'toggle-time-format'
   | 'add-habit'
-  | 'finish-focus';
+  | 'finish-focus'
+  | 'shortcut-help';
 
 export const SHORTCUT_EVENTS = {
   themeChanged: 'time-theme-changed',
@@ -99,6 +100,11 @@ export function resolveGlobalShortcut(
     if (keyLower === 'h') return 'add-habit';
     if (e.key === 'Enter') return 'finish-focus';
     return null;
+  }
+
+  // Cheat sheet shortcut (`?` typically requires Shift on standard layouts).
+  if (e.key === '?' && !e.altKey) {
+    return 'shortcut-help';
   }
 
   // Single-key shortcuts: ignore when Alt or Shift is held

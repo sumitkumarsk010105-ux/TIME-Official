@@ -159,6 +159,42 @@ test('Laptop/web keyboard shortcuts work across all views, ignore typing/repeats
   const savedActs = await page.evaluate((d) => JSON.parse(localStorage.getItem(`chronolog_act_${d}`) || '[]'), DAY);
   assert.equal(savedActs.length, 1, 'Ctrl+Enter must log the active Focus session exactly once');
 
+  // 8. ? opens keyboard shortcut cheat sheet grouped by Navigation, Diary, Focus, General; ignores shortcuts while open; Esc closes.
+  await page.keyboard.press('?');
+  const dialog = page.getByRole('dialog', { name: 'Keyboard Shortcuts' });
+  await dialog.waitFor({ state: 'visible' });
+  for (const heading of ['Navigation', 'Diary', 'Focus', 'General']) {
+    await dialog.getByRole('heading', { name: heading, exact: true }).waitFor();
+  }
+  // Pressing shortcut keys while cheat sheet is open must not switch tabs or toggle theme.
+  const darkWithSheet = await page.evaluate(() => document.documentElement.classList.contains('dark'));
+  await page.keyboard.press('1');
+  await page.keyboard.press('d');
+  await page.waitForTimeout(100);
+  assert.equal(await page.evaluate(() => document.documentElement.classList.contains('dark')), darkWithSheet);
+  assert.equal(await dialog.isVisible(), true);
+  if (process.env.SHORTCUT_SHOT_DIR) {
+    await page.screenshot({ path: path.join(process.env.SHORTCUT_SHOT_DIR, 'cheat-sheet-light.png') });
+  }
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(150);
+  assert.equal(await dialog.count(), 0, 'Esc must close the cheat sheet');
+
+  // Typing ? inside an input must NOT open the cheat sheet.
+  await page.keyboard.press('n');
+  await page.waitForFunction(() => /to-do/i.test(document.activeElement?.getAttribute('placeholder') || ''), null, { timeout: 5000 });
+  await page.keyboard.type('?');
+  assert.equal(await dialog.count(), 0, '? while typing must not open cheat sheet');
+
+  // Pressing ? while another modal is open must NOT open the cheat sheet.
+  await page.locator('body').click({ position: { x: 10, y: 120 } });
+  await page.keyboard.press('Control+h');
+  await page.getByText('Add New Habit Ring').waitFor();
+  await page.keyboard.press('?');
+  await page.waitForTimeout(100);
+  assert.equal(await dialog.count(), 0, '? while another modal is open must not open cheat sheet');
+  await page.keyboard.press('Escape');
+
   assert.deepEqual(errors, []);
 });
 
@@ -178,10 +214,11 @@ test('Security Lock Screen blocks all keyboard shortcuts', async (t) => {
   await page.goto(origin);
   await page.getByText('App Locked · Enter Passcode').waitFor();
   const darkBefore = await page.evaluate(() => document.documentElement.classList.contains('dark'));
-  for (const key of ['1', '2', '3', '4', 'd', 'n', 'Control+h', 'Control+Enter']) {
+  for (const key of ['1', '2', '3', '4', 'd', 'n', '?', 'Control+h', 'Control+Enter']) {
     await page.keyboard.press(key);
   }
   await page.waitForTimeout(150);
+  assert.equal(await page.getByRole('dialog', { name: 'Keyboard Shortcuts' }).count(), 0, '? must not open while locked');
   assert.equal(await page.evaluate(() => document.documentElement.classList.contains('dark')), darkBefore, 'D must not toggle theme while locked');
   assert.equal(await page.getByText('App Locked · Enter Passcode').isVisible(), true);
 });

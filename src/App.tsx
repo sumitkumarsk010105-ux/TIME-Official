@@ -89,6 +89,7 @@ import { UpdateToast } from './components/UpdateToast';
 import { AddHabitModal } from './components/AddHabitModal';
 import { SecurityLockScreen } from './components/SecurityLockScreen';
 import { SecuritySettingsModal, SecurityConfig } from './components/SecuritySettingsModal';
+import { ShortcutHelpModal } from './components/ShortcutHelpModal';
 import { apiSyncUserData, apiGetUserData } from './utils/localSync';
 import {
   cloudGetCurrentUser,
@@ -578,6 +579,7 @@ export const App: React.FC = () => {
     loadEmailReportConfig()
   );
   const [isEmailReportModalOpen, setIsEmailReportModalOpen] = useState(false);
+  const [isShortcutHelpOpen, setIsShortcutHelpOpen] = useState(false);
   const [swRegistration, setSwRegistration] = useState<ServiceWorkerRegistration | null>(null);
   const [isUpdateAvailable, setIsUpdateAvailable] = useState(false);
 
@@ -1403,7 +1405,8 @@ export const App: React.FC = () => {
         isSecurityModalOpen ||
         isDataSettingsOpen ||
         isTargetSetupOpen ||
-        isEmailReportModalOpen
+        isEmailReportModalOpen ||
+        isShortcutHelpOpen
     ),
   };
 
@@ -1528,6 +1531,9 @@ export const App: React.FC = () => {
       case 'finish-focus':
         if (!hasOpenedFocus) return false;
         window.dispatchEvent(new Event(SHORTCUT_EVENTS.finishFocus));
+        return true;
+      case 'shortcut-help':
+        setIsShortcutHelpOpen(true);
         return true;
     }
   };
@@ -3060,6 +3066,11 @@ export const App: React.FC = () => {
           />
         )}
       </React.Suspense>
+
+      <ShortcutHelpModal
+        isOpen={isShortcutHelpOpen}
+        onClose={() => setIsShortcutHelpOpen(false)}
+      />
 
       {isUpdateAvailable && (
         <UpdateToast

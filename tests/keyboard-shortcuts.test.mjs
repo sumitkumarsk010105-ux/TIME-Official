@@ -30,6 +30,8 @@ test('resolves all defined single-key and Ctrl/Cmd shortcuts', () => {
   assert.equal(resolveGlobalShortcut(baseEvent({ key: 'n' }), unlocked), 'new-todo');
   assert.equal(resolveGlobalShortcut(baseEvent({ key: 'd' }), unlocked), 'toggle-theme');
   assert.equal(resolveGlobalShortcut(baseEvent({ key: 'f' }), unlocked), 'toggle-time-format');
+  assert.equal(resolveGlobalShortcut(baseEvent({ key: '?' }), unlocked), 'shortcut-help');
+  assert.equal(resolveGlobalShortcut(baseEvent({ key: '?', shiftKey: true }), unlocked), 'shortcut-help');
 
   assert.equal(resolveGlobalShortcut(baseEvent({ key: 'h', ctrlKey: true }), unlocked), 'add-habit');
   assert.equal(resolveGlobalShortcut(baseEvent({ key: 'H', metaKey: true }), unlocked), 'add-habit');
@@ -72,6 +74,10 @@ test('ignores shortcuts inside editable elements, modals, lock screen, IME, repe
   assert.equal(resolveGlobalShortcut(baseEvent({ key: 'n', metaKey: true }), unlocked), null);
   assert.equal(resolveGlobalShortcut(baseEvent({ key: 'h', ctrlKey: true, shiftKey: true }), unlocked), null);
   assert.equal(resolveGlobalShortcut(baseEvent({ key: 'Enter', ctrlKey: true, altKey: true }), unlocked), null);
+  assert.equal(resolveGlobalShortcut(baseEvent({ key: '?', ctrlKey: true }), unlocked), null);
+  assert.equal(resolveGlobalShortcut(baseEvent({ key: '?', altKey: true }), unlocked), null);
+  assert.equal(resolveGlobalShortcut(baseEvent({ key: '?', shiftKey: true }), { isLocked: false, hasOpenModal: true }), null);
+  assert.equal(resolveGlobalShortcut(baseEvent({ key: '?', shiftKey: true }), { isLocked: true, hasOpenModal: false }), null);
 
   // Native Space and bare Enter must never be hijacked
   assert.equal(resolveGlobalShortcut(baseEvent({ key: ' ' }), unlocked), null);
