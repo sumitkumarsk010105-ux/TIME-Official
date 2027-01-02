@@ -1,5 +1,6 @@
 export const DAILY_TARGETS_KEY = 'time_daily_targets';
 export const DAILY_TARGETS_PROMPTED_KEY = 'time_daily_targets_prompted';
+export const DAILY_TARGETS_UPDATED_AT_KEY = 'time_daily_targets_updated_at';
 const DAILY_TARGETS_MIGRATED_KEY = 'time_daily_targets_migrated_v1';
 
 export type TargetCategory = 'prod' | 'fitness' | 'sleep' | 'waste';
@@ -86,6 +87,19 @@ export function dailyTargetsStorageKey(scope?: string): string {
 
 export function dailyTargetsPromptedKey(scope?: string): string {
   return scope ? `${DAILY_TARGETS_PROMPTED_KEY}__${scope}` : DAILY_TARGETS_PROMPTED_KEY;
+}
+
+export function dailyTargetsUpdatedAtKey(scope?: string): string {
+  return scope ? `${DAILY_TARGETS_UPDATED_AT_KEY}__${scope}` : DAILY_TARGETS_UPDATED_AT_KEY;
+}
+
+export function loadDailyTargetsUpdatedAt(scope?: string): string | undefined {
+  try {
+    const raw = localStorage.getItem(dailyTargetsUpdatedAtKey(scope));
+    return raw && raw.trim() ? raw : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export function validTargetRange(range: TargetRange | null | undefined): range is TargetRange {
@@ -203,12 +217,20 @@ export function loadDailyTargets(scope?: string): DailyTargets {
   }
 }
 
-export function saveDailyTargets(targets: DailyTargets, scope?: string): DailyTargets {
+export function saveDailyTargets(
+  targets: DailyTargets,
+  scope?: string,
+  updatedAt?: string
+): DailyTargets {
   const clean = sanitizeTargets(targets);
   try {
     localStorage.setItem(dailyTargetsStorageKey(scope), JSON.stringify(clean));
     if (scope) {
       localStorage.setItem(dailyTargetsPromptedKey(scope), '1');
+    }
+    const stamp = updatedAt ?? new Date().toISOString();
+    if (stamp) {
+      localStorage.setItem(dailyTargetsUpdatedAtKey(scope), stamp);
     }
   } catch {
     // ignore storage quota errors

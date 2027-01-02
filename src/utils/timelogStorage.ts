@@ -1,15 +1,57 @@
 import type { Activity, CustomSubject, TimeDiaryProfile } from '../types/timelog';
-import { idbSet, STORE_TIMELOGS } from './indexedDbStorage';
+import { idbGetAllTimelogs, idbSet, STORE_TIMELOGS } from './indexedDbStorage';
 import { getTrustedTodayIso } from './trustedTime';
 
 const TIMELOG_STORAGE_PREFIX = 'chronolog_act_';
 const SUBJECTS_STORAGE_KEY = 'chronolog_subjects';
 const PROFILE_STORAGE_KEY = 'chronolog_profile';
 const dayActivityCache = new Map<string, { raw: string; activities: Activity[] }>();
+const idbFallbackCache = new Map<string, Activity[]>();
+
+export interface DurableSaveResult {
+  saved: boolean;
+  storage: 'localStorage+idb' | 'localStorage' | 'idb' | 'none';
+  error?: string;
+}
 
 export function clearDayActivityCache(): void {
   dayActivityCache.clear();
+  idbFallbackCache.clear();
   notifyWallpaperData();
+}
+
+/**
+ * Restore day activities from IndexedDB when localStorage is missing/full for a date.
+ * Never overwrites existing valid localStorage entries.
+ */
+export async function hydrateTimelogsFromIndexedDb(): Promise<string[]> {
+  const restoredDates: string[] = [];
+  const rows = await idbGetAllTimelogs();
+  for (const row of rows) {
+    if (!row || typeof row.date !== 'string' || !Array.isArray(row.activities)) continue;
+    let hasLocal = false;
+    try {
+      const existingRaw = localStorage.getItem(`${TIMELOG_STORAGE_PREFIX}${row.date}`);
+      if (existingRaw) hasLocal = true;
+    } catch {
+      // localStorage unreadable; fall back to memory mirror from IndexedDB
+    }
+    if (hasLocal) continue;
+    const sorted = [...row.activities].sort((a, b) => (a.startMinute || 0) - (b.startMinute || 0));
+    idbFallbackCache.set(row.date, sorted);
+    try {
+      const raw = JSON.stringify(sorted);
+      localStorage.setItem(`${TIMELOG_STORAGE_PREFIX}${row.date}`, raw);
+      dayActivityCache.set(row.date, { raw, activities: sorted });
+    } catch {
+      // localStorage still unavailable/full; keep idbFallbackCache populated for synchronous reads
+    }
+    restoredDates.push(row.date);
+  }
+  if (restoredDates.length > 0) {
+    notifyWallpaperData();
+  }
+  return restoredDates;
 }
 
 function notifyWallpaperData(): void {
@@ -99,23 +141,92 @@ export function loadDayActivities(dateStr: string): Activity[] {
   } catch (err) {
     console.warn('Failed reading day activities', err);
   }
+  const fallback = idbFallbackCache.get(dateStr);
+  if (fallback) {
+    return fallback;
+  }
   // Clean slate promise: empty day returns [] (no fake sample data injected)
   return [];
 }
 
 export function saveDayActivities(dateStr: string, activities: Activity[]): void {
   const sorted = [...activities].sort((a, b) => a.startMinute - b.startMinute);
+  let savedLocal = false;
   try {
     const raw = JSON.stringify(sorted);
     localStorage.setItem(`${TIMELOG_STORAGE_PREFIX}${dateStr}`, raw);
     dayActivityCache.set(dateStr, { raw, activities: sorted });
-    // Persist to unlimited IndexedDB engine asynchronously
-    idbSet(STORE_TIMELOGS, { date: dateStr, activities: sorted }).catch(() => {});
+    idbFallbackCache.delete(dateStr);
+    savedLocal = true;
   } catch (err) {
     console.warn('Failed saving day activities to localStorage (persisting directly to IndexedDB)', err);
-    idbSet(STORE_TIMELOGS, { date: dateStr, activities: sorted }).catch(() => {});
   }
-  notifyWallpaperData();
+  idbSet(STORE_TIMELOGS, { date: dateStr, activities: sorted })
+    .then(() => {
+      if (!savedLocal) {
+        idbFallbackCache.set(dateStr, sorted);
+        notifyWallpaperData();
+      }
+    })
+    .catch((err) => {
+      console.warn('Failed saving day activities to IndexedDB', err);
+    });
+  if (savedLocal) {
+    notifyWallpaperData();
+  }
+}
+
+/**
+ * Durably persist a day's activities, confirming at least one persistent store
+ * (localStorage or IndexedDB) succeeded before reporting saved: true.
+ */
+export async function saveDayActivitiesDurable(
+  dateStr: string,
+  activities: Activity[]
+): Promise<DurableSaveResult> {
+  const sorted = [...activities].sort((a, b) => a.startMinute - b.startMinute);
+  let raw = '';
+  let localOk = false;
+  let localErr: unknown = null;
+  try {
+    raw = JSON.stringify(sorted);
+    localStorage.setItem(`${TIMELOG_STORAGE_PREFIX}${dateStr}`, raw);
+    dayActivityCache.set(dateStr, { raw, activities: sorted });
+    idbFallbackCache.delete(dateStr);
+    localOk = true;
+  } catch (err) {
+    localErr = err;
+    console.warn('Failed saving day activities to localStorage (trying IndexedDB)', err);
+  }
+
+  let idbOk = false;
+  let idbErr: unknown = null;
+  try {
+    await idbSet(STORE_TIMELOGS, { date: dateStr, activities: sorted });
+    idbOk = true;
+  } catch (err) {
+    idbErr = err;
+    console.warn('Failed saving day activities to IndexedDB', err);
+  }
+
+  if (localOk && idbOk) {
+    notifyWallpaperData();
+    return { saved: true, storage: 'localStorage+idb' };
+  }
+  if (localOk) {
+    notifyWallpaperData();
+    return { saved: true, storage: 'localStorage' };
+  }
+  if (idbOk) {
+    idbFallbackCache.set(dateStr, sorted);
+    notifyWallpaperData();
+    return { saved: true, storage: 'idb' };
+  }
+  const msg =
+    (localErr instanceof Error ? localErr.message : String(localErr || '')) ||
+    (idbErr instanceof Error ? idbErr.message : String(idbErr || '')) ||
+    'Device storage is unavailable or full.';
+  return { saved: false, storage: 'none', error: msg };
 }
 
 export function loadCustomSubjects(): CustomSubject[] {

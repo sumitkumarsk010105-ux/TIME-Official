@@ -11,6 +11,7 @@ export interface CloudWorkspacePayload extends UserSyncPayload {
   monthsData?: Record<string, any>;
   dailyPlans?: Record<string, DailyPlanTask[]>;
   goals?: GoalItem[];
+  dailyTargetsUpdatedAt?: string;
   lastUpdated?: number;
 }
 

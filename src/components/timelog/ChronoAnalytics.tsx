@@ -24,6 +24,7 @@ import {
   buildSmoothCurvePaths,
   computeAxisLabelLayout,
   computeCustomRangeWindow,
+  computeNonOverlappingCategoryMinutes,
   computeTodayBreakdown,
   formatHourlyAxisLabel,
   formatHourlyTooltipLabel,
@@ -221,21 +222,12 @@ export const ChronoAnalytics: React.FC<ChronoAnalyticsProps> = React.memo(({
       const isToday = dateStr === currentDate;
 
       const dayActs = isToday ? activities : loadDayActivities(dateStr);
-      let prodMinutes = 0;
-      let fitnessMinutes = 0;
-      let sleepMinutes = 0;
-      let wasteMinutes = 0;
-      let totalMinutes = 0;
-
-      dayActs.forEach((act) => {
-        const dur = Math.max(0, act.endMinute - act.startMinute);
-        totalMinutes += dur;
-        const cat = (act.category as string) === 'health' ? 'fitness' : act.category;
-        if (cat === 'prod') prodMinutes += dur;
-        else if (cat === 'fitness') fitnessMinutes += dur;
-        else if (cat === 'sleep') sleepMinutes += dur;
-        else if (cat === 'waste') wasteMinutes += dur;
-      });
+      const { totals: dayTotals, totalLogged: totalMinutes } =
+        computeNonOverlappingCategoryMinutes(dayActs);
+      const prodMinutes = dayTotals.prod;
+      const fitnessMinutes = dayTotals.fitness;
+      const sleepMinutes = dayTotals.sleep;
+      const wasteMinutes = dayTotals.waste;
 
       rawDays.push({
         dateStr,

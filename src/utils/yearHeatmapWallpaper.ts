@@ -1,4 +1,5 @@
 import { loadDayActivities, getTodayDateString } from './timelogStorage';
+import { computeNonOverlappingCategoryMinutes } from './analyticsMath';
 import { getTrustedNow } from './trustedTime';
 import type { Activity } from '../types/timelog';
 
@@ -103,12 +104,9 @@ export function buildCurrentYearHeatmap(
         overrideDate && overrideActivities && iso === overrideDate
           ? overrideActivities
           : loadDayActivities(iso);
-      for (let j = 0; j < dayActs.length; j++) {
-        const a = dayActs[j];
-        const minutes = Math.max(0, (a.endMinute || 0) - (a.startMinute || 0));
-        totalMins += minutes;
-        if (a.category === 'prod') prodMins += minutes;
-      }
+      const dayBreakdown = computeNonOverlappingCategoryMinutes(dayActs);
+      prodMins = dayBreakdown.totals.prod;
+      totalMins = dayBreakdown.totalLogged;
       if (prodMins > 0) activeDays++;
       totalProdMinutes += prodMins;
       hashAcc = (hashAcc * 31 + prodMins + (i + 1)) % 1000000007;

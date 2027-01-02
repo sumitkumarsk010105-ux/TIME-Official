@@ -48,6 +48,8 @@ import {
   getActivityDisplayTitle,
   loadDayActivities,
   saveDayActivities,
+  saveDayActivitiesDurable,
+  hydrateTimelogsFromIndexedDb,
   loadCustomSubjects,
   saveCustomSubjects,
   loadTimeDiaryProfile,
@@ -152,6 +154,7 @@ import {
   hasCompletedTargetSetup,
   hasScopedTargetPrompt,
   loadDailyTargets,
+  loadDailyTargetsUpdatedAt,
   loadScopedDailyTargets,
   markTargetSetupCompleted,
   saveDailyTargets,
@@ -873,6 +876,9 @@ export const App: React.FC = () => {
     const previousHabits = [...currentHabits];
     const previousLogs = cloneHabitLog(logsRef.current);
 
+    const targetIndex = currentHabits.findIndex((h) => h.id === habitId);
+    const deletedLogs = previousLogs[habitId] ? { ...previousLogs[habitId] } : undefined;
+
     const newHabits = currentHabits.filter((h) => h.id !== habitId);
     delete currentLogs[habitId];
     habitsRef.current = newHabits;
@@ -886,11 +892,20 @@ export const App: React.FC = () => {
       description: `Habit "${target.name}" deleted`,
       timestamp: Date.now(),
       restore: () => {
-        habitsRef.current = previousHabits;
-        logsRef.current = previousLogs;
-        setHabits(previousHabits);
-        setLogs(previousLogs);
-        persistCurrentMonth(previousHabits, previousLogs, deadlinesRef.current, weeklyTasksRef.current);
+        const latestHabits = [...habitsRef.current];
+        if (!latestHabits.some((h) => h.id === target.id)) {
+          const insertAt = Math.min(Math.max(0, targetIndex), latestHabits.length);
+          latestHabits.splice(insertAt, 0, target);
+        }
+        const latestLogs = cloneHabitLog(logsRef.current);
+        if (deletedLogs && !latestLogs[target.id]) {
+          latestLogs[target.id] = deletedLogs;
+        }
+        habitsRef.current = latestHabits;
+        logsRef.current = latestLogs;
+        setHabits(latestHabits);
+        setLogs(latestLogs);
+        persistCurrentMonth(latestHabits, latestLogs, deadlinesRef.current, weeklyTasksRef.current);
       },
     });
   };
@@ -901,13 +916,15 @@ export const App: React.FC = () => {
     const habitsToDelete = currentHabits.slice(startIndex, startIndex + HABITS_PER_DIAL);
     if (habitsToDelete.length === 0) return;
 
-    const previousHabits = [...currentHabits];
-    const previousLogs = cloneHabitLog(logsRef.current);
+    const deletedLogsById: Record<string, HabitLog[string]> = {};
     const nextLogs = cloneHabitLog(logsRef.current);
 
     const deleteIds = new Set(habitsToDelete.map((h) => h.id));
     const newHabits = currentHabits.filter((h) => !deleteIds.has(h.id));
-    deleteIds.forEach((id) => { delete nextLogs[id]; });
+    deleteIds.forEach((id) => {
+      if (nextLogs[id]) deletedLogsById[id] = { ...nextLogs[id] };
+      delete nextLogs[id];
+    });
 
     habitsRef.current = newHabits;
     logsRef.current = nextLogs;
@@ -920,11 +937,23 @@ export const App: React.FC = () => {
       description: `Chart ${chartIndexToDelete + 1} (${habitsToDelete.length} habits) deleted`,
       timestamp: Date.now(),
       restore: () => {
-        habitsRef.current = previousHabits;
-        logsRef.current = previousLogs;
-        setHabits(previousHabits);
-        setLogs(previousLogs);
-        persistCurrentMonth(previousHabits, previousLogs, deadlinesRef.current, weeklyTasksRef.current);
+        const latestHabits = [...habitsRef.current];
+        const existingIds = new Set(latestHabits.map((h) => h.id));
+        const toRestore = habitsToDelete.filter((h) => !existingIds.has(h.id));
+        const insertAt = Math.min(Math.max(0, startIndex), latestHabits.length);
+        latestHabits.splice(insertAt, 0, ...toRestore);
+
+        const latestLogs = cloneHabitLog(logsRef.current);
+        for (const h of toRestore) {
+          if (deletedLogsById[h.id] && !latestLogs[h.id]) {
+            latestLogs[h.id] = deletedLogsById[h.id];
+          }
+        }
+        habitsRef.current = latestHabits;
+        logsRef.current = latestLogs;
+        setHabits(latestHabits);
+        setLogs(latestLogs);
+        persistCurrentMonth(latestHabits, latestLogs, deadlinesRef.current, weeklyTasksRef.current);
       },
     });
   };
@@ -933,8 +962,8 @@ export const App: React.FC = () => {
     const currentHabits = habitsRef.current;
     if (currentHabits.length === 0) return;
 
-    const previousHabits = [...currentHabits];
-    const previousLogs = cloneHabitLog(logsRef.current);
+    const deletedHabits = [...currentHabits];
+    const deletedLogs = cloneHabitLog(logsRef.current);
 
     habitsRef.current = [];
     logsRef.current = {};
@@ -944,14 +973,25 @@ export const App: React.FC = () => {
 
     setUndoItem({
       id: `undo-${Date.now()}`,
-      description: `All ${previousHabits.length} month habits deleted`,
+      description: `All ${deletedHabits.length} month habits deleted`,
       timestamp: Date.now(),
       restore: () => {
-        habitsRef.current = previousHabits;
-        logsRef.current = previousLogs;
-        setHabits(previousHabits);
-        setLogs(previousLogs);
-        persistCurrentMonth(previousHabits, previousLogs, deadlinesRef.current, weeklyTasksRef.current);
+        const latestHabits = [...habitsRef.current];
+        const existingIds = new Set(latestHabits.map((h) => h.id));
+        const toRestore = deletedHabits.filter((h) => !existingIds.has(h.id));
+        const mergedHabits = [...toRestore, ...latestHabits];
+
+        const latestLogs = cloneHabitLog(logsRef.current);
+        for (const h of toRestore) {
+          if (deletedLogs[h.id] && !latestLogs[h.id]) {
+            latestLogs[h.id] = deletedLogs[h.id];
+          }
+        }
+        habitsRef.current = mergedHabits;
+        logsRef.current = latestLogs;
+        setHabits(mergedHabits);
+        setLogs(latestLogs);
+        persistCurrentMonth(mergedHabits, latestLogs, deadlinesRef.current, weeklyTasksRef.current);
       },
     });
   };
@@ -977,6 +1017,7 @@ export const App: React.FC = () => {
     }
 
     const previousHabits = [...habitsRef.current];
+    const previousIds = new Set(previousHabits.map((h) => h.id));
     const previousLogs = cloneHabitLog(logsRef.current);
     const { habits: newHabits, logs: newLogs, copiedCount } = buildCopiedHabits(
       validPrevHabits,
@@ -985,6 +1026,7 @@ export const App: React.FC = () => {
       previousLogs,
       'copied'
     );
+    const copiedIds = new Set(newHabits.filter((h) => !previousIds.has(h.id)).map((h) => h.id));
 
     habitsRef.current = newHabits;
     logsRef.current = newLogs;
@@ -997,11 +1039,14 @@ export const App: React.FC = () => {
       description: `Copied ${copiedCount} habit(s) from ${prevKey}`,
       timestamp: Date.now(),
       restore: () => {
-        habitsRef.current = previousHabits;
-        logsRef.current = previousLogs;
-        setHabits(previousHabits);
-        setLogs(previousLogs);
-        persistCurrentMonth(previousHabits, previousLogs, deadlinesRef.current, weeklyTasksRef.current);
+        const latestHabits = habitsRef.current.filter((h) => !copiedIds.has(h.id));
+        const latestLogs = cloneHabitLog(logsRef.current);
+        copiedIds.forEach((id) => { delete latestLogs[id]; });
+        habitsRef.current = latestHabits;
+        logsRef.current = latestLogs;
+        setHabits(latestHabits);
+        setLogs(latestLogs);
+        persistCurrentMonth(latestHabits, latestLogs, deadlinesRef.current, weeklyTasksRef.current);
       },
     });
   };
@@ -1294,7 +1339,9 @@ export const App: React.FC = () => {
   }, [deleteKey, user]);
 
   const handleLogFocusSession = useCallback(
-    (entries: FocusDiaryLogEntry[]): { saved: boolean; message: string; addedMins: number } => {
+    async (
+      entries: FocusDiaryLogEntry[]
+    ): Promise<{ saved: boolean; message: string; addedMins: number }> => {
       if (!entries.length) {
         return { saved: false, addedMins: 0, message: 'No active session time to log.' };
       }
@@ -1320,6 +1367,7 @@ export const App: React.FC = () => {
         const existing = loadDayActivities(date);
         const existingIds = new Set(existing.map((a) => a.id));
         const additions: Activity[] = [];
+        let dateAddedMins = 0;
 
         for (const entry of dayEntries) {
           if (existingIds.has(entry.id)) continue;
@@ -1328,7 +1376,7 @@ export const App: React.FC = () => {
             hasOverlap = true;
           }
           existingIds.add(entry.id);
-          addedMins += Math.max(0, entry.endMinute - entry.startMinute);
+          dateAddedMins += Math.max(0, entry.endMinute - entry.startMinute);
           additions.push({
             id: entry.id,
             userId: user.id || 'local-user',
@@ -1346,15 +1394,23 @@ export const App: React.FC = () => {
         }
 
         if (additions.length === 0) continue;
-        addedCount += additions.length;
         const updated = [...existing, ...additions].sort((a, b) => a.startMinute - b.startMinute);
+        const persistRes = await saveDayActivitiesDurable(date, updated);
+        if (!persistRes.saved) {
+          return {
+            saved: false,
+            addedMins: 0,
+            message: 'Could not save session to device storage. Please free storage and retry.',
+          };
+        }
+        addedCount += additions.length;
+        addedMins += dateAddedMins;
         recordChanges(deleteKey, 'activities', date, existing, updated);
-        saveDayActivities(date, updated);
         if (user.isCloud) {
           trackDiarySave(diaryQueueKey(user), date, existing, updated);
           recordPendingDiaryChanges(syncQueueKey(user), date, existing, updated);
         }
-        if (date === chronoDate) {
+        if (date === selectedDiaryDateRef.current) {
           setChronoActivities(updated);
         }
       }
@@ -1562,6 +1618,23 @@ export const App: React.FC = () => {
     setChronoActivities(loaded);
   }, [chronoDate]);
 
+  useEffect(() => {
+    let active = true;
+    hydrateTimelogsFromIndexedDb()
+      .then((restoredDates) => {
+        if (!active || restoredDates.length === 0) return;
+        const currentDate = selectedDiaryDateRef.current;
+        if (restoredDates.includes(currentDate)) {
+          setChronoActivities(loadDayActivities(currentDate));
+        }
+        setSyncRevision((n) => n + 1);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const persistChronoActivitiesFor = (targetDate: string, newActs: Activity[]) => {
     const before = loadDayActivities(targetDate);
     recordChanges(deleteKey, 'activities', targetDate, before, newActs);
@@ -1648,7 +1721,6 @@ export const App: React.FC = () => {
   const handleDeleteActivity = (id: string) => {
     const targetDate = selectedDiaryDateRef.current;
     const currentActs = loadDayActivities(targetDate);
-    const previous = [...currentActs];
     const target = currentActs.find((a) => a.id === id);
     const updated = currentActs.filter((a) => a.id !== id);
     persistChronoActivitiesFor(targetDate, updated);
@@ -1663,7 +1735,10 @@ export const App: React.FC = () => {
         description: `Activity "${targetLabel}" deleted`,
         timestamp: Date.now(),
         restore: () => {
-          persistChronoActivitiesFor(targetDate, previous);
+          const latest = loadDayActivities(targetDate);
+          if (latest.some((a) => a.id === target.id)) return;
+          const merged = [...latest, target].sort((a, b) => a.startMinute - b.startMinute);
+          persistChronoActivitiesFor(targetDate, merged);
         },
       });
     }
@@ -1709,7 +1784,7 @@ export const App: React.FC = () => {
 
   const handleClearDay = () => {
     const targetDate = selectedDiaryDateRef.current;
-    const previous = [...loadDayActivities(targetDate)];
+    const wiped = [...loadDayActivities(targetDate)];
     persistChronoActivitiesFor(targetDate, []);
 
     setUndoItem({
@@ -1717,7 +1792,12 @@ export const App: React.FC = () => {
       description: `Wiped all activities for ${targetDate}`,
       timestamp: Date.now(),
       restore: () => {
-        persistChronoActivitiesFor(targetDate, previous);
+        const latest = loadDayActivities(targetDate);
+        const existingIds = new Set(latest.map((a) => a.id));
+        const toRestore = wiped.filter((a) => !existingIds.has(a.id));
+        if (toRestore.length === 0) return;
+        const merged = [...latest, ...toRestore].sort((a, b) => a.startMinute - b.startMinute);
+        persistChronoActivitiesFor(targetDate, merged);
       },
     });
   };
@@ -1875,6 +1955,7 @@ export const App: React.FC = () => {
       const scopedTargets = scope.startsWith('cloud:')
         ? loadScopedDailyTargets(scope)
         : loadDailyTargets(scope);
+      const scopedTargetsUpdatedAt = loadDailyTargetsUpdatedAt(scope);
       const scopedPrompted = scope.startsWith('cloud:')
         ? hasScopedTargetPrompt(scope) || scopedTargets !== undefined
         : hasCompletedTargetSetup(scope);
@@ -1889,6 +1970,7 @@ export const App: React.FC = () => {
         customSubjects: loadCustomSubjects(),
         profile: loadTimeDiaryProfile(),
         ...(scopedTargets !== undefined ? { dailyTargets: scopedTargets } : {}),
+        ...(scopedTargetsUpdatedAt ? { dailyTargetsUpdatedAt: scopedTargetsUpdatedAt } : {}),
         dailyPlans: loadAllDailyPlans(),
         goals: loadGoals(),
         targetsPrompted: scopedPrompted,
@@ -1972,7 +2054,11 @@ export const App: React.FC = () => {
         saveGoals(sData.goals);
       }
       if (sData.dailyTargets) {
-        const syncedTargets = saveDailyTargets(sData.dailyTargets, effectiveScope);
+        const syncedTargets = saveDailyTargets(
+          sData.dailyTargets,
+          effectiveScope,
+          sData.dailyTargetsUpdatedAt || ''
+        );
         setDailyTargets(syncedTargets);
         setIsTargetSetupOpen(false);
       } else if (sData.targetsPrompted) {

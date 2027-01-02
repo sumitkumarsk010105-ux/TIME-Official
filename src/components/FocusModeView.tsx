@@ -39,6 +39,7 @@ import {
   shiftDateString,
 } from '../utils/dailyPlanStorage';
 import { formatToDDMMYYYY, getTodayDateString, loadDayActivities } from '../utils/timelogStorage';
+import { computeNonOverlappingCategoryMinutes } from '../utils/analyticsMath';
 import { getTrustedDateParts, getTrustedNowIso, getTrustedNowMs, getTrustedTimeSource } from '../utils/trustedTime';
 import {
   type MonotonicFocusAnchor,
@@ -66,10 +67,42 @@ interface FocusModeViewProps {
   onUpdateGoals: (next: GoalItem[]) => void;
   dailyTargets: DailyTargets;
   timeFormat: '12h' | '24h';
-  onLogFocusSession: (entries: FocusDiaryLogEntry[]) => { saved: boolean; message: string; addedMins: number };
+  onLogFocusSession: (
+    entries: FocusDiaryLogEntry[]
+  ) =>
+    | { saved: boolean; message: string; addedMins: number }
+    | Promise<{ saved: boolean; message: string; addedMins: number }>;
   syncRevision?: number;
   mobilePanel?: 'Focus' | 'Planner';
   onChangeMobilePanel?: (panel: 'Focus' | 'Planner') => void;
+}
+
+const COMPLETED_CHIME_IDS_KEY = 'focus_completed_chime_ids_v1';
+
+function hasCompletedChimePlayed(sessionKey: string): boolean {
+  try {
+    const raw = localStorage.getItem(COMPLETED_CHIME_IDS_KEY);
+    if (!raw) return false;
+    const ids = JSON.parse(raw);
+    return Array.isArray(ids) && ids.includes(sessionKey);
+  } catch {
+    return false;
+  }
+}
+
+function markCompletedChimePlayed(sessionKey: string): void {
+  try {
+    const raw = localStorage.getItem(COMPLETED_CHIME_IDS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    const ids = Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : [];
+    if (!ids.includes(sessionKey)) {
+      ids.push(sessionKey);
+      const trimmed = ids.slice(-30);
+      localStorage.setItem(COMPLETED_CHIME_IDS_KEY, JSON.stringify(trimmed));
+    }
+  } catch {
+    // ignore storage errors
+  }
 }
 
 const CATEGORY_ORDER: CategoryId[] = ['prod', 'fitness', 'sleep', 'waste'];
@@ -334,6 +367,18 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
   // --- Card 2: To-Do List | Goals state ---
   const [rightTab, setRightTab] = useState<'todo' | 'goals'>('todo');
   const [planDate, setPlanDate] = useState<string>(todayStr);
+  const previousTodayRef = useRef<string>(todayStr);
+  useEffect(() => {
+    const previousToday = previousTodayRef.current;
+    if (previousToday !== todayStr) {
+      setPlanDate((current) => {
+        if (current === previousToday) return todayStr;
+        if (current === shiftDateString(previousToday, 1)) return shiftDateString(todayStr, 1);
+        return current;
+      });
+      previousTodayRef.current = todayStr;
+    }
+  }, [todayStr]);
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskPriority, setNewTaskPriority] = useState<TaskPriority>('medium');
   const [newTaskDuration, setNewTaskDuration] = useState<string>('');
@@ -427,14 +472,17 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
   const isRunning = Boolean(activeSession && activeSession.pausedAt === null);
   const isPaused = Boolean(activeSession && activeSession.pausedAt !== null);
 
-  // Play completion chime exactly once per session when countdown hits 00:00
+  // Play completion chime exactly once per session (persisted across remount/reload) when countdown hits 00:00
   useEffect(() => {
     if (!activeSession || activeSession.mode !== 'timer' || activeSession.pausedAt !== null) return;
     const sessionKey = getSessionKey(activeSession);
-    if (remainingMs === 0 && elapsedMs >= targetMs && completionChimeFiredForRef.current !== sessionKey) {
-      completionChimeFiredForRef.current = sessionKey;
-      playCompleteSound();
-      setStatusBanner('Session complete! Tap "Finish & Log" to save it to your 24h Time Diary.');
+    if (remainingMs === 0 && elapsedMs >= targetMs) {
+      if (completionChimeFiredForRef.current !== sessionKey && !hasCompletedChimePlayed(sessionKey)) {
+        completionChimeFiredForRef.current = sessionKey;
+        markCompletedChimePlayed(sessionKey);
+        playCompleteSound();
+        setStatusBanner('Session complete! Tap "Finish & Log" to save it to your 24h Time Diary.');
+      }
     }
   }, [activeSession, remainingMs, elapsedMs, targetMs]);
 
@@ -459,22 +507,12 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
     return loadDayActivities(todayStr);
   }, [todayStr, diaryRefreshNonce, syncRevision]);
 
-  const focusedTodayByCategory = useMemo(() => {
-    const totals: Record<CategoryId, number> = { prod: 0, fitness: 0, sleep: 0, waste: 0 };
-    todayActivities.forEach((act) => {
-      const dur = Math.max(0, (act.endMinute || 0) - (act.startMinute || 0));
-      if (act.category in totals) {
-        totals[act.category] += dur;
-      }
-    });
-    return totals;
-  }, [todayActivities]);
-
-  const totalLoggedToday =
-    focusedTodayByCategory.prod +
-    focusedTodayByCategory.fitness +
-    focusedTodayByCategory.sleep +
-    focusedTodayByCategory.waste;
+  const todayBreakdown = useMemo(
+    () => computeNonOverlappingCategoryMinutes(todayActivities),
+    [todayActivities]
+  );
+  const focusedTodayByCategory = todayBreakdown.totals;
+  const totalLoggedToday = todayBreakdown.totalLogged;
 
   // Remaining daily target for selected category (if configured in Daily Targets)
   const selectedTargetMinutes = useMemo(() => {
@@ -607,11 +645,12 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
     prevProgressFractionRef.current = 0;
     setElapsedMs(0);
     setActiveSession(null);
+    setLinkedTask(null);
     setStatusBanner('');
     saveActiveFocusSession(null);
   };
 
-  const handleFinishAndLog = () => {
+  const handleFinishAndLog = async () => {
     if (!activeSession || finishingSessionRef.current) return;
     finishingSessionRef.current = true;
     const trustedNow = getTrustedNowMs();
@@ -648,7 +687,27 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
       fallbackTitle,
     });
 
-    // Reset timer UI immediately so Finish feels instant on mobile WebView
+    let res: { saved: boolean; message: string; addedMins: number };
+    try {
+      res = await onLogFocusSession(entries);
+    } catch (err) {
+      finishingSessionRef.current = false;
+      const msg = err instanceof Error ? err.message : 'Could not save session. Please retry.';
+      showTempBanner(msg || 'Could not save session. Please retry.');
+      return;
+    }
+
+    if (!res.saved) {
+      finishingSessionRef.current = false;
+      showTempBanner(res.message || 'Could not save session. Please retry.');
+      return;
+    }
+
+    const chimeAlreadyPlayed =
+      savedSession.mode === 'timer' &&
+      (completionChimeFiredForRef.current === sessionKey || hasCompletedChimePlayed(sessionKey));
+
+    // Only clear the active session after durable persistence confirms success
     clearLiveAnchor(sessionKey);
     monoAnchorRef.current = null;
     completionChimeFiredForRef.current = null;
@@ -657,8 +716,6 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
     setActiveSession(null);
     setLinkedTask(null);
     saveActiveFocusSession(null);
-
-    const res = onLogFocusSession(entries);
 
     // If linked to a Daily Plan task OR Goal, update it with actual active logged minutes only
     const loggedMins = res.addedMins;
@@ -692,11 +749,16 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
     finishingSessionRef.current = false;
     showTempBanner(res.message);
     window.requestAnimationFrame(() => {
-      playCompleteSound();
+      if (!chimeAlreadyPlayed) {
+        markCompletedChimePlayed(sessionKey);
+        playCompleteSound();
+      }
       setDiaryRefreshNonce((n) => n + 1);
     });
   };
-  finishAndLogRef.current = handleFinishAndLog;
+  finishAndLogRef.current = () => {
+    void handleFinishAndLog();
+  };
 
   useEffect(() => {
     const focusVisibleTodoInput = () => {
@@ -833,10 +895,13 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
   };
 
   const handleStartFocusFromTask = (task: DailyPlanTask) => {
+    if (activeSession || finishingSessionRef.current) {
+      showTempBanner('Finish or reset the current session first.');
+      return;
+    }
     const trustedNow = getTrustedNowMs();
     const monoNow = getMonoNowMs();
     const wallNow = getWallNowMs();
-    if (activeSession) clearLiveAnchor(getSessionKey(activeSession));
     completionChimeFiredForRef.current = null;
     prevProgressFractionRef.current = 0;
     setMode('timer');
@@ -937,10 +1002,13 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
   };
 
   const handleStartFocusFromGoal = (goal: GoalItem) => {
+    if (activeSession || finishingSessionRef.current) {
+      showTempBanner('Finish or reset the current session first.');
+      return;
+    }
     const trustedNow = getTrustedNowMs();
     const monoNow = getMonoNowMs();
     const wallNow = getWallNowMs();
-    if (activeSession) clearLiveAnchor(getSessionKey(activeSession));
     completionChimeFiredForRef.current = null;
     prevProgressFractionRef.current = 0;
     setMode('timer');

@@ -100,29 +100,79 @@ export function computeAxisLabelLayout(
 }
 
 /**
+ * Merge overlapping minute intervals clamped to [0, 1440] and return total unique elapsed minutes.
+ */
+export function computeUniqueActivityMinutes(
+  activities: ReadonlyArray<{ startMinute: number; endMinute: number }>
+): number {
+  const intervals = activities
+    .map((a) => ({
+      start: Math.max(0, a.startMinute || 0),
+      end: Math.min(1440, a.endMinute || 0),
+    }))
+    .filter((a) => a.end > a.start)
+    .sort((a, b) => a.start - b.start);
+
+  let total = 0;
+  let lastEnd = 0;
+  for (const { start, end } of intervals) {
+    total += Math.max(0, end - Math.max(start, lastEnd));
+    lastEnd = Math.max(lastEnd, end);
+  }
+  return total;
+}
+
+/**
+ * Compute unique non-overlapping minutes per category and overall unique logged minutes.
+ * Prevents overlapping activities (e.g. Coding 10-11 + DSA 10:30-11:30 = 90m, not 120m)
+ * from inflating Analytics, Reports, Targets, Focus summaries, or Heatmaps.
+ */
+export function computeNonOverlappingCategoryMinutes(
+  activities: ReadonlyArray<Pick<Activity, 'category' | 'startMinute' | 'endMinute'>>
+): { totals: Record<CategoryId, number>; totalLogged: number } {
+  const byCategory: Record<CategoryId, Array<{ startMinute: number; endMinute: number }>> = {
+    prod: [],
+    fitness: [],
+    sleep: [],
+    waste: [],
+  };
+
+  for (const act of activities) {
+    const cat = ((act.category as string) === 'health' ? 'fitness' : act.category) as CategoryId;
+    if (cat in byCategory) {
+      byCategory[cat].push(act);
+    }
+  }
+
+  const totals: Record<CategoryId, number> = {
+    prod: computeUniqueActivityMinutes(byCategory.prod),
+    fitness: computeUniqueActivityMinutes(byCategory.fitness),
+    sleep: computeUniqueActivityMinutes(byCategory.sleep),
+    waste: computeUniqueActivityMinutes(byCategory.waste),
+  };
+
+  return {
+    totals,
+    totalLogged: computeUniqueActivityMinutes(activities),
+  };
+}
+
+/**
  * Compute daily category totals, unlogged remainder, awake minutes, and efficiency score (0..100).
  */
 export function computeTodayBreakdown(activities: ReadonlyArray<Activity>): TodayBreakdown {
-  const totals: Record<CategoryId, number> = {
-    prod: 0,
-    fitness: 0,
-    sleep: 0,
-    waste: 0,
-  };
-
-  let totalLogged = 0;
-  for (const act of activities) {
-    const dur = Math.max(0, act.endMinute - act.startMinute);
+  const { totals, totalLogged } = computeNonOverlappingCategoryMinutes(activities);
+  const prodAndFitness = activities.filter((act) => {
     const cat = (act.category as string) === 'health' ? 'fitness' : act.category;
-    totals[cat] = (totals[cat] || 0) + dur;
-    totalLogged += dur;
-  }
+    return cat === 'prod' || cat === 'fitness';
+  });
+  const uniqueProductiveAndFitness = computeUniqueActivityMinutes(prodAndFitness);
 
   const unlogged = Math.max(0, 1440 - totalLogged);
   const awakeMinutes = Math.max(60, 1440 - totals.sleep);
   const productivityScore = Math.min(
     100,
-    Math.round(((totals.prod + totals.fitness) / awakeMinutes) * 100)
+    Math.round((uniqueProductiveAndFitness / awakeMinutes) * 100)
   );
 
   return {

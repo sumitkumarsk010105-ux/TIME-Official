@@ -43,25 +43,40 @@ function getDB(): Promise<IDBDatabase> {
     };
 
     request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
+    request.onerror = () => {
+      dbPromise = null;
+      reject(request.error);
+    };
   });
 
   return dbPromise;
 }
 
-/** Save item to IndexedDB asynchronously with zero-corruption guarantee */
+/** Save item to IndexedDB asynchronously and propagate failures so callers can handle them. */
 export async function idbSet(storeName: string, value: any): Promise<void> {
+  const db = await getDB();
+  const tx = db.transaction(storeName, 'readwrite');
+  tx.objectStore(storeName).put(value);
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error(`IndexedDB write failed for ${storeName}`));
+    tx.onabort = () => reject(tx.error || new Error(`IndexedDB write aborted for ${storeName}`));
+  });
+}
+
+/** Read all stored day activity records from IndexedDB for fallback recovery. */
+export async function idbGetAllTimelogs(): Promise<Array<{ date: string; activities: any[] }>> {
   try {
     const db = await getDB();
-    const tx = db.transaction(storeName, 'readwrite');
-    tx.objectStore(storeName).put(value);
+    const tx = db.transaction(STORE_TIMELOGS, 'readonly');
+    const req = tx.objectStore(STORE_TIMELOGS).getAll();
     return new Promise((resolve, reject) => {
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-      tx.onabort = () => reject(tx.error);
+      req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+      req.onerror = () => reject(req.error);
     });
   } catch (err) {
-    console.warn(`[IndexedDB] idbSet failed for ${storeName}:`, err);
+    console.warn('[IndexedDB] idbGetAllTimelogs failed:', err);
+    return [];
   }
 }
 

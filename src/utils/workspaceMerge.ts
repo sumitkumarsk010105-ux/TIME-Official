@@ -634,9 +634,25 @@ export function mergeWorkspacePayloads(
     ? local.profile ?? remote.profile ?? null
     : remote.profile ?? local.profile ?? null;
 
-  const dailyTargets: DailyTargets | undefined = pending.meta.targets
-    ? local.dailyTargets ?? remote.dailyTargets
-    : remote.dailyTargets ?? local.dailyTargets;
+  const localTargetsMs = parseUpdatedAtMs(local.dailyTargetsUpdatedAt);
+  const remoteTargetsMs = parseUpdatedAtMs(remote.dailyTargetsUpdatedAt);
+  let dailyTargets: DailyTargets | undefined;
+  let dailyTargetsUpdatedAt: string | undefined;
+  if (pending.meta.targets) {
+    dailyTargets = local.dailyTargets ?? remote.dailyTargets;
+    dailyTargetsUpdatedAt = local.dailyTargetsUpdatedAt ?? remote.dailyTargetsUpdatedAt;
+  } else if (local.dailyTargets && remote.dailyTargets) {
+    if (localTargetsMs > remoteTargetsMs) {
+      dailyTargets = local.dailyTargets;
+      dailyTargetsUpdatedAt = local.dailyTargetsUpdatedAt;
+    } else {
+      dailyTargets = remote.dailyTargets;
+      dailyTargetsUpdatedAt = remote.dailyTargetsUpdatedAt ?? local.dailyTargetsUpdatedAt;
+    }
+  } else {
+    dailyTargets = remote.dailyTargets ?? local.dailyTargets;
+    dailyTargetsUpdatedAt = remote.dailyTargetsUpdatedAt ?? local.dailyTargetsUpdatedAt;
+  }
 
   const targetsPrompted = Boolean(local.targetsPrompted || remote.targetsPrompted);
 
@@ -653,6 +669,7 @@ export function mergeWorkspacePayloads(
     dailyPlans,
     goals,
     dailyTargets,
+    ...(dailyTargetsUpdatedAt ? { dailyTargetsUpdatedAt } : {}),
     targetsPrompted,
     lastUpdated: Math.max(remote.lastUpdated || 0, local.lastUpdated || 0),
   };
