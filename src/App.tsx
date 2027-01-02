@@ -54,6 +54,7 @@ import {
   saveAllDailyPlans,
   saveGoals,
   type DailyPlanTask,
+  type FocusDiaryLogEntry,
   type GoalItem,
 } from './utils/dailyPlanStorage';
 import { SvgPatterns } from './components/SvgPatterns';
@@ -1175,47 +1176,83 @@ export const App: React.FC = () => {
   }, [deleteKey]);
 
   const handleLogFocusSession = useCallback(
-    (entry: {
-      date: string;
-      title: string;
-      category: CategoryId;
-      startMinute: number;
-      endMinute: number;
-      notes?: string;
-    }): { saved: boolean; message: string } => {
-      const catColor = CATEGORIES[entry.category]?.color || CATEGORIES.prod.color;
-      const nowIso = getTrustedNowIso();
-      const newActivity: Activity = {
-        id: `focus-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        userId: user.id || 'local-user',
-        date: entry.date,
-        title: entry.title,
-        category: entry.category,
-        startMinute: entry.startMinute,
-        endMinute: entry.endMinute,
-        color: catColor,
-        notes: entry.notes,
-        createdAt: nowIso,
-        updatedAt: nowIso,
-      };
-      const existing = loadDayActivities(entry.date);
-      const hasOverlap = existing.some(
-        (a) => entry.startMinute < a.endMinute && entry.endMinute > a.startMinute
-      );
-      const updated = [...existing, newActivity].sort((a, b) => a.startMinute - b.startMinute);
-      saveDayActivities(entry.date, updated);
-      if (entry.date === chronoDate) {
-        setChronoActivities(updated);
+    (entries: FocusDiaryLogEntry[]): { saved: boolean; message: string } => {
+      if (!entries.length) {
+        return { saved: false, message: 'No active session time to log.' };
       }
+
+      const nowIso = getTrustedNowIso();
+      const byDate = new Map<string, FocusDiaryLogEntry[]>();
+      for (const entry of entries) {
+        if (!entry || entry.endMinute <= entry.startMinute) continue;
+        const list = byDate.get(entry.date) || [];
+        list.push(entry);
+        byDate.set(entry.date, list);
+      }
+      if (byDate.size === 0) {
+        return { saved: false, message: 'No active session time to log.' };
+      }
+
+      let hasOverlap = false;
+      let addedCount = 0;
+      let addedMins = 0;
+
+      for (const [date, dayEntries] of byDate.entries()) {
+        const existing = loadDayActivities(date);
+        const existingIds = new Set(existing.map((a) => a.id));
+        const additions: Activity[] = [];
+
+        for (const entry of dayEntries) {
+          if (existingIds.has(entry.id)) continue;
+          const catColor = CATEGORIES[entry.category]?.color || CATEGORIES.prod.color;
+          if (existing.some((a) => entry.startMinute < a.endMinute && entry.endMinute > a.startMinute)) {
+            hasOverlap = true;
+          }
+          existingIds.add(entry.id);
+          addedMins += Math.max(0, entry.endMinute - entry.startMinute);
+          additions.push({
+            id: entry.id,
+            userId: user.id || 'local-user',
+            date: entry.date,
+            title: entry.title,
+            category: entry.category,
+            startMinute: entry.startMinute,
+            endMinute: entry.endMinute,
+            color: catColor,
+            notes: entry.notes,
+            createdAt: nowIso,
+            updatedAt: nowIso,
+          });
+        }
+
+        if (additions.length === 0) continue;
+        addedCount += additions.length;
+        const updated = [...existing, ...additions].sort((a, b) => a.startMinute - b.startMinute);
+        recordChanges(deleteKey, 'activities', date, existing, updated);
+        saveDayActivities(date, updated);
+        if (date === chronoDate) {
+          setChronoActivities(updated);
+        }
+      }
+
+      if (addedCount === 0) {
+        return { saved: false, message: 'This focus session was already logged.' };
+      }
+
       markEdited((n) => n + 1);
+      const firstTitle = entries[0].title;
+      const hrs = Math.floor(addedMins / 60);
+      const rem = addedMins % 60;
+      const durText = hrs === 0 ? `${rem}m` : rem === 0 ? `${hrs}h` : `${hrs}h ${rem}m`;
+      const partsText = addedCount > 1 ? ` across ${addedCount} blocks` : '';
       return {
         saved: true,
         message: hasOverlap
-          ? `Logged "${entry.title}" to 24h Time Diary (note: overlaps an existing block).`
-          : `Logged "${entry.title}" to your 24h Time Diary!`,
+          ? `Logged "${firstTitle}" (${durText}${partsText}) to 24h Time Diary (note: overlaps an existing block).`
+          : `Logged "${firstTitle}" (${durText}${partsText}) to your 24h Time Diary!`,
       };
     },
-    [user.id, chronoDate]
+    [user.id, chronoDate, deleteKey]
   );
   const [customSubjects, setCustomSubjects] = useState<CustomSubject[]>(() => loadCustomSubjects());
   const [chronoProfile, setChronoProfile] = useState<TimeDiaryProfile>(() => loadTimeDiaryProfile());

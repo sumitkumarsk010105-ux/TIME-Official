@@ -23,13 +23,17 @@ import type { DailyTargets } from '../utils/dailyTargets';
 import {
   type ActiveFocusSession,
   type DailyPlanTask,
+  type FocusDiaryLogEntry,
   type FocusModeType,
   type GoalItem,
   type GoalUnit,
   type TaskPriority,
+  buildDiaryEntriesFromFocusSession,
   computeDaysRemaining,
   computeElapsedFocusMs,
   computeTargetDateFromDuration,
+  createFocusSessionId,
+  getNormalizedFocusSegments,
   loadActiveFocusSession,
   saveActiveFocusSession,
   shiftDateString,
@@ -45,16 +49,7 @@ interface FocusModeViewProps {
   onUpdateGoals: (next: GoalItem[]) => void;
   dailyTargets: DailyTargets;
   timeFormat: '12h' | '24h';
-  onLogFocusSession: (entry: {
-    date: string;
-    title: string;
-    category: CategoryId;
-    startMinute: number;
-    endMinute: number;
-    notes?: string;
-    linkedTaskId?: string;
-    linkedTaskDate?: string;
-  }) => { saved: boolean; message: string };
+  onLogFocusSession: (entries: FocusDiaryLogEntry[]) => { saved: boolean; message: string };
   mobilePanel?: 'Focus' | 'Planner';
   onChangeMobilePanel?: (panel: 'Focus' | 'Planner') => void;
 }
@@ -254,6 +249,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
   const [nowMs, setNowMs] = useState<number>(() => getTrustedNowMs());
   const [statusBanner, setStatusBanner] = useState<string>('');
   const completionChimeFiredRef = useRef<boolean>(false);
+  const finishingSessionRef = useRef<boolean>(false);
   const timerCardRef = useRef<HTMLElement>(null);
   const [timerCardHeight, setTimerCardHeight] = useState<number | null>(null);
 
@@ -407,7 +403,9 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
     const now = getTrustedNowMs();
     if (!activeSession) {
       completionChimeFiredRef.current = false;
+      finishingSessionRef.current = false;
       const next: ActiveFocusSession = {
+        sessionId: createFocusSessionId(),
         mode,
         category: selectedCategory,
         title: label.trim(),
@@ -415,6 +413,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
         startedAt: now,
         pausedAt: null,
         accumulatedPausedMs: 0,
+        segments: [{ startedAt: now, endedAt: null }],
         linkedTaskId: linkedTask?.id,
         linkedTaskDate: linkedTask?.date,
       };
@@ -426,10 +425,12 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
 
     if (activeSession.pausedAt !== null) {
       const pauseDelta = Math.max(0, now - activeSession.pausedAt);
+      const closedSegments = getNormalizedFocusSegments(activeSession, activeSession.pausedAt);
       setActiveSession({
         ...activeSession,
         pausedAt: null,
         accumulatedPausedMs: activeSession.accumulatedPausedMs + pauseDelta,
+        segments: [...closedSegments, { startedAt: now, endedAt: null }],
       });
       setNowMs(now);
     }
@@ -438,87 +439,72 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
   const handlePause = () => {
     if (!activeSession || activeSession.pausedAt !== null) return;
     const now = getTrustedNowMs();
-    setActiveSession({ ...activeSession, pausedAt: now });
+    const existingSegments = getNormalizedFocusSegments(activeSession, now);
+    const updatedSegments = existingSegments.map((seg, idx) =>
+      idx === existingSegments.length - 1 && seg.endedAt === null
+        ? { startedAt: seg.startedAt, endedAt: Math.max(seg.startedAt, now) }
+        : seg
+    );
+    setActiveSession({
+      ...activeSession,
+      pausedAt: now,
+      segments: updatedSegments,
+    });
     setNowMs(now);
   };
 
   const handleReset = () => {
     completionChimeFiredRef.current = false;
+    finishingSessionRef.current = false;
     setActiveSession(null);
     setStatusBanner('');
     saveActiveFocusSession(null);
   };
 
   const handleFinishAndLog = () => {
-    if (!activeSession) return;
+    if (!activeSession || finishingSessionRef.current) return;
+    finishingSessionRef.current = true;
     const now = getTrustedNowMs();
-    const totalMs = computeElapsedFocusMs(activeSession, now);
-    const rawMins = Math.max(1, Math.round(totalMs / 60000));
-    const end = getTrustedDateParts(now);
-    const start = getTrustedDateParts(activeSession.startedAt);
-    const logDate = end.isoDate;
-
-    let endMin = end.hour * 60 + end.minute;
-    if (endMin === 0 && rawMins > 0) endMin = 1440;
-    let startMin =
-      start.isoDate === logDate
-        ? start.hour * 60 + start.minute
-        : 0;
-
-    // Ensure at least a 1-minute valid block, capped at 1440
-    if (endMin <= startMin) {
-      startMin = Math.max(0, Math.min(1439, endMin - rawMins));
-      if (endMin <= startMin) {
-        endMin = Math.min(1440, startMin + Math.max(15, rawMins));
-      }
-    }
-    endMin = Math.min(1440, endMin);
-    startMin = Math.max(0, Math.min(endMin - 1, startMin));
-
-    const finalTitle =
-      activeSession.title.trim() ||
+    const savedSession = activeSession;
+    const fallbackTitle =
+      savedSession.title.trim() ||
       label.trim() ||
-      `${(CATEGORIES[activeSession.category] || CATEGORIES.prod).name} Session`;
+      `${(CATEGORIES[savedSession.category] || CATEGORIES.prod).name} Session`;
+
+    const { entries, totalActiveMinutes } = buildDiaryEntriesFromFocusSession(savedSession, now, {
+      fallbackTitle,
+    });
 
     // Reset timer UI immediately so Finish feels instant on mobile WebView
     completionChimeFiredRef.current = false;
-    const savedSession = activeSession;
     setActiveSession(null);
     setLinkedTask(null);
     saveActiveFocusSession(null);
 
-    const res = onLogFocusSession({
-      date: logDate,
-      title: finalTitle,
-      category: savedSession.category,
-      startMinute: startMin,
-      endMinute: endMin,
-      notes: `Logged from Focus Mode (${formatDurationShort(rawMins)})`,
-      linkedTaskId: savedSession.linkedTaskId || linkedTask?.id,
-      linkedTaskDate: savedSession.linkedTaskDate || linkedTask?.date,
-    });
+    const res = onLogFocusSession(entries);
 
-    // If linked to a Daily Plan task OR Goal, update it cleanly
+    // If linked to a Daily Plan task OR Goal, update it with actual active logged minutes only
+    const loggedMins = Math.max(0, totalActiveMinutes);
     const tId = savedSession.linkedTaskId || linkedTask?.id;
     const tDate = savedSession.linkedTaskDate || linkedTask?.date;
-    if (tId && tDate === '__goal__') {
+    if (loggedMins > 0 && tId && tDate === '__goal__') {
       const updatedGoals = goals.map((g) =>
         g.id === tId
           ? {
               ...g,
-              loggedMinutes: (g.loggedMinutes || 0) + rawMins,
+              loggedMinutes: (g.loggedMinutes || 0) + loggedMins,
               updatedAt: getTrustedNowIso(),
             }
           : g
       );
       onUpdateGoals(updatedGoals);
-    } else if (tId && tDate && dailyPlans[tDate]) {
+    } else if (loggedMins > 0 && tId && tDate && dailyPlans[tDate]) {
       const updatedTasks = dailyPlans[tDate].map((t) =>
         t.id === tId
           ? {
               ...t,
               completed: true,
-              loggedMinutes: (t.loggedMinutes || 0) + rawMins,
+              loggedMinutes: (t.loggedMinutes || 0) + loggedMins,
               updatedAt: getTrustedNowIso(),
             }
           : t
@@ -526,6 +512,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
       onUpdateDailyPlans({ ...dailyPlans, [tDate]: updatedTasks });
     }
 
+    finishingSessionRef.current = false;
     showTempBanner(res.message);
     window.requestAnimationFrame(() => {
       playCompleteSound();
@@ -639,6 +626,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
     setCustomMinutesInput(String(mins));
     setLinkedTask({ id: task.id, date: task.date });
     const next: ActiveFocusSession = {
+      sessionId: createFocusSessionId(),
       mode: 'timer',
       category: task.category,
       title: task.title,
@@ -646,6 +634,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
       startedAt: now,
       pausedAt: null,
       accumulatedPausedMs: 0,
+      segments: [{ startedAt: now, endedAt: null }],
       linkedTaskId: task.id,
       linkedTaskDate: task.date,
     };
@@ -730,6 +719,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
     setCustomMinutesInput(String(mins));
     setLinkedTask({ id: goal.id, date: '__goal__' });
     const next: ActiveFocusSession = {
+      sessionId: createFocusSessionId(),
       mode: 'timer',
       category: goal.category,
       title: goal.title,
@@ -737,6 +727,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
       startedAt: now,
       pausedAt: null,
       accumulatedPausedMs: 0,
+      segments: [{ startedAt: now, endedAt: null }],
       linkedTaskId: goal.id,
       linkedTaskDate: '__goal__',
     };
