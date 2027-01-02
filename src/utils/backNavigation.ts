@@ -109,6 +109,10 @@ export function resetBackNavDepth(): void {
   navDepth = 0;
 }
 
+export function hasOpenBackLayer(): boolean {
+  return overlayStack.some((e) => !e.removed);
+}
+
 export function getBackStackDepthForTests(): number {
   return overlayStack.filter((e) => !e.removed).length;
 }

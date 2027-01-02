@@ -42,6 +42,7 @@ import { formatToDDMMYYYY, getTodayDateString, loadDayActivities } from '../util
 import { getTrustedDateParts, getTrustedNowIso, getTrustedNowMs } from '../utils/trustedTime';
 import { playCompleteSound } from '../utils/sound';
 import { useBackLayer } from '../utils/backNavigation';
+import { SHORTCUT_EVENTS, consumePendingTodoFocus } from '../utils/keyboardShortcuts';
 
 interface FocusModeViewProps {
   dailyPlans: Record<string, DailyPlanTask[]>;
@@ -277,6 +278,9 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
   const [newTaskPriority, setNewTaskPriority] = useState<TaskPriority>('medium');
   const [newTaskDuration, setNewTaskDuration] = useState<string>('');
   const [newTaskDurationUnit, setNewTaskDurationUnit] = useState<'min' | 'hr'>('min');
+  const desktopTodoInputRef = useRef<HTMLInputElement>(null);
+  const mobileTodoInputRef = useRef<HTMLInputElement>(null);
+  const finishAndLogRef = useRef<() => void>(() => {});
 
   // --- Long-Term Goals (Days / Months / Years OR Exact Calendar Date) ---
   const [newGoalTitle, setNewGoalTitle] = useState('');
@@ -524,6 +528,46 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
       setDiaryRefreshNonce((n) => n + 1);
     });
   };
+  finishAndLogRef.current = handleFinishAndLog;
+
+  useEffect(() => {
+    const focusVisibleTodoInput = () => {
+      setRightTab('todo');
+      window.requestAnimationFrame(() => {
+        const desktop = desktopTodoInputRef.current;
+        const mobile = mobileTodoInputRef.current;
+        const target =
+          desktop && desktop.offsetParent !== null
+            ? desktop
+            : mobile && mobile.offsetParent !== null
+            ? mobile
+            : desktop || mobile;
+        if (target) {
+          target.focus();
+          target.scrollIntoView?.({ block: 'nearest' });
+        }
+      });
+    };
+
+    if (consumePendingTodoFocus()) {
+      focusVisibleTodoInput();
+    }
+
+    const onFocusTodo = () => {
+      consumePendingTodoFocus();
+      focusVisibleTodoInput();
+    };
+    const onFinishShortcut = () => {
+      finishAndLogRef.current();
+    };
+
+    window.addEventListener(SHORTCUT_EVENTS.focusTodo, onFocusTodo);
+    window.addEventListener(SHORTCUT_EVENTS.finishFocus, onFinishShortcut);
+    return () => {
+      window.removeEventListener(SHORTCUT_EVENTS.focusTodo, onFocusTodo);
+      window.removeEventListener(SHORTCUT_EVENTS.finishFocus, onFinishShortcut);
+    };
+  }, []);
 
   const handleAddPlanTask = (e: React.FormEvent) => {
     e.preventDefault();
@@ -743,7 +787,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const renderTodoSection = () => (
+  const renderTodoSection = (inputRef?: React.RefObject<HTMLInputElement | null>) => (
     <>
       <div className="flex items-center justify-between gap-2 -mt-1 flex-wrap">
         <p className="text-xs text-ink-secondary font-sans flex items-center gap-1.5">
@@ -766,6 +810,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
       {/* Add Daily To-Do Form */}
       <form onSubmit={handleAddPlanTask} className="focus-todo-form flex flex-col sm:flex-row gap-2">
         <input
+          ref={inputRef}
           type="text"
           value={newTaskTitle}
           onChange={(e) => setNewTaskTitle(e.target.value)}
@@ -1545,7 +1590,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                 </button>
               </div>
             </div>
-            {renderTodoSection()}
+            {renderTodoSection(desktopTodoInputRef)}
           </section>
 
           {/* Desktop CARD 2B: Independent Goals Card */}
@@ -1625,7 +1670,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
               )}
             </div>
 
-            {rightTab === 'todo' ? renderTodoSection() : renderGoalsSection(false)}
+            {rightTab === 'todo' ? renderTodoSection(mobileTodoInputRef) : renderGoalsSection(false)}
           </section>
 
           {/* CARD 3: Compact Focus Calculator (hidden on mobile & desktop per approved structure; logic preserved) */}

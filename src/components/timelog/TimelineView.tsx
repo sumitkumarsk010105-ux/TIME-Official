@@ -16,6 +16,7 @@ import type { Activity } from '../../types/timelog';
 import { CATEGORIES } from '../../types';
 import { getActivityDisplayTitle, minuteToTimeString, formatToDDMMYYYY, getTodayDateString } from '../../utils/timelogStorage';
 import { playCompleteSound, playResetSound } from '../../utils/sound';
+import { SHORTCUT_EVENTS } from '../../utils/keyboardShortcuts';
 
 interface TimelineViewProps {
   currentDate: string; // 'YYYY-MM-DD'
@@ -288,6 +289,53 @@ export const TimelineView = React.memo<TimelineViewProps>(({
   const handleNextDay = () => shiftLocalDate(1);
   const handleToday = () => onChangeDate(getTodayDateString());
 
+  const handleOpenSmartLogActivity = () => {
+    // Smart Dynamic Slot finder:
+    // 1. If currently viewing today, try current real-world time (snapped to 15m)
+    // 2. If slot is occupied or viewing another day, pick the next available unlogged gap or current time's free slot
+    const now = getTrustedNow();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const currentMinNow = snapTo15(now.getHours() * 60 + now.getMinutes());
+
+    let targetStart = currentDate === todayStr ? currentMinNow : 540; // 9:00 AM fallback for past/future
+    let targetEnd = Math.min(1440, targetStart + 60);
+
+    // Check if targetStart overlaps with any existing activity
+    const isOverlapping = activities.some(
+      (a) => targetStart < a.endMinute && targetEnd > a.startMinute
+    );
+
+    if (isOverlapping) {
+      // Find first unlogged slot of at least 15 mins at or after targetStart
+      const futureGap = unloggedGaps.find(
+        (g) => g.end > targetStart && g.end - Math.max(g.start, targetStart) >= 15
+      );
+      if (futureGap) {
+        targetStart = Math.max(futureGap.start, targetStart);
+        targetEnd = Math.min(futureGap.end, targetStart + 60);
+      } else if (unloggedGaps.length > 0) {
+        // Fallback to first available gap of the day
+        const firstGap = unloggedGaps.find((g) => g.end - g.start >= 15);
+        if (firstGap) {
+          targetStart = firstGap.start;
+          targetEnd = Math.min(firstGap.end, targetStart + 60);
+        }
+      }
+    }
+
+    if (period !== 'Full day') setPeriod(targetStart < 720 ? 'AM' : 'PM');
+    onOpenCreate(targetStart, targetEnd);
+  };
+
+  const openSmartLogRef = useRef(handleOpenSmartLogActivity);
+  openSmartLogRef.current = handleOpenSmartLogActivity;
+
+  useEffect(() => {
+    const onLogShortcut = () => openSmartLogRef.current();
+    window.addEventListener(SHORTCUT_EVENTS.logActivity, onLogShortcut);
+    return () => window.removeEventListener(SHORTCUT_EVENTS.logActivity, onLogShortcut);
+  }, []);
+
   const formattedDateHeader = formatToDDMMYYYY(currentDate, true);
   const formattedDateShort = formatToDDMMYYYY(currentDate, false);
 
@@ -390,43 +438,7 @@ export const TimelineView = React.memo<TimelineViewProps>(({
 
           <button
             type="button"
-            onClick={() => {
-              // Smart Dynamic Slot finder:
-              // 1. If currently viewing today, try current real-world time (snapped to 15m)
-              // 2. If slot is occupied or viewing another day, pick the next available unlogged gap or current time's free slot
-              const now = getTrustedNow();
-              const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-              const currentMinNow = snapTo15(now.getHours() * 60 + now.getMinutes());
-              
-              let targetStart = currentDate === todayStr ? currentMinNow : 540; // 9:00 AM fallback for past/future
-              let targetEnd = Math.min(1440, targetStart + 60);
-
-              // Check if targetStart overlaps with any existing activity
-              const isOverlapping = activities.some(
-                (a) => targetStart < a.endMinute && targetEnd > a.startMinute
-              );
-
-              if (isOverlapping) {
-                // Find first unlogged slot of at least 15 mins at or after targetStart
-                const futureGap = unloggedGaps.find(
-                  (g) => g.end > targetStart && g.end - Math.max(g.start, targetStart) >= 15
-                );
-                if (futureGap) {
-                  targetStart = Math.max(futureGap.start, targetStart);
-                  targetEnd = Math.min(futureGap.end, targetStart + 60);
-                } else if (unloggedGaps.length > 0) {
-                  // Fallback to first available gap of the day
-                  const firstGap = unloggedGaps.find((g) => g.end - g.start >= 15);
-                  if (firstGap) {
-                    targetStart = firstGap.start;
-                    targetEnd = Math.min(firstGap.end, targetStart + 60);
-                  }
-                }
-              }
-
-              if (period !== 'Full day') setPeriod(targetStart < 720 ? 'AM' : 'PM');
-              onOpenCreate(targetStart, targetEnd);
-            }}
+            onClick={handleOpenSmartLogActivity}
             className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-1.5 text-xs font-sans font-semibold rounded-full bg-paper-action hover:bg-paper-action-hover text-[var(--card-paper)] shadow-sm transition-all active:scale-95"
           >
             <Plus className="w-3.5 h-3.5" />

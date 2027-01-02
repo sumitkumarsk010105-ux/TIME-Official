@@ -225,6 +225,15 @@ export const Header: React.FC<HeaderProps> = ({
     }
   };
 
+  useEffect(() => {
+    const onThemeChanged = (e: Event) => {
+      const nextDark = Boolean((e as CustomEvent<{ isDark?: boolean }>).detail?.isDark);
+      setIsDark(nextDark);
+    };
+    window.addEventListener('time-theme-changed', onThemeChanged);
+    return () => window.removeEventListener('time-theme-changed', onThemeChanged);
+  }, []);
+
   const toggleSound = () => {
     const next = !isMuted;
     setIsMuted(next);

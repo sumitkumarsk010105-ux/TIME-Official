@@ -131,10 +131,18 @@ import {
   getTrustedNowMs,
 } from './utils/trustedTime';
 import {
+  hasOpenBackLayer,
   pushBackNavEntry,
   setBackNavigationHandler,
   setBackNavigationLocked,
 } from './utils/backNavigation';
+import {
+  SHORTCUT_EVENTS,
+  hasOpenDomDialog,
+  requestTodoInputFocus,
+  resolveGlobalShortcut,
+  type ShortcutAction,
+} from './utils/keyboardShortcuts';
 import {
   DAILY_TARGETS_KEY,
   getTargetUserScope,
@@ -802,28 +810,6 @@ export const App: React.FC = () => {
     setIsAddHabitModalOpen(true);
   };
 
-  // Laptop shortcut: Ctrl+H (or Cmd+H on Mac) to open Add Habit modal
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
-      if (e.key.toLowerCase() !== 'h') return;
-      const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable)
-      ) {
-        return;
-      }
-      e.preventDefault();
-      handleOpenAddHabitModal(Math.max(0, chartsData.length - 1));
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [chartsData]);
-
   // Add Habit directly with custom name, start date & optional icon preference
   const handleConfirmAddHabit = (
     name: string,
@@ -1396,6 +1382,173 @@ export const App: React.FC = () => {
 
   const [editingActivity, setEditingActivity] = useState<Activity | null>(null);
   const [isActivityEditorOpen, setIsActivityEditorOpen] = useState(false);
+
+  // Global laptop/web keyboard shortcuts (preserves Ctrl/Cmd+H and Esc via useModalKeyboard).
+  // Uses a ref so the listener attaches once with zero churn and respects all typing/modal/lock guards.
+  const shortcutDispatchRef = useRef<(action: ShortcutAction) => boolean>(() => false);
+  const shortcutGuardRef = useRef<{ isLocked: boolean; hasOpenModal: boolean }>({
+    isLocked: false,
+    hasOpenModal: false,
+  });
+
+  shortcutGuardRef.current = {
+    isLocked: Boolean(isAppLocked && securityConfig.enabled && securityConfig.pin),
+    hasOpenModal: Boolean(
+      isAddHabitModalOpen ||
+        isPdfModalOpen ||
+        isAuthModalOpen ||
+        isCopyModalOpen ||
+        isActivityEditorOpen ||
+        activeDayModal !== null ||
+        isSecurityModalOpen ||
+        isDataSettingsOpen ||
+        isTargetSetupOpen ||
+        isEmailReportModalOpen
+    ),
+  };
+
+  shortcutDispatchRef.current = (action) => {
+    const shiftDiaryDate = (deltaDays: number) => {
+      const [y, m, d] = chronoDate.split('-').map(Number);
+      const next = new Date(y, (m || 1) - 1, (d || 1) + deltaDays);
+      setChronoDate(getTodayDateString(next));
+    };
+
+    switch (action) {
+      case 'mode-habits':
+        if (appMode !== 'radial') {
+          handleNextQuote();
+          navigate({ appMode: 'radial', flowView });
+        }
+        return true;
+      case 'mode-diary':
+        if (!(appMode === 'flow' && flowView === 'diary')) {
+          handleNextQuote();
+          navigate({ appMode: 'flow', flowView: 'diary' });
+        }
+        return true;
+      case 'mode-focus':
+        if (!(appMode === 'flow' && flowView === 'focus')) {
+          handleNextQuote();
+          setHasOpenedFocus(true);
+          navigate({ appMode: 'flow', flowView: 'focus' });
+        }
+        return true;
+      case 'mode-analytics':
+        if (appMode !== 'analytics') {
+          handleNextQuote();
+          navigate({ appMode: 'analytics', flowView });
+        }
+        return true;
+      case 'prev':
+        if (appMode === 'flow' && flowView === 'diary') {
+          shiftDiaryDate(-1);
+          return true;
+        }
+        if (appMode === 'radial') {
+          if (currentMonthIndex === 0) {
+            setCurrentYear(currentYear - 1);
+            setCurrentMonthIndex(11);
+          } else {
+            setCurrentMonthIndex(currentMonthIndex - 1);
+          }
+          return true;
+        }
+        return false;
+      case 'next':
+        if (appMode === 'flow' && flowView === 'diary') {
+          shiftDiaryDate(1);
+          return true;
+        }
+        if (appMode === 'radial') {
+          if (currentMonthIndex === 11) {
+            setCurrentYear(currentYear + 1);
+            setCurrentMonthIndex(0);
+          } else {
+            setCurrentMonthIndex(currentMonthIndex + 1);
+          }
+          return true;
+        }
+        return false;
+      case 'today':
+        if (appMode === 'flow' && flowView === 'diary') {
+          setChronoDate(getTodayDateString(getTrustedNow()));
+          return true;
+        }
+        if (appMode === 'radial') {
+          const t = getTrustedNow();
+          setCurrentYear(t.getFullYear());
+          setCurrentMonthIndex(t.getMonth());
+          setQuickMarkDay(t.getDate());
+          return true;
+        }
+        return false;
+      case 'log-activity':
+        if (appMode === 'flow' && flowView === 'diary') {
+          window.dispatchEvent(new Event(SHORTCUT_EVENTS.logActivity));
+          return true;
+        }
+        return false;
+      case 'new-todo':
+        if (!(appMode === 'flow' && flowView === 'focus')) {
+          handleNextQuote();
+          setHasOpenedFocus(true);
+          navigate({ appMode: 'flow', flowView: 'focus' });
+        }
+        setMobileFocusPanel('Planner');
+        requestTodoInputFocus();
+        return true;
+      case 'toggle-theme': {
+        const nextDark = !document.documentElement.classList.contains('dark');
+        document.documentElement.classList.toggle('dark', nextDark);
+        try {
+          localStorage.setItem('radial_theme', nextDark ? 'dark' : 'light');
+        } catch {
+          // ignore storage errors
+        }
+        window.dispatchEvent(
+          new CustomEvent(SHORTCUT_EVENTS.themeChanged, { detail: { isDark: nextDark } })
+        );
+        return true;
+      }
+      case 'toggle-time-format':
+        if (appMode === 'flow' && flowView === 'diary') {
+          const nextFmt: '12h' | '24h' = chronoProfile.timeFormat === '24h' ? '12h' : '24h';
+          const updated = { ...chronoProfile, timeFormat: nextFmt };
+          if (user.isCloud) recordPendingMeta(syncQueueKey(user), 'profile');
+          markEdited((n) => n + 1);
+          setChronoProfile(updated);
+          saveTimeDiaryProfile(updated);
+          return true;
+        }
+        return false;
+      case 'add-habit':
+        handleOpenAddHabitModal(Math.max(0, chartsData.length - 1));
+        return true;
+      case 'finish-focus':
+        if (!hasOpenedFocus) return false;
+        window.dispatchEvent(new Event(SHORTCUT_EVENTS.finishFocus));
+        return true;
+    }
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const action = resolveGlobalShortcut(e, {
+        isLocked: shortcutGuardRef.current.isLocked,
+        hasOpenModal:
+          shortcutGuardRef.current.hasOpenModal ||
+          hasOpenBackLayer() ||
+          hasOpenDomDialog(),
+      });
+      if (!action) return;
+      if (shortcutDispatchRef.current(action)) {
+        e.preventDefault();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   useEffect(() => {
     const loaded = loadDayActivities(chronoDate);
