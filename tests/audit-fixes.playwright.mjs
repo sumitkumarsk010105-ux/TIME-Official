@@ -244,3 +244,152 @@ test('Midnight rollover advances Focus To-Do planDate automatically', async (t) 
   assert.ok(afterText.includes('03/01/2027'), `Expected planDate to advance to 03/01/2027 after midnight`);
   assert.deepEqual(errors, []);
 });
+
+test('IndexedDB second session survives multiple reloads even when stale localStorage entry exists under quota error', async (t) => {
+  const { page, errors, advance } = await openApp(t, '2027-01-02T10:00:00+05:30', {
+    seed: { active_app_mode: 'flow:focus' },
+    initScript: () => {
+      const origSet = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (window.__quotaFull && typeof key === 'string' && key.startsWith('chronolog_act_')) {
+          throw new DOMException('QuotaExceededError', 'QuotaExceededError');
+        }
+        return origSet.call(this, key, value);
+      };
+    },
+  });
+
+  await page.locator('.focus-dial').waitFor({ state: 'visible' });
+
+  // 1) Save first Focus session normally (both localStorage + IndexedDB contain session 1)
+  await page.locator('#flow-focus').getByRole('button', { name: 'Stopwatch', exact: true }).click();
+  await page.getByPlaceholder(/Optional label/i).fill('Session One');
+  await page.locator('#flow-focus').getByRole('button', { name: 'Start Focus', exact: true }).click();
+  await advance(5 * 60_000);
+  await page.locator('#flow-focus').getByRole('button', { name: /Finish & Log/i }).click();
+  await page.waitForTimeout(300);
+
+  // 2) Exhaust localStorage for chronolog_act_* and save second Focus session on same date
+  await page.evaluate(() => { window.__quotaFull = true; });
+  await advance(10 * 60_000);
+  await page.getByPlaceholder(/Optional label/i).fill('Session Two');
+  await page.locator('#flow-focus').getByRole('button', { name: 'Start Focus', exact: true }).click();
+  await advance(7 * 60_000);
+  await page.locator('#flow-focus').getByRole('button', { name: /Finish & Log/i }).click();
+  await page.waitForTimeout(350);
+
+  const localCountBefore = await page.evaluate(() => JSON.parse(localStorage.getItem('chronolog_act_2027-01-02') || '[]').length);
+  assert.equal(localCountBefore, 1, 'localStorage should still contain only the stale first session');
+
+  // 3) Reload TWICE while localStorage stays full (simulate startup migration + hydration)
+  for (let reloadIdx = 0; reloadIdx < 2; reloadIdx++) {
+    await page.addInitScript(() => { window.__quotaFull = true; });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.locator('.focus-dial').waitFor({ state: 'visible' });
+    await page.waitForTimeout(500);
+
+    const idbTitles = await page.evaluate(async () => {
+      const req = indexedDB.open('CircularTrackerEnterpriseDB', 1);
+      return new Promise((resolve) => {
+        req.onsuccess = () => {
+          const db = req.result;
+          const tx = db.transaction('chrono_timelogs', 'readonly');
+          const g = tx.objectStore('chrono_timelogs').get('2027-01-02');
+          g.onsuccess = () => resolve((g.result?.activities || []).map((a) => a.title));
+          g.onerror = () => resolve([]);
+        };
+        req.onerror = () => resolve([]);
+      });
+    });
+    assert.deepEqual(idbTitles, ['Session One', 'Session Two'], `Reload #${reloadIdx + 1} must preserve both sessions in IndexedDB`);
+  }
+
+  // Open 24h Time Diary -> both sessions must be visible in UI!
+  await page.getByRole('button', { name: /24h Time Diary/i }).first().click();
+  await page.locator('.diary-card').waitFor({ state: 'visible' });
+  await page.waitForTimeout(300);
+  const diaryText = await page.locator('.diary-card').innerText();
+  assert.match(diaryText, /Session One/);
+  assert.match(diaryText, /Session Two/);
+  assert.deepEqual(errors, []);
+});
+
+test('Partial midnight save retry credits linked task with full 10 minutes exactly once', async (t) => {
+  const { page, errors, advance } = await openApp(t, '2027-01-02T23:55:00+05:30', {
+    seed: {
+      active_app_mode: 'flow:focus',
+      time_daily_plans_v1: {
+        '2027-01-02': [
+          {
+            id: 'mid-task-1',
+            date: '2027-01-02',
+            title: 'Midnight Study',
+            category: 'prod',
+            priority: 'high',
+            estimatedMinutes: 10,
+            completed: false,
+            loggedMinutes: 0,
+            createdAt: '2027-01-02T20:00:00.000Z',
+            updatedAt: '2027-01-02T20:00:00.000Z',
+          },
+        ],
+      },
+    },
+    initScript: () => {
+      const origSet = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (window.__failNextDay && key === 'chronolog_act_2027-01-03') {
+          throw new DOMException('QuotaExceededError', 'QuotaExceededError');
+        }
+        return origSet.call(this, key, value);
+      };
+      const origPut = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (...args) {
+        if (window.__failNextDay && this.name === 'chrono_timelogs' && args[0]?.date === '2027-01-03') {
+          throw new DOMException('IDB write denied', 'QuotaExceededError');
+        }
+        return origPut.apply(this, args);
+      };
+    },
+  });
+
+  await page.locator('.focus-dial').waitFor({ state: 'visible' });
+  await page.locator('#flow-focus button[title="Start Focus for this to-do"]').first().click();
+  await advance(10 * 60_000); // 23:55 -> 00:05 (5m on 2027-01-02, 5m on 2027-01-03)
+
+  // Fail only the second day (2027-01-03) on attempt 1
+  await page.evaluate(() => { window.__failNextDay = true; });
+  await page.locator('#flow-focus').getByRole('button', { name: /Finish & Log/i }).click();
+  await page.waitForTimeout(300);
+
+  const afterPartial = await page.evaluate(() => ({
+    d1: JSON.parse(localStorage.getItem('chronolog_act_2027-01-02') || '[]'),
+    d2: JSON.parse(localStorage.getItem('chronolog_act_2027-01-03') || '[]'),
+    session: JSON.parse(localStorage.getItem('time_active_focus_session_v1') || 'null'),
+  }));
+  assert.equal(afterPartial.d1.length, 1, 'Day 1 (5m) should be saved');
+  assert.equal(afterPartial.d2.length, 0, 'Day 2 should have failed on attempt 1');
+  assert.ok(afterPartial.session, 'Active session must remain for retry after partial save failure');
+
+  // Restore storage, reload, and retry Finish & Log
+  await page.evaluate(() => { window.__failNextDay = false; });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.locator('.focus-dial').waitFor({ state: 'visible' });
+  await page.locator('#flow-focus').getByRole('button', { name: /Finish & Log/i }).click();
+  await page.waitForTimeout(350);
+
+  const finalState = await page.evaluate(() => {
+    const d1 = JSON.parse(localStorage.getItem('chronolog_act_2027-01-02') || '[]');
+    const d2 = JSON.parse(localStorage.getItem('chronolog_act_2027-01-03') || '[]');
+    const plans = JSON.parse(localStorage.getItem('time_daily_plans_v1') || '{}');
+    const task = (plans['2027-01-02'] || []).find((x) => x.id === 'mid-task-1');
+    const diaryTotal = [...d1, ...d2].reduce((s, a) => s + (a.endMinute - a.startMinute), 0);
+    return { d1Len: d1.length, d2Len: d2.length, diaryTotal, taskLogged: task?.loggedMinutes || 0, taskDone: task?.completed };
+  });
+  assert.equal(finalState.d1Len, 1);
+  assert.equal(finalState.d2Len, 1);
+  assert.equal(finalState.diaryTotal, 10, 'Diary total must equal 10 minutes across both days');
+  assert.equal(finalState.taskLogged, 10, 'Linked task must be credited full 10 minutes (not 5m)');
+  assert.equal(finalState.taskDone, true);
+  assert.deepEqual(errors, []);
+});

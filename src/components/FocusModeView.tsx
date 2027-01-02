@@ -70,39 +70,53 @@ interface FocusModeViewProps {
   onLogFocusSession: (
     entries: FocusDiaryLogEntry[]
   ) =>
-    | { saved: boolean; message: string; addedMins: number }
-    | Promise<{ saved: boolean; message: string; addedMins: number }>;
+    | { saved: boolean; message: string; addedMins: number; totalMins?: number }
+    | Promise<{ saved: boolean; message: string; addedMins: number; totalMins?: number }>;
   syncRevision?: number;
   mobilePanel?: 'Focus' | 'Planner';
   onChangeMobilePanel?: (panel: 'Focus' | 'Planner') => void;
 }
 
 const COMPLETED_CHIME_IDS_KEY = 'focus_completed_chime_ids_v1';
+const CREDITED_SESSION_IDS_KEY = 'focus_credited_session_ids_v1';
 
-function hasCompletedChimePlayed(sessionKey: string): boolean {
+function readIdList(key: string): string[] {
   try {
-    const raw = localStorage.getItem(COMPLETED_CHIME_IDS_KEY);
-    if (!raw) return false;
-    const ids = JSON.parse(raw);
-    return Array.isArray(ids) && ids.includes(sessionKey);
+    const raw = localStorage.getItem(key);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : [];
   } catch {
-    return false;
+    return [];
   }
 }
 
-function markCompletedChimePlayed(sessionKey: string): void {
+function appendIdList(key: string, sessionKey: string, limit: number): void {
   try {
-    const raw = localStorage.getItem(COMPLETED_CHIME_IDS_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    const ids = Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : [];
+    const ids = readIdList(key);
     if (!ids.includes(sessionKey)) {
       ids.push(sessionKey);
-      const trimmed = ids.slice(-30);
-      localStorage.setItem(COMPLETED_CHIME_IDS_KEY, JSON.stringify(trimmed));
+      localStorage.setItem(key, JSON.stringify(ids.slice(-limit)));
     }
   } catch {
     // ignore storage errors
   }
+}
+
+function hasCompletedChimePlayed(sessionKey: string): boolean {
+  return readIdList(COMPLETED_CHIME_IDS_KEY).includes(sessionKey);
+}
+
+function markCompletedChimePlayed(sessionKey: string): void {
+  appendIdList(COMPLETED_CHIME_IDS_KEY, sessionKey, 30);
+}
+
+function hasSessionBeenCredited(sessionKey: string): boolean {
+  return readIdList(CREDITED_SESSION_IDS_KEY).includes(sessionKey);
+}
+
+function markSessionCredited(sessionKey: string): void {
+  appendIdList(CREDITED_SESSION_IDS_KEY, sessionKey, 50);
 }
 
 const CATEGORY_ORDER: CategoryId[] = ['prod', 'fitness', 'sleep', 'waste'];
@@ -687,7 +701,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
       fallbackTitle,
     });
 
-    let res: { saved: boolean; message: string; addedMins: number };
+    let res: { saved: boolean; message: string; addedMins: number; totalMins?: number };
     try {
       res = await onLogFocusSession(entries);
     } catch (err) {
@@ -717,33 +731,38 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
     setLinkedTask(null);
     saveActiveFocusSession(null);
 
-    // If linked to a Daily Plan task OR Goal, update it with actual active logged minutes only
-    const loggedMins = res.addedMins;
+    // If linked to a Daily Plan task OR Goal, credit the complete active session duration exactly once
+    // (including earlier day(s) saved before a partial midnight retry).
+    const loggedMins = res.totalMins ?? res.addedMins;
     const tId = savedSession.linkedTaskId || linkedTask?.id;
     const tDate = savedSession.linkedTaskDate || linkedTask?.date;
-    if (loggedMins > 0 && tId && tDate === '__goal__') {
-      const updatedGoals = goals.map((g) =>
-        g.id === tId
-          ? {
-              ...g,
-              loggedMinutes: (g.loggedMinutes || 0) + loggedMins,
-              updatedAt: getTrustedNowIso(),
-            }
-          : g
-      );
-      onUpdateGoals(updatedGoals);
-    } else if (loggedMins > 0 && tId && tDate && dailyPlans[tDate]) {
-      const updatedTasks = dailyPlans[tDate].map((t) =>
-        t.id === tId
-          ? {
-              ...t,
-              completed: true,
-              loggedMinutes: (t.loggedMinutes || 0) + loggedMins,
-              updatedAt: getTrustedNowIso(),
-            }
-          : t
-      );
-      onUpdateDailyPlans({ ...dailyPlans, [tDate]: updatedTasks });
+    if (loggedMins > 0 && tId && !hasSessionBeenCredited(sessionKey)) {
+      if (tDate === '__goal__') {
+        markSessionCredited(sessionKey);
+        const updatedGoals = goals.map((g) =>
+          g.id === tId
+            ? {
+                ...g,
+                loggedMinutes: (g.loggedMinutes || 0) + loggedMins,
+                updatedAt: getTrustedNowIso(),
+              }
+            : g
+        );
+        onUpdateGoals(updatedGoals);
+      } else if (tDate && dailyPlans[tDate]) {
+        markSessionCredited(sessionKey);
+        const updatedTasks = dailyPlans[tDate].map((t) =>
+          t.id === tId
+            ? {
+                ...t,
+                completed: true,
+                loggedMinutes: (t.loggedMinutes || 0) + loggedMins,
+                updatedAt: getTrustedNowIso(),
+              }
+            : t
+        );
+        onUpdateDailyPlans({ ...dailyPlans, [tDate]: updatedTasks });
+      }
     }
 
     finishingSessionRef.current = false;

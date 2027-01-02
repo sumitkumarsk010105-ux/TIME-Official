@@ -6,6 +6,7 @@ import {
   computeUniqueActivityMinutes,
 } from '../src/utils/analyticsMath.ts';
 import { createEmptyPendingSync, mergeWorkspacePayloads } from '../src/utils/workspaceMerge.ts';
+import { reconcileActivityLists } from '../src/utils/timelogReconcile.ts';
 
 function makeAct(id, category, startMinute, endMinute) {
   return {
@@ -138,4 +139,23 @@ test('mergeWorkspacePayloads preserves newer local Daily Targets when pending fl
   );
   assert.deepEqual(mergedRemoteWins.dailyTargets?.prod, { min: 420, max: 600 });
   assert.equal(mergedRemoteWins.dailyTargetsUpdatedAt, '2027-01-02T15:00:00.000Z');
+});
+
+test('reconcileActivityLists preserves extra and newer IndexedDB records over stale localStorage', () => {
+  const s1Old = { ...makeAct('s1', 'prod', 600, 630), title: 'Old Title', updatedAt: '2027-01-02T10:00:00.000Z' };
+  const s1New = { ...makeAct('s1', 'prod', 600, 630), title: 'New Title', updatedAt: '2027-01-02T11:00:00.000Z' };
+  const s2Idb = { ...makeAct('s2', 'prod', 660, 690), title: 'IDB Only', updatedAt: '2027-01-02T12:00:00.000Z' };
+  const s3Local = { ...makeAct('s3', 'fitness', 720, 750), title: 'Local Only', updatedAt: '2027-01-02T12:30:00.000Z' };
+
+  const res = reconcileActivityLists([s1Old, s3Local], [s1New, s2Idb]);
+  assert.equal(res.changedFromLocal, true);
+  assert.equal(res.changedFromIdb, true);
+  assert.deepEqual(
+    res.merged.map((a) => [a.id, a.title]),
+    [
+      ['s1', 'New Title'],
+      ['s2', 'IDB Only'],
+      ['s3', 'Local Only'],
+    ]
+  );
 });

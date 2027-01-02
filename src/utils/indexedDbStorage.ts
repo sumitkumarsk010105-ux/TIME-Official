@@ -10,6 +10,7 @@
 
 import { BACKUP_STORES } from './backupSchema';
 import type { BrowserBackup } from './backupSchema';
+import { reconcileActivityLists } from './timelogReconcile';
 
 const DB_NAME = 'CircularTrackerEnterpriseDB';
 const DB_VERSION = 1;
@@ -148,7 +149,22 @@ export async function initEnterpriseStorageMigration(): Promise<void> {
         }
         if (timelogsToWrite.length > 0) {
           const store = tx.objectStore(STORE_TIMELOGS);
-          for (const item of timelogsToWrite) store.put(item);
+          for (const item of timelogsToWrite) {
+            const dateKey = item.date as string;
+            const localActs = Array.isArray(item.activities) ? (item.activities as any[]) : [];
+            const getReq = store.get(dateKey);
+            getReq.onsuccess = () => {
+              const existing = getReq.result;
+              const existingActs = existing && Array.isArray(existing.activities) ? existing.activities : [];
+              if (existingActs.length === 0) {
+                store.put({ date: dateKey, activities: localActs });
+                return;
+              }
+              // Reconcile by ID and revision timestamp — never overwrite newer/extra IndexedDB records with stale localStorage
+              const { merged } = reconcileActivityLists(localActs, existingActs);
+              store.put({ date: dateKey, activities: merged });
+            };
+          }
         }
       });
     }

@@ -46,6 +46,7 @@ import {
 import {
   getTodayDateString,
   getActivityDisplayTitle,
+  getFallbackTimelogDates,
   loadDayActivities,
   saveDayActivities,
   saveDayActivitiesDurable,
@@ -1062,6 +1063,7 @@ export const App: React.FC = () => {
 
     const targetData = loadMonthData(targetKey);
     const previousTargetHabits = [...(targetData.habits || [])];
+    const previousTargetIds = new Set(previousTargetHabits.map((h) => h.id));
     const previousTargetLogs = { ...(targetData.logs || {}) };
 
     const { habits: combinedHabits, logs: nextTargetLogs, copiedCount } = buildCopiedHabits(
@@ -1071,6 +1073,7 @@ export const App: React.FC = () => {
       previousTargetLogs,
       'copied-target'
     );
+    const copiedIds = new Set(combinedHabits.filter((h) => !previousTargetIds.has(h.id)).map((h) => h.id));
 
     const nextTargetData = {
       ...targetData,
@@ -1087,13 +1090,18 @@ export const App: React.FC = () => {
       description: `Copied ${copiedCount} habit(s) to ${MONTH_NAMES[targetMonthIndex]} ${targetYear}`,
       timestamp: Date.now(),
       restore: () => {
+        const latestTargetData = loadMonthData(targetKey);
+        const latestHabits = latestTargetData.habits || [];
+        const remainingHabits = latestHabits.filter((h) => !copiedIds.has(h.id));
+        const remainingLogs = cloneHabitLog(latestTargetData.logs || {});
+        copiedIds.forEach((id) => { delete remainingLogs[id]; });
         const restoredTarget = {
-          ...targetData,
-          habits: previousTargetHabits,
-          logs: previousTargetLogs,
+          ...latestTargetData,
+          habits: remainingHabits,
+          logs: remainingLogs,
         };
-        recordChanges(deleteKey, 'habits', targetKey, nextTargetData.habits, previousTargetHabits);
-        if (user.isCloud) recordPendingMonthChanges(syncQueueKey(user), targetKey, nextTargetData, restoredTarget);
+        recordChanges(deleteKey, 'habits', targetKey, latestHabits, remainingHabits);
+        if (user.isCloud) recordPendingMonthChanges(syncQueueKey(user), targetKey, latestTargetData, restoredTarget);
         saveMonthData(targetKey, restoredTarget);
         markEdited((n) => n + 1);
       },
@@ -1341,9 +1349,9 @@ export const App: React.FC = () => {
   const handleLogFocusSession = useCallback(
     async (
       entries: FocusDiaryLogEntry[]
-    ): Promise<{ saved: boolean; message: string; addedMins: number }> => {
+    ): Promise<{ saved: boolean; message: string; addedMins: number; totalMins?: number }> => {
       if (!entries.length) {
-        return { saved: false, addedMins: 0, message: 'No active session time to log.' };
+        return { saved: false, addedMins: 0, totalMins: 0, message: 'No active session time to log.' };
       }
 
       const nowIso = getTrustedNowIso();
@@ -1356,12 +1364,13 @@ export const App: React.FC = () => {
         byDate.set(entry.date, list);
       }
       if (byDate.size === 0) {
-        return { saved: false, addedMins: 0, message: 'No active session time to log.' };
+        return { saved: false, addedMins: 0, totalMins: 0, message: 'No active session time to log.' };
       }
 
       let hasOverlap = false;
       let addedCount = 0;
       let addedMins = 0;
+      let totalSessionMins = 0;
 
       for (const [date, dayEntries] of byDate.entries()) {
         const existing = loadDayActivities(date);
@@ -1370,13 +1379,15 @@ export const App: React.FC = () => {
         let dateAddedMins = 0;
 
         for (const entry of dayEntries) {
+          const entryMins = Math.max(0, entry.endMinute - entry.startMinute);
+          totalSessionMins += entryMins;
           if (existingIds.has(entry.id)) continue;
           const catColor = CATEGORIES[entry.category]?.color || CATEGORIES.prod.color;
           if (existing.some((a) => entry.startMinute < a.endMinute && entry.endMinute > a.startMinute)) {
             hasOverlap = true;
           }
           existingIds.add(entry.id);
-          dateAddedMins += Math.max(0, entry.endMinute - entry.startMinute);
+          dateAddedMins += entryMins;
           additions.push({
             id: entry.id,
             userId: user.id || 'local-user',
@@ -1400,6 +1411,7 @@ export const App: React.FC = () => {
           return {
             saved: false,
             addedMins: 0,
+            totalMins: totalSessionMins,
             message: 'Could not save session to device storage. Please free storage and retry.',
           };
         }
@@ -1416,19 +1428,25 @@ export const App: React.FC = () => {
       }
 
       if (addedCount === 0) {
-        return { saved: false, addedMins: 0, message: 'This focus session was already logged.' };
+        return {
+          saved: false,
+          addedMins: 0,
+          totalMins: totalSessionMins,
+          message: 'This focus session was already logged.',
+        };
       }
 
       setSyncRevision((n) => n + 1);
       markEdited((n) => n + 1);
       const firstTitle = entries[0].title;
-      const hrs = Math.floor(addedMins / 60);
-      const rem = addedMins % 60;
+      const hrs = Math.floor(totalSessionMins / 60);
+      const rem = totalSessionMins % 60;
       const durText = hrs === 0 ? `${rem}m` : rem === 0 ? `${hrs}h` : `${hrs}h ${rem}m`;
       const partsText = addedCount > 1 ? ` across ${addedCount} blocks` : '';
       return {
         saved: true,
         addedMins,
+        totalMins: totalSessionMins,
         message: hasOverlap
           ? `Logged "${firstTitle}" (${durText}${partsText}) to 24h Time Diary (note: overlaps an existing block).`
           : `Logged "${firstTitle}" (${durText}${partsText}) to your 24h Time Diary!`,
@@ -1620,7 +1638,19 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     let active = true;
-    hydrateTimelogsFromIndexedDb()
+    const activeMonthKey = formatMonthKey(viewedMonthRef.current.year, viewedMonthRef.current.month);
+    hydrateTimelogsFromIndexedDb((dateStr, activities) => {
+      const result = reconcileDeletes(deleteKey, activeMonthKey, {
+        habits: [],
+        logs: {},
+        deadlines: [],
+        weeklyTasks: [],
+        timelog_activities: { [dateStr]: activities },
+        customSubjects: [],
+        profile: null,
+      });
+      return result.data.timelog_activities?.[dateStr] || [];
+    })
       .then((restoredDates) => {
         if (!active || restoredDates.length === 0) return;
         const currentDate = selectedDiaryDateRef.current;
@@ -1633,7 +1663,7 @@ export const App: React.FC = () => {
     return () => {
       active = false;
     };
-  }, []);
+  }, [deleteKey]);
 
   const persistChronoActivitiesFor = (targetDate: string, newActs: Activity[]) => {
     const before = loadDayActivities(targetDate);
@@ -1944,6 +1974,11 @@ export const App: React.FC = () => {
         if (k && k.startsWith('chronolog_act_')) {
           const dateStr = k.replace('chronolog_act_', '');
           timelogData[dateStr] = loadDayActivities(dateStr);
+        }
+      }
+      for (const fallbackDate of getFallbackTimelogDates()) {
+        if (!timelogData[fallbackDate]) {
+          timelogData[fallbackDate] = loadDayActivities(fallbackDate);
         }
       }
       const activeDate = selectedDiaryDateRef.current;

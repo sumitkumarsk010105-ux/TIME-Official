@@ -1,6 +1,9 @@
 import type { Activity, CustomSubject, TimeDiaryProfile } from '../types/timelog';
 import { idbGetAllTimelogs, idbSet, STORE_TIMELOGS } from './indexedDbStorage';
+import { reconcileActivityLists } from './timelogReconcile';
 import { getTrustedTodayIso } from './trustedTime';
+
+export { reconcileActivityLists };
 
 const TIMELOG_STORAGE_PREFIX = 'chronolog_act_';
 const SUBJECTS_STORAGE_KEY = 'chronolog_subjects';
@@ -14,6 +17,10 @@ export interface DurableSaveResult {
   error?: string;
 }
 
+export function getFallbackTimelogDates(): string[] {
+  return [...idbFallbackCache.keys()];
+}
+
 export function clearDayActivityCache(): void {
   dayActivityCache.clear();
   idbFallbackCache.clear();
@@ -21,30 +28,46 @@ export function clearDayActivityCache(): void {
 }
 
 /**
- * Restore day activities from IndexedDB when localStorage is missing/full for a date.
- * Never overwrites existing valid localStorage entries.
+ * Reconcile IndexedDB timelogs with localStorage on startup so newer/extra IndexedDB
+ * records are NEVER dropped when an older localStorage entry exists for the same date.
+ * Optional filterDeleted respects intentional deletion tombstones.
  */
-export async function hydrateTimelogsFromIndexedDb(): Promise<string[]> {
+export async function hydrateTimelogsFromIndexedDb(
+  filterDeleted?: (dateStr: string, activities: Activity[]) => Activity[]
+): Promise<string[]> {
   const restoredDates: string[] = [];
   const rows = await idbGetAllTimelogs();
   for (const row of rows) {
     if (!row || typeof row.date !== 'string' || !Array.isArray(row.activities)) continue;
-    let hasLocal = false;
+    let localActs: Activity[] = [];
+    let localReadable = true;
     try {
       const existingRaw = localStorage.getItem(`${TIMELOG_STORAGE_PREFIX}${row.date}`);
-      if (existingRaw) hasLocal = true;
+      if (existingRaw) {
+        const parsed = JSON.parse(existingRaw);
+        if (Array.isArray(parsed)) localActs = parsed;
+      }
     } catch {
-      // localStorage unreadable; fall back to memory mirror from IndexedDB
+      localReadable = false;
     }
-    if (hasLocal) continue;
-    const sorted = [...row.activities].sort((a, b) => (a.startMinute || 0) - (b.startMinute || 0));
-    idbFallbackCache.set(row.date, sorted);
+
+    const { merged: rawMerged, changedFromLocal } = reconcileActivityLists(localActs, row.activities);
+    const merged = filterDeleted ? filterDeleted(row.date, rawMerged) : rawMerged;
+
+    const localIdsJson = JSON.stringify(localActs);
+    const mergedJson = JSON.stringify(merged);
+    if (localReadable && !changedFromLocal && localIdsJson === mergedJson) {
+      continue;
+    }
+
+    // Store reconciled list in fallback memory cache immediately so synchronous loadDayActivities() returns it
+    idbFallbackCache.set(row.date, merged);
     try {
-      const raw = JSON.stringify(sorted);
-      localStorage.setItem(`${TIMELOG_STORAGE_PREFIX}${row.date}`, raw);
-      dayActivityCache.set(row.date, { raw, activities: sorted });
+      localStorage.setItem(`${TIMELOG_STORAGE_PREFIX}${row.date}`, mergedJson);
+      dayActivityCache.set(row.date, { raw: mergedJson, activities: merged });
+      idbFallbackCache.delete(row.date);
     } catch {
-      // localStorage still unavailable/full; keep idbFallbackCache populated for synchronous reads
+      // localStorage still unavailable/full; keep idbFallbackCache populated so synchronous reads return merged data
     }
     restoredDates.push(row.date);
   }
@@ -126,6 +149,11 @@ export function minuteToTimeString(minute: number, format: '12h' | '24h' = '24h'
 }
 
 export function loadDayActivities(dateStr: string): Activity[] {
+  // Prefer reconciled IndexedDB fallback mirror whenever localStorage was stale/full
+  const fallback = idbFallbackCache.get(dateStr);
+  if (fallback) {
+    return fallback;
+  }
   try {
     const raw = localStorage.getItem(`${TIMELOG_STORAGE_PREFIX}${dateStr}`);
     if (raw) {
@@ -140,10 +168,6 @@ export function loadDayActivities(dateStr: string): Activity[] {
     dayActivityCache.delete(dateStr);
   } catch (err) {
     console.warn('Failed reading day activities', err);
-  }
-  const fallback = idbFallbackCache.get(dateStr);
-  if (fallback) {
-    return fallback;
   }
   // Clean slate promise: empty day returns [] (no fake sample data injected)
   return [];
