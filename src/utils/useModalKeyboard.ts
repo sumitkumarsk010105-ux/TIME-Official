@@ -1,15 +1,20 @@
 import { useEffect } from 'react';
+import { useBackLayer } from './backNavigation';
 
 /**
- * Global modal keyboard handler:
- * - Escape: cancels/closes the modal.
+ * Global modal keyboard + Android Back handler:
+ * - Escape: cancels/closes the modal (desktop unchanged).
  * - Enter: triggers primary confirm action when not typing in a textarea/select/button.
+ * - Android Back / swipe-back: closes only the topmost active modal/popup.
  */
 export function useModalKeyboard(
   isOpen: boolean,
   onClose: () => void,
-  onConfirm?: () => void
+  onConfirm?: () => void,
+  options?: { disableBackLayer?: boolean; canClose?: () => boolean }
 ) {
+  useBackLayer(isOpen && !options?.disableBackLayer, onClose, options?.canClose);
+
   useEffect(() => {
     if (!isOpen) return;
 

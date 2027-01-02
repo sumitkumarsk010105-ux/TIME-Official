@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { X, Calendar, Sparkles, Ban, Grid2x2 } from 'lucide-react';
 import type { CategoryId, HabitIconMode } from '../types';
 import { useModalKeyboard } from '../utils/useModalKeyboard';
+import { useBackLayer } from '../utils/backNavigation';
 import { getIconById, getRecommendedIcons } from '../utils/habitIcons';
 
 const HabitIconPickerModal = React.lazy(() =>
@@ -60,7 +61,9 @@ export const AddHabitModal: React.FC<AddHabitModalProps> = ({
     }
   }, [isOpen, currentDay, targetChartIndex]);
 
-  useModalKeyboard(isOpen && !isIconPickerOpen, onClose);
+  // Keep AddHabitModal underneath HabitIconPickerModal on the Back stack while letting only the picker handle Esc.
+  useBackLayer(isOpen, onClose);
+  useModalKeyboard(isOpen && !isIconPickerOpen, onClose, undefined, { disableBackLayer: true });
 
   if (!isOpen) return null;
 

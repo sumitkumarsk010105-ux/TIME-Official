@@ -50,9 +50,14 @@ export function LocalDataSettingsModal({
     setTargets(loadDailyTargets(targetScope));
   }, [targetScope]);
 
-  useModalKeyboard(true, () => {
-    if (!busy) onClose();
-  });
+  useModalKeyboard(
+    true,
+    () => {
+      if (!busy) onClose();
+    },
+    undefined,
+    { canClose: () => !busy }
+  );
 
   useEffect(() => {
     if (tab !== 'backups') return;

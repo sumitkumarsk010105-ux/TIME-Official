@@ -15,6 +15,7 @@ import {
   isIOSDevice,
   isNativeLockScreenWallpaperSupported,
 } from '../utils/lockScreenWallpaperBridge';
+import { useBackLayer } from '../utils/backNavigation';
 
 function formatTimestamp(ms: number | null): string {
   if (!ms) return 'Never updated';
@@ -33,6 +34,7 @@ function formatTimestamp(ms: number | null): string {
 
 export const LockScreenWallpaperSection: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  useBackLayer(true, onClose);
   useEffect(() => {
     const dialog = dialogRef.current!;
     dialog.showModal();

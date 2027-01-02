@@ -131,6 +131,11 @@ import {
   getTrustedNowMs,
 } from './utils/trustedTime';
 import {
+  pushBackNavEntry,
+  setBackNavigationHandler,
+  setBackNavigationLocked,
+} from './utils/backNavigation';
+import {
   DAILY_TARGETS_KEY,
   getTargetUserScope,
   hasAnyConfiguredTarget,
@@ -235,8 +240,12 @@ function loadAppNavigation(): AppNavigation {
 export const App: React.FC = () => {
   const [{ appMode, flowView }, setNavigation] = useState(loadAppNavigation);
   const [hasOpenedFocus, setHasOpenedFocus] = useState(flowView === 'focus');
+  const navRef = useRef<AppNavigation>({ appMode, flowView });
+  navRef.current = { appMode, flowView };
+  const navHistoryRef = useRef<AppNavigation[]>([]);
 
-  const navigate = (next: AppNavigation) => {
+  const applyNavigation = useCallback((next: AppNavigation) => {
+    if (next.appMode === 'flow' && next.flowView === 'focus') setHasOpenedFocus(true);
     setNavigation(next);
     try {
       const saved = next.appMode === 'flow' && next.flowView === 'focus' ? 'flow:focus' : next.appMode;
@@ -244,7 +253,26 @@ export const App: React.FC = () => {
     } catch {
       // The in-memory selection still applies.
     }
+  }, []);
+
+  const navigate = (next: AppNavigation) => {
+    const current = navRef.current;
+    if (current.appMode !== next.appMode || current.flowView !== next.flowView) {
+      navHistoryRef.current.push(current);
+      if (navHistoryRef.current.length > 20) navHistoryRef.current.shift();
+      pushBackNavEntry();
+    }
+    applyNavigation(next);
   };
+
+  useEffect(() => {
+    setBackNavigationHandler(() => {
+      const prev = navHistoryRef.current.pop();
+      if (!prev) return;
+      applyNavigation(prev);
+    });
+    return () => setBackNavigationHandler(null);
+  }, [applyNavigation]);
 
   const handleSwitchAppMode = (mode: ActiveAppMode) => {
     if (mode === appMode) return;
@@ -2246,8 +2274,13 @@ export const App: React.FC = () => {
     };
   }, [emailReportConfig.enabled, isAppLocked, user.username, currentRealTime]);
 
+  const lockActive = Boolean(isAppLocked && securityConfig.enabled && securityConfig.pin);
+  useEffect(() => {
+    setBackNavigationLocked(lockActive);
+  }, [lockActive]);
+
   // Full-Screen Security Passcode Lock
-  if (isAppLocked && securityConfig.enabled && securityConfig.pin) {
+  if (lockActive) {
     return (
       <SecurityLockScreen
         storedPin={securityConfig.pin}

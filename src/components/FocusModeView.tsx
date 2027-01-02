@@ -41,6 +41,7 @@ import {
 import { formatToDDMMYYYY, getTodayDateString, loadDayActivities } from '../utils/timelogStorage';
 import { getTrustedDateParts, getTrustedNowIso, getTrustedNowMs } from '../utils/trustedTime';
 import { playCompleteSound } from '../utils/sound';
+import { useBackLayer } from '../utils/backNavigation';
 
 interface FocusModeViewProps {
   dailyPlans: Record<string, DailyPlanTask[]>;
@@ -181,6 +182,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
     return idx >= 0 ? idx : null;
   });
   const [editingPresetIdx, setEditingPresetIdx] = useState<number | null>(null);
+  useBackLayer(editingPresetIdx !== null, () => setEditingPresetIdx(null));
   const [presetDraftValue, setPresetDraftValue] = useState<string>('');
   const [presetDraftUnit, setPresetDraftUnit] = useState<'m' | 'h'>('m');
   const presetPopoverRef = useRef<HTMLDivElement>(null);

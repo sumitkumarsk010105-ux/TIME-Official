@@ -14,6 +14,7 @@ import {
   type DisplayMetrics,
 } from '../utils/windowsDesktopWallpaper';
 import { getTrustedTimeSnapshot } from '../utils/trustedTime';
+import { useBackLayer } from '../utils/backNavigation';
 
 function formatTime(ms: number | null): string {
   if (!ms) return 'Never updated';
@@ -32,6 +33,7 @@ function formatTime(ms: number | null): string {
 
 export const DesktopWallpaperModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const bridge = window.timeDesktop?.wallpaper;
+  useBackLayer(true, onClose);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const previewRef = useRef<HTMLCanvasElement>(null);
 

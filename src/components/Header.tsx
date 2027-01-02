@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { TimeLogo } from './TimeLogo';
 import { LockScreenWallpaperSection } from './LockScreenWallpaperSection';
+import { useBackLayer } from '../utils/backNavigation';
 import { DesktopWallpaperModal } from './DesktopWallpaperModal';
 import { isWindowsElectron } from '../utils/windowsDesktopWallpaper';
 import {
@@ -181,6 +182,15 @@ export const Header: React.FC<HeaderProps> = ({
   const isWinDesktop = isWindowsElectron();
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
+
+  useBackLayer(isDarkMenuOpen, () => setIsDarkMenuOpen(false));
+  useBackLayer(isLightMenuOpen, () => setIsLightMenuOpen(false));
+  useBackLayer(isProfileMenuOpen, () => setIsProfileMenuOpen(false));
+  useBackLayer(isMobileMenuOpen, () => setIsMobileMenuOpen(false));
+  useBackLayer(isLogoutModalOpen, () => {
+    setIsLogoutModalOpen(false);
+    setLogoutInput('');
+  });
   const [logoutInput, setLogoutInput] = useState('');
   const mobileMenuRef = useRef<HTMLDivElement>(null);
 
