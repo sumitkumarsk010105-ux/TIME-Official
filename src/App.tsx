@@ -3,6 +3,7 @@ import { mergePendingDiary, pendingSnapshot, readPendingDiary, trackDiarySave } 
 import { recordChanges, recordMonthChanges, reconcileDeletes } from './utils/workspaceDeletes';
 import {
   ackPendingSync,
+  createEmptyPendingSync,
   hasPendingSync,
   mergeWorkspacePayloads,
   pendingSyncKey,
@@ -1995,10 +1996,16 @@ export const App: React.FC = () => {
         : incoming;
 
       const pendingSync = account.isCloud ? readPendingSync(syncQueueKey(account)) : null;
-      const hasPending = Boolean(pendingSync && hasPendingSync(pendingSync));
-      const mergedIncoming = hasPending && pendingSync
-        ? mergeWorkspacePayloads(buildWorkspacePayload(), withLegacyDiary, pendingSync, activeMonthKey)
-        : withLegacyDiary;
+      const localPayload = buildWorkspacePayloadFor(account, effectiveScope);
+      // Always merge local + cloud (even when hasPendingSync is false) so a reload/app update
+      // against an older or partial cloud snapshot never wipes today's or historical local data.
+      // Account switching still clears the previous user's local cache before invoking this.
+      const mergedIncoming = mergeWorkspacePayloads(
+        localPayload,
+        withLegacyDiary,
+        pendingSync || createEmptyPendingSync(),
+        activeMonthKey
+      );
 
       const { data: sData, needsSync } = reconcileDeletes(historyKey(account), activeMonthKey, mergedIncoming);
       if (needsSync) {
@@ -2014,7 +2021,7 @@ export const App: React.FC = () => {
       }
       persistMergedToLocal(sData, effectiveScope, activeMonthKey, activeDate);
     },
-    [targetScope, user, buildWorkspacePayload, persistMergedToLocal]
+    [targetScope, user, buildWorkspacePayloadFor, persistMergedToLocal]
   );
 
   // Single-flight push worker (always reads the latest payloadRef snapshot)

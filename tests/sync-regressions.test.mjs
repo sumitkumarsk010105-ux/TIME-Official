@@ -140,3 +140,93 @@ test('legacy plain records without updatedAt preserve backward-compatible dirtyI
   );
   assert.equal(merged.monthsData['2027-01'].habits[0].name, 'Local Legacy');
 });
+
+test('hasPendingSync=false startup merge preserves today AND older historical data across all collections while honoring tombstones', () => {
+  installMockStorage();
+  try {
+    const emptyPending = createEmptyPendingSync();
+    const local = {
+      monthsData: {
+        '2027-01': {
+          habits: [{ id: 'h-today', name: 'Today Habit', category: 'prod', createdAt: '2027-01-01', monthKey: '2027-01', order: 0, updatedAt: '2027-01-02T09:00:00.000Z' }],
+          deadlines: [{ id: 'd-today', title: 'Deadline', dueDay: 12, completed: false, category: 'prod', monthKey: '2027-01', updatedAt: '2027-01-02T09:00:00.000Z' }],
+          weeklyTasks: [{ id: 'w-today', name: 'Weekly', targetDays: [1, 3], targetValue: 2, completedDays: [1], category: 'fitness', monthKey: '2027-01', updatedAt: '2027-01-02T09:00:00.000Z' }],
+          logs: { 'h-today': { 2: 'completed' } },
+        },
+        '2026-12': {
+          habits: [{ id: 'h-hist', name: 'Dec Habit', category: 'prod', createdAt: '2026-12-01', monthKey: '2026-12', order: 0 }],
+          deadlines: [],
+          weeklyTasks: [],
+          logs: { 'h-hist': { 15: 'completed', 20: 'missed' } },
+        },
+      },
+      timelog_activities: {
+        '2027-01-02': [
+          { id: 'a-shared', userId: 'u', date: '2027-01-02', title: 'Newer Local', category: 'prod', startMinute: 540, endMinute: 600, color: '#15803D', updatedAt: '2027-01-02T09:00:00.000Z' },
+          { id: 'a-local-today', userId: 'u', date: '2027-01-02', title: 'Local Today Block', category: 'prod', startMinute: 780, endMinute: 840, color: '#15803D', updatedAt: '2027-01-02T09:30:00.000Z' },
+        ],
+        '2026-12-15': [
+          { id: 'a-hist', userId: 'u', date: '2026-12-15', title: 'Dec Block', category: 'prod', startMinute: 600, endMinute: 720, color: '#15803D', updatedAt: '2026-12-15T10:00:00.000Z' },
+        ],
+      },
+      dailyPlans: {
+        '2027-01-02': [{ id: 't-today', date: '2027-01-02', title: 'Today Todo', category: 'prod', estimatedMinutes: 30, completed: false, createdAt: '2027-01-02T08:00:00.000Z', updatedAt: '2027-01-02T09:00:00.000Z' }],
+        '2026-12-15': [{ id: 't-hist', date: '2026-12-15', title: 'Dec Todo', category: 'prod', estimatedMinutes: 20, completed: true, createdAt: '2026-12-15T08:00:00.000Z', updatedAt: '2026-12-15T09:00:00.000Z' }],
+      },
+      goals: [{ id: 'g-1', title: 'DSA Sheet', category: 'prod', durationAmount: 30, durationUnit: 'days', startDate: '2027-01-01', targetDate: '2027-01-31', progress: 20, completed: false, createdAt: '2027-01-01T00:00:00.000Z', updatedAt: '2027-01-02T09:00:00.000Z' }],
+      customSubjects: [{ id: 'cs-1', name: 'OS', category: 'prod', color: '#10b981' }],
+      profile: { id: 'p', email: '', fullName: 'Local', theme: 'light', notificationsEnabled: false, dailyReminderEnabled: false, timeFormat: '24h' },
+      dailyTargets: { prod: { min: 360, max: 480 }, fitness: { min: 60, max: 90 }, sleep: null, waste: null },
+      targetsPrompted: true,
+    };
+
+    const olderPartialCloud = {
+      deletionVersions: {
+        [JSON.stringify(['activities', '2026-12-15', 'a-explicitly-deleted'])]: 9999,
+      },
+      monthsData: {
+        '2027-01': {
+          habits: [{ id: 'h-cloud', name: 'Cloud Habit', category: 'fitness', createdAt: '2027-01-01', monthKey: '2027-01', order: 1, updatedAt: '2027-01-01T00:00:00.000Z' }],
+          deadlines: [],
+          weeklyTasks: [],
+          logs: { 'h-cloud': { 1: 'completed' } },
+        },
+      },
+      timelog_activities: {
+        '2027-01-02': [
+          { id: 'a-shared', userId: 'u', date: '2027-01-02', title: 'Stale Cloud', category: 'prod', startMinute: 540, endMinute: 600, color: '#15803D', updatedAt: '2027-01-02T04:00:00.000Z' },
+        ],
+        '2026-12-15': [
+          { id: 'a-explicitly-deleted', userId: 'u', date: '2026-12-15', title: 'Gone', category: 'prod', startMinute: 60, endMinute: 120, color: '#15803D', updatedAt: '2026-12-15T02:00:00.000Z' },
+        ],
+      },
+      dailyPlans: {},
+      goals: [],
+      customSubjects: [],
+      profile: null,
+      targetsPrompted: false,
+    };
+
+    const merged = mergeWorkspacePayloads(local, olderPartialCloud, emptyPending, '2027-01');
+    const reconciled = reconcileDeletes('time_deletes_v1:cloud:startup-u', '2027-01', merged).data;
+
+    assert.deepEqual(reconciled.monthsData['2027-01'].habits.map((h) => h.id).sort(), ['h-cloud', 'h-today']);
+    assert.equal(reconciled.monthsData['2027-01'].logs['h-today'][2], 'completed');
+    assert.equal(reconciled.monthsData['2027-01'].deadlines[0].id, 'd-today');
+    assert.equal(reconciled.monthsData['2027-01'].weeklyTasks[0].id, 'w-today');
+    assert.equal(reconciled.monthsData['2026-12'].habits[0].id, 'h-hist');
+    assert.equal(reconciled.monthsData['2026-12'].logs['h-hist'][15], 'completed');
+    assert.equal(reconciled.timelog_activities['2027-01-02'].find((a) => a.id === 'a-shared').title, 'Newer Local');
+    assert.ok(reconciled.timelog_activities['2027-01-02'].some((a) => a.id === 'a-local-today'));
+    assert.deepEqual(reconciled.timelog_activities['2026-12-15'].map((a) => a.id), ['a-hist']);
+    assert.equal(reconciled.dailyPlans['2027-01-02'][0].id, 't-today');
+    assert.equal(reconciled.dailyPlans['2026-12-15'][0].id, 't-hist');
+    assert.equal(reconciled.goals[0].id, 'g-1');
+    assert.equal(reconciled.customSubjects[0].id, 'cs-1');
+    assert.equal(reconciled.profile.timeFormat, '24h');
+    assert.deepEqual(reconciled.dailyTargets.prod, { min: 360, max: 480 });
+    assert.equal(reconciled.targetsPrompted, true);
+  } finally {
+    delete globalThis.localStorage;
+  }
+});
