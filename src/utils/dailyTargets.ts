@@ -20,6 +20,7 @@ export interface TargetUserLike {
   id?: string;
   username?: string;
   isGuest?: boolean;
+  isCloud?: boolean;
 }
 
 export interface EvaluatedTargetStatus {
@@ -71,6 +72,9 @@ export function cloneEmptyTargets(): DailyTargets {
 }
 
 export function getTargetUserScope(user?: TargetUserLike | null, isDesktopLocal = true): string {
+  if (user?.isCloud && !user.isGuest && user.id?.trim()) {
+    return `cloud:${user.id.trim()}`;
+  }
   if (!isDesktopLocal) return 'device';
   if (!user || user.isGuest || !user.username?.trim()) return 'guest';
   return `user:${user.username.trim().toLowerCase()}`;
@@ -155,14 +159,45 @@ export function migrateLegacyDailyTargets(scope: string): void {
   }
 }
 
+export function hasScopedDailyTargets(scope: string): boolean {
+  try {
+    return localStorage.getItem(dailyTargetsStorageKey(scope)) !== null;
+  } catch {
+    return false;
+  }
+}
+
+export function hasScopedTargetPrompt(scope: string): boolean {
+  try {
+    return localStorage.getItem(dailyTargetsPromptedKey(scope)) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function loadScopedDailyTargets(scope: string): DailyTargets | undefined {
+  try {
+    const raw = localStorage.getItem(dailyTargetsStorageKey(scope));
+    if (raw === null) return undefined;
+    return sanitizeTargets(JSON.parse(raw));
+  } catch {
+    return undefined;
+  }
+}
+
 export function loadDailyTargets(scope?: string): DailyTargets {
   try {
-    if (scope) {
+    if (scope && !scope.startsWith('cloud:')) {
       migrateLegacyDailyTargets(scope);
     }
     const raw = localStorage.getItem(dailyTargetsStorageKey(scope));
-    if (!raw) return cloneEmptyTargets();
-    return sanitizeTargets(JSON.parse(raw));
+    if (raw !== null) return sanitizeTargets(JSON.parse(raw));
+    // Read-only fallback for cloud accounts: keep existing device targets untouched.
+    if (scope?.startsWith('cloud:')) {
+      const deviceRaw = localStorage.getItem(dailyTargetsStorageKey('device'));
+      if (deviceRaw !== null) return sanitizeTargets(JSON.parse(deviceRaw));
+    }
+    return cloneEmptyTargets();
   } catch {
     return cloneEmptyTargets();
   }
@@ -183,10 +218,20 @@ export function saveDailyTargets(targets: DailyTargets, scope?: string): DailyTa
 
 export function hasCompletedTargetSetup(scope: string): boolean {
   try {
-    migrateLegacyDailyTargets(scope);
+    if (!scope.startsWith('cloud:')) {
+      migrateLegacyDailyTargets(scope);
+    }
     if (localStorage.getItem(dailyTargetsPromptedKey(scope)) === '1') return true;
     // Also treat users who have already explicitly saved scoped targets as having completed setup.
-    return localStorage.getItem(dailyTargetsStorageKey(scope)) !== null;
+    if (localStorage.getItem(dailyTargetsStorageKey(scope)) !== null) return true;
+    // Read-only fallback so existing device setups are not re-prompted after cloud scoping.
+    if (scope.startsWith('cloud:')) {
+      return (
+        localStorage.getItem(dailyTargetsPromptedKey('device')) === '1' ||
+        localStorage.getItem(dailyTargetsStorageKey('device')) !== null
+      );
+    }
+    return false;
   } catch {
     return false;
   }

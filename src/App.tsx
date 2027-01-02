@@ -134,7 +134,9 @@ import {
   getTargetUserScope,
   hasAnyConfiguredTarget,
   hasCompletedTargetSetup,
+  hasScopedTargetPrompt,
   loadDailyTargets,
+  loadScopedDailyTargets,
   markTargetSetupCompleted,
   saveDailyTargets,
   type DailyTargets,
@@ -1591,6 +1593,13 @@ export const App: React.FC = () => {
       timelogData[activeDate] = activeDayActs;
     }
 
+    const scopedTargets = targetScope.startsWith('cloud:')
+      ? loadScopedDailyTargets(targetScope)
+      : loadDailyTargets(targetScope);
+    const scopedPrompted = targetScope.startsWith('cloud:')
+      ? hasScopedTargetPrompt(targetScope) || scopedTargets !== undefined
+      : hasCompletedTargetSetup(targetScope);
+
     return reconcileDeletes(deleteKey, activeMonthKey, {
       monthsData,
       habits: activeMonthData.habits,
@@ -1600,10 +1609,10 @@ export const App: React.FC = () => {
       timelog_activities: timelogData,
       customSubjects: loadCustomSubjects(),
       profile: loadTimeDiaryProfile(),
-      dailyTargets: loadDailyTargets(targetScope),
+      ...(scopedTargets !== undefined ? { dailyTargets: scopedTargets } : {}),
       dailyPlans: loadAllDailyPlans(),
       goals: loadGoals(),
-      targetsPrompted: hasCompletedTargetSetup(targetScope),
+      targetsPrompted: scopedPrompted,
     }).data;
   }, [deleteKey, targetScope]);
 
