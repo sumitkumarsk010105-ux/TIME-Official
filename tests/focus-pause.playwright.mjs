@@ -96,7 +96,7 @@ test('Timer: 1:00 PM -> pause 2:00 PM -> resume 2:30 PM -> finish 4:00 PM + Diar
   await page.getByRole('button', { name: 'Start Focus' }).click();
 
   await advanceTo('2027-01-02T14:00:00+05:30');
-  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
 
   await advanceTo('2027-01-02T14:30:00+05:30');
   await page.screenshot({ path: path.join(SHOT_DIR, '01-timer-paused-30m.png') });
@@ -150,7 +150,7 @@ test('Stopwatch: AM->PM pause across noon (11:00->11:30, pause 1h, 12:30->16:00)
   await page.getByRole('button', { name: 'Start Focus' }).click();
 
   await advanceTo('2027-01-02T11:30:00+05:30');
-  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
 
   await advanceTo('2027-01-02T12:30:00+05:30');
   await page.getByRole('button', { name: 'Resume' }).click();
@@ -237,7 +237,7 @@ test('Reload during paused session + Finish while paused excludes paused tail', 
   await page.getByPlaceholder(/Optional label/i).fill('Paused Reload Check');
   await page.getByRole('button', { name: 'Start Focus' }).click();
   await advanceTo('2027-01-02T14:00:00+05:30');
-  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
 
   await advanceTo('2027-01-02T14:45:00+05:30');
   setServerTime('2027-01-02T14:45:00+05:30');

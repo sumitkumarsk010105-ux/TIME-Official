@@ -39,7 +39,22 @@ import {
   shiftDateString,
 } from '../utils/dailyPlanStorage';
 import { formatToDDMMYYYY, getTodayDateString, loadDayActivities } from '../utils/timelogStorage';
-import { getTrustedDateParts, getTrustedNowIso, getTrustedNowMs } from '../utils/trustedTime';
+import { getTrustedDateParts, getTrustedNowIso, getTrustedNowMs, getTrustedTimeSource } from '../utils/trustedTime';
+import {
+  type MonotonicFocusAnchor,
+  clearLiveAnchor,
+  closeOpenSegmentMonotonically,
+  computeClosedSegmentsMs,
+  createMonotonicAnchor,
+  formatFocusClockMs,
+  getLiveAnchor,
+  getMonoNowMs,
+  getSessionKey,
+  getWallNowMs,
+  msUntilNextDisplayTick,
+  sampleMonotonicElapsedMs,
+  setLiveAnchor,
+} from '../utils/focusClock';
 import { playCompleteSound } from '../utils/sound';
 import { useBackLayer } from '../utils/backNavigation';
 import { SHORTCUT_EVENTS, consumePendingTodoFocus } from '../utils/keyboardShortcuts';
@@ -113,17 +128,6 @@ function saveFocusPresets(presets: FocusPreset[]): void {
   } catch {
     // ignore quota / privacy errors
   }
-}
-
-function formatClockMs(ms: number): string {
-  const totalSec = Math.max(0, Math.floor(ms / 1000));
-  const hrs = Math.floor(totalSec / 3600);
-  const mins = Math.floor((totalSec % 3600) / 60);
-  const secs = totalSec % 60;
-  if (hrs > 0) {
-    return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-  }
-  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
 function formatDurationShort(mins: number): string {
@@ -251,9 +255,65 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
       ? { id: activeSession.linkedTaskId, date: activeSession.linkedTaskDate }
       : null
   );
-  const [nowMs, setNowMs] = useState<number>(() => getTrustedNowMs());
+
+  // Resolve initial monotonic anchor (reuses live in-memory baseline across React remounts;
+  // falls back to persisted epoch timestamps only after a full page reload/app restart).
+  const monoAnchorRef = useRef<MonotonicFocusAnchor | null>(null);
+  const wasHiddenRef = useRef<boolean>(false);
+  const prevProgressFractionRef = useRef<number>(0);
+
+  const resolveOrCreateRunningAnchor = (session: ActiveFocusSession): MonotonicFocusAnchor => {
+    const sessionKey = getSessionKey(session);
+    const segments = getNormalizedFocusSegments(session, getTrustedNowMs());
+    const lastSeg = segments[segments.length - 1];
+    const openSegStart = lastSeg?.startedAt ?? session.startedAt;
+    const closedActiveMs = computeClosedSegmentsMs(segments);
+
+    const existing =
+      monoAnchorRef.current?.sessionKey === sessionKey
+        ? monoAnchorRef.current
+        : getLiveAnchor(sessionKey);
+    if (existing && existing.openSegmentStartedAt === openSegStart) {
+      monoAnchorRef.current = existing;
+      return existing;
+    }
+
+    const trustedNow = getTrustedNowMs();
+    const initialActiveMs = computeElapsedFocusMs(session, trustedNow);
+    const fresh = createMonotonicAnchor(session, closedActiveMs, initialActiveMs, openSegStart, {
+      monoNow: getMonoNowMs(),
+      wallNow: getWallNowMs(),
+      trustedNow,
+    });
+    monoAnchorRef.current = fresh;
+    setLiveAnchor(fresh);
+    return fresh;
+  };
+
+  const sampleSessionElapsedMs = (session: ActiveFocusSession | null, wokeFromHidden = false): number => {
+    if (!session) return 0;
+    if (session.pausedAt !== null) {
+      return computeElapsedFocusMs(session, session.pausedAt);
+    }
+    const anchor = resolveOrCreateRunningAnchor(session);
+    const sample = {
+      monoNow: getMonoNowMs(),
+      wallNow: getWallNowMs(),
+      trustedNow: getTrustedNowMs(),
+      isVerifiedTrusted: getTrustedTimeSource() !== 'device-fallback',
+      wokeFromHidden,
+    };
+    const { elapsedMs: nextElapsed, anchor: nextAnchor } = sampleMonotonicElapsedMs(anchor, sample);
+    monoAnchorRef.current = nextAnchor;
+    setLiveAnchor(nextAnchor);
+    return nextElapsed;
+  };
+
+  const [elapsedMs, setElapsedMs] = useState<number>(() =>
+    activeSession ? sampleSessionElapsedMs(activeSession, false) : 0
+  );
   const [statusBanner, setStatusBanner] = useState<string>('');
-  const completionChimeFiredRef = useRef<boolean>(false);
+  const completionChimeFiredForRef = useRef<string | null>(null);
   const finishingSessionRef = useRef<boolean>(false);
   const timerCardRef = useRef<HTMLElement>(null);
   const [timerCardHeight, setTimerCardHeight] = useState<number | null>(null);
@@ -293,55 +353,101 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
   const [calcSessions, setCalcSessions] = useState<number>(2);
   const [calcSessionMins, setCalcSessionMins] = useState<number>(45);
 
-  // Tick once per second while running & visible (saves CPU/battery when phone is locked or tab is hidden)
+  const effectiveMode: FocusModeType = activeSession?.mode ?? mode;
+  const effectiveTargetMinutes = activeSession ? Math.max(1, activeSession.targetMinutes) : targetMinutes;
+  const targetMs = effectiveTargetMinutes * 60 * 1000;
+
+  // Schedule display updates aligned to exact whole-second boundaries using the monotonic clock.
+  // Zero server-clock dependency, zero localStorage writes per tick, zero 60 FPS loops.
   useEffect(() => {
-    if (!activeSession || activeSession.pausedAt !== null) return;
-    setNowMs(getTrustedNowMs());
-    const id = window.setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        setNowMs(getTrustedNowMs());
+    if (!activeSession || activeSession.pausedAt !== null) {
+      if (activeSession) {
+        setElapsedMs(computeElapsedFocusMs(activeSession, activeSession.pausedAt as number));
+      } else {
+        setElapsedMs(0);
       }
-    }, 1000);
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') {
-        setNowMs(getTrustedNowMs());
+      return;
+    }
+
+    let disposed = false;
+    let timeoutId: number | null = null;
+
+    const clearScheduled = () => {
+      if (timeoutId !== null) {
+        window.clearTimeout(timeoutId);
+        timeoutId = null;
       }
     };
-    document.addEventListener('visibilitychange', onVisible);
+
+    const tick = (wokeFromHidden = false) => {
+      if (disposed) return;
+      const measured = sampleSessionElapsedMs(activeSession, wokeFromHidden);
+      setElapsedMs(measured);
+
+      if (document.visibilityState !== 'visible') {
+        clearScheduled();
+        return;
+      }
+
+      const delay = msUntilNextDisplayTick(measured, targetMs, activeSession.mode);
+      clearScheduled();
+      if (delay !== null) {
+        timeoutId = window.setTimeout(() => tick(false), delay);
+      }
+    };
+
+    wasHiddenRef.current = document.visibilityState !== 'visible';
+    tick(false);
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        wasHiddenRef.current = true;
+        clearScheduled();
+      } else {
+        const woke = wasHiddenRef.current;
+        wasHiddenRef.current = false;
+        tick(woke);
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
-      window.clearInterval(id);
-      document.removeEventListener('visibilitychange', onVisible);
+      disposed = true;
+      clearScheduled();
+      document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [activeSession]);
+  }, [activeSession, targetMs]);
 
   // Persist active focus session so closing the app or locking the phone never loses progress
   useEffect(() => {
     saveActiveFocusSession(activeSession);
   }, [activeSession]);
 
-  const elapsedMs = activeSession ? computeElapsedFocusMs(activeSession, nowMs) : 0;
-  const targetMs = targetMinutes * 60 * 1000;
-  const remainingMs = mode === 'timer' ? Math.max(0, targetMs - elapsedMs) : 0;
+  const remainingMs = effectiveMode === 'timer' ? Math.max(0, targetMs - elapsedMs) : 0;
   const isRunning = Boolean(activeSession && activeSession.pausedAt === null);
   const isPaused = Boolean(activeSession && activeSession.pausedAt !== null);
 
-  // Play completion chime once when countdown hits 00:00
+  // Play completion chime exactly once per session when countdown hits 00:00
   useEffect(() => {
     if (!activeSession || activeSession.mode !== 'timer' || activeSession.pausedAt !== null) return;
-    if (remainingMs === 0 && elapsedMs >= targetMs && !completionChimeFiredRef.current) {
-      completionChimeFiredRef.current = true;
+    const sessionKey = getSessionKey(activeSession);
+    if (remainingMs === 0 && elapsedMs >= targetMs && completionChimeFiredForRef.current !== sessionKey) {
+      completionChimeFiredForRef.current = sessionKey;
       playCompleteSound();
       setStatusBanner('Session complete! Tap "Finish & Log" to save it to your 24h Time Diary.');
     }
   }, [activeSession, remainingMs, elapsedMs, targetMs]);
 
-  // Compute progress ring geometry
+  // Compute progress ring geometry (no backward rewind transition on hourly stopwatch rollover)
   const radius = 98;
   const circumference = 2 * Math.PI * radius;
   const progressFraction =
-    mode === 'timer'
+    effectiveMode === 'timer'
       ? Math.min(1, targetMs > 0 ? elapsedMs / targetMs : 0)
       : Math.min(1, (elapsedMs % (60 * 60 * 1000)) / (60 * 60 * 1000));
+  const ringRolledOver =
+    effectiveMode === 'stopwatch' && progressFraction + 0.5 < prevProgressFractionRef.current;
+  prevProgressFractionRef.current = progressFraction;
   const strokeDashoffset = circumference * (1 - progressFraction);
   const activeCatDef = CATEGORIES[selectedCategory] || CATEGORIES.prod;
 
@@ -396,9 +502,13 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
     [currentPlanTasks]
   );
 
-  // Finish-time estimator
+  // Finish-time estimator (uses trusted calendar time, decoupled from stopwatch monotonic elapsedMs)
   const calcTotalMinutes = Math.max(0, calcSessions * calcSessionMins);
-  const doneByDate = useMemo(() => new Date(nowMs + calcTotalMinutes * 60 * 1000), [nowMs, calcTotalMinutes]);
+  const calendarMinuteBucket = Math.floor(elapsedMs / 60000);
+  const doneByDate = useMemo(() => {
+    void calendarMinuteBucket;
+    return new Date(getTrustedNowMs() + calcTotalMinutes * 60 * 1000);
+  }, [calendarMinuteBucket, calcTotalMinutes]);
 
   // --- Handlers ---
   const showTempBanner = (msg: string) => {
@@ -409,62 +519,93 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
   };
 
   const handleStartOrResume = () => {
-    const now = getTrustedNowMs();
+    const trustedNow = getTrustedNowMs();
+    const monoNow = getMonoNowMs();
+    const wallNow = getWallNowMs();
+
     if (!activeSession) {
-      completionChimeFiredRef.current = false;
+      completionChimeFiredForRef.current = null;
       finishingSessionRef.current = false;
+      prevProgressFractionRef.current = 0;
       const next: ActiveFocusSession = {
         sessionId: createFocusSessionId(),
         mode,
         category: selectedCategory,
         title: label.trim(),
         targetMinutes: Math.max(1, targetMinutes),
-        startedAt: now,
+        startedAt: trustedNow,
         pausedAt: null,
         accumulatedPausedMs: 0,
-        segments: [{ startedAt: now, endedAt: null }],
+        segments: [{ startedAt: trustedNow, endedAt: null }],
         linkedTaskId: linkedTask?.id,
         linkedTaskDate: linkedTask?.date,
       };
+      const anchor = createMonotonicAnchor(next, 0, 0, trustedNow, {
+        monoNow,
+        wallNow,
+        trustedNow,
+      });
+      monoAnchorRef.current = anchor;
+      setLiveAnchor(anchor);
+      setElapsedMs(0);
       setActiveSession(next);
-      setNowMs(now);
       setStatusBanner('');
       return;
     }
 
     if (activeSession.pausedAt !== null) {
-      const pauseDelta = Math.max(0, now - activeSession.pausedAt);
+      const resumeWallMs = Math.max(activeSession.pausedAt, trustedNow);
+      const pauseDelta = Math.max(0, resumeWallMs - activeSession.pausedAt);
       const closedSegments = getNormalizedFocusSegments(activeSession, activeSession.pausedAt);
-      setActiveSession({
+      const closedActiveMs = computeClosedSegmentsMs(closedSegments);
+      const next: ActiveFocusSession = {
         ...activeSession,
         pausedAt: null,
         accumulatedPausedMs: activeSession.accumulatedPausedMs + pauseDelta,
-        segments: [...closedSegments, { startedAt: now, endedAt: null }],
+        segments: [...closedSegments, { startedAt: resumeWallMs, endedAt: null }],
+      };
+      const anchor = createMonotonicAnchor(next, closedActiveMs, closedActiveMs, resumeWallMs, {
+        monoNow,
+        wallNow,
+        trustedNow: resumeWallMs,
       });
-      setNowMs(now);
+      monoAnchorRef.current = anchor;
+      setLiveAnchor(anchor);
+      setElapsedMs(closedActiveMs);
+      setActiveSession(next);
     }
   };
 
   const handlePause = () => {
     if (!activeSession || activeSession.pausedAt !== null) return;
-    const now = getTrustedNowMs();
-    const existingSegments = getNormalizedFocusSegments(activeSession, now);
-    const updatedSegments = existingSegments.map((seg, idx) =>
-      idx === existingSegments.length - 1 && seg.endedAt === null
-        ? { startedAt: seg.startedAt, endedAt: Math.max(seg.startedAt, now) }
-        : seg
+    const measuredMs = sampleSessionElapsedMs(activeSession, false);
+    const trustedNow = getTrustedNowMs();
+    const existingSegments = getNormalizedFocusSegments(activeSession, trustedNow);
+    const anchor = monoAnchorRef.current;
+    const closedActiveMs = anchor?.closedActiveMs ?? computeClosedSegmentsMs(existingSegments);
+    const { segments: updatedSegments, endedAt } = closeOpenSegmentMonotonically(
+      existingSegments,
+      closedActiveMs,
+      measuredMs,
+      trustedNow
     );
+    clearLiveAnchor(getSessionKey(activeSession));
+    monoAnchorRef.current = null;
+    setElapsedMs(computeClosedSegmentsMs(updatedSegments));
     setActiveSession({
       ...activeSession,
-      pausedAt: now,
+      pausedAt: endedAt,
       segments: updatedSegments,
     });
-    setNowMs(now);
   };
 
   const handleReset = () => {
-    completionChimeFiredRef.current = false;
+    if (activeSession) clearLiveAnchor(getSessionKey(activeSession));
+    monoAnchorRef.current = null;
+    completionChimeFiredForRef.current = null;
     finishingSessionRef.current = false;
+    prevProgressFractionRef.current = 0;
+    setElapsedMs(0);
     setActiveSession(null);
     setStatusBanner('');
     saveActiveFocusSession(null);
@@ -473,19 +614,46 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
   const handleFinishAndLog = () => {
     if (!activeSession || finishingSessionRef.current) return;
     finishingSessionRef.current = true;
-    const now = getTrustedNowMs();
+    const trustedNow = getTrustedNowMs();
     const savedSession = activeSession;
+    const sessionKey = getSessionKey(savedSession);
+
+    let sessionForLogging = savedSession;
+    let effectiveFinishMs = trustedNow;
+    if (savedSession.pausedAt === null) {
+      const measuredMs = sampleSessionElapsedMs(savedSession, false);
+      const existingSegments = getNormalizedFocusSegments(savedSession, trustedNow);
+      const anchor = monoAnchorRef.current;
+      const closedActiveMs = anchor?.closedActiveMs ?? computeClosedSegmentsMs(existingSegments);
+      const { segments: closedSegments, endedAt } = closeOpenSegmentMonotonically(
+        existingSegments,
+        closedActiveMs,
+        measuredMs,
+        trustedNow
+      );
+      effectiveFinishMs = endedAt;
+      sessionForLogging = {
+        ...savedSession,
+        segments: closedSegments,
+        pausedAt: endedAt,
+      };
+    }
+
     const fallbackTitle =
       savedSession.title.trim() ||
       label.trim() ||
       `${(CATEGORIES[savedSession.category] || CATEGORIES.prod).name} Session`;
 
-    const { entries } = buildDiaryEntriesFromFocusSession(savedSession, now, {
+    const { entries } = buildDiaryEntriesFromFocusSession(sessionForLogging, effectiveFinishMs, {
       fallbackTitle,
     });
 
     // Reset timer UI immediately so Finish feels instant on mobile WebView
-    completionChimeFiredRef.current = false;
+    clearLiveAnchor(sessionKey);
+    monoAnchorRef.current = null;
+    completionChimeFiredForRef.current = null;
+    prevProgressFractionRef.current = 0;
+    setElapsedMs(0);
     setActiveSession(null);
     setLinkedTask(null);
     saveActiveFocusSession(null);
@@ -665,8 +833,12 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
   };
 
   const handleStartFocusFromTask = (task: DailyPlanTask) => {
-    const now = getTrustedNowMs();
-    completionChimeFiredRef.current = false;
+    const trustedNow = getTrustedNowMs();
+    const monoNow = getMonoNowMs();
+    const wallNow = getWallNowMs();
+    if (activeSession) clearLiveAnchor(getSessionKey(activeSession));
+    completionChimeFiredForRef.current = null;
+    prevProgressFractionRef.current = 0;
     setMode('timer');
     setSelectedCategory(task.category);
     setLabel(task.title);
@@ -680,15 +852,22 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
       category: task.category,
       title: task.title,
       targetMinutes: mins,
-      startedAt: now,
+      startedAt: trustedNow,
       pausedAt: null,
       accumulatedPausedMs: 0,
-      segments: [{ startedAt: now, endedAt: null }],
+      segments: [{ startedAt: trustedNow, endedAt: null }],
       linkedTaskId: task.id,
       linkedTaskDate: task.date,
     };
+    const anchor = createMonotonicAnchor(next, 0, 0, trustedNow, {
+      monoNow,
+      wallNow,
+      trustedNow,
+    });
+    monoAnchorRef.current = anchor;
+    setLiveAnchor(anchor);
+    setElapsedMs(0);
     setActiveSession(next);
-    setNowMs(now);
     setFocusPanel('Focus');
     setStatusBanner(`Focus started for "${task.title}" (${mins}m).`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -758,8 +937,12 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
   };
 
   const handleStartFocusFromGoal = (goal: GoalItem) => {
-    const now = getTrustedNowMs();
-    completionChimeFiredRef.current = false;
+    const trustedNow = getTrustedNowMs();
+    const monoNow = getMonoNowMs();
+    const wallNow = getWallNowMs();
+    if (activeSession) clearLiveAnchor(getSessionKey(activeSession));
+    completionChimeFiredForRef.current = null;
+    prevProgressFractionRef.current = 0;
     setMode('timer');
     setSelectedCategory(goal.category);
     setLabel(goal.title);
@@ -773,15 +956,22 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
       category: goal.category,
       title: goal.title,
       targetMinutes: mins,
-      startedAt: now,
+      startedAt: trustedNow,
       pausedAt: null,
       accumulatedPausedMs: 0,
-      segments: [{ startedAt: now, endedAt: null }],
+      segments: [{ startedAt: trustedNow, endedAt: null }],
       linkedTaskId: goal.id,
       linkedTaskDate: '__goal__',
     };
+    const anchor = createMonotonicAnchor(next, 0, 0, trustedNow, {
+      monoNow,
+      wallNow,
+      trustedNow,
+    });
+    monoAnchorRef.current = anchor;
+    setLiveAnchor(anchor);
+    setElapsedMs(0);
     setActiveSession(next);
-    setNowMs(now);
     setFocusPanel('Focus');
     setStatusBanner(`Focus started for goal "${goal.title}" (${mins}m).`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1232,7 +1422,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
     </>
   );
 
-  const displayMs = mode === 'timer' ? remainingMs : elapsedMs;
+  const displayMs = effectiveMode === 'timer' ? remainingMs : elapsedMs;
 
   return (
     <div className="focus-view space-y-5 w-full min-w-0">
@@ -1304,7 +1494,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                   strokeDasharray={circumference}
                   strokeDashoffset={strokeDashoffset}
                   style={{ willChange: 'stroke-dashoffset' }}
-                  className={isRunning ? 'transition-[stroke-dashoffset] duration-150 ease-linear' : ''}
+                  className={isRunning && !ringRolledOver ? 'transition-[stroke-dashoffset] duration-150 ease-linear' : ''}
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4">
@@ -1312,13 +1502,13 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                   {activeSession
                     ? isPaused
                       ? 'Paused'
-                      : mode === 'timer'
+                      : effectiveMode === 'timer'
                       ? 'Focusing'
                       : 'Running'
                     : activeCatDef.name}
                 </span>
                 <span className="font-mono tabular-nums text-4xl font-bold tracking-tight text-ink-primary mt-1">
-                  {formatClockMs(displayMs)}
+                  {formatFocusClockMs(displayMs, effectiveMode)}
                 </span>
                 {activeSession && (
                   <span className="text-[11px] font-sans text-ink-secondary mt-1 truncate max-w-[150px]">
