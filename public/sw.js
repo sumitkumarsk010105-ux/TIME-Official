@@ -1,6 +1,7 @@
-const CACHE_NAME = 'time-tracker-offline-v7-__BUILD_VERSION__';
+const CACHE_NAME = 'time-tracker-offline-v8-__BUILD_VERSION__';
 
-// Static assets + build-injected bundle chunks to pre-cache on install
+// Static assets + build-injected core app-shell chunks to pre-cache on install.
+// Heavy lazy/desktop-only bundles (PDF export, quotes pool, .ico, legacy .woff) load on demand and cache at runtime.
 const PRECACHE_URLS = [
   '/',
   '/index.html',
@@ -10,7 +11,6 @@ const PRECACHE_URLS = [
   '/icon-16.png?v=clock-check-v7',
   '/icon-24.png?v=clock-check-v7',
   '/icon-48.png?v=clock-check-v7',
-  '/favicon.ico?v=clock-check-v7',
   '/favicon.svg?v=clock-check-v7',
   '/icon-192.png?v=clock-check-v7',
   '/icon-512.png?v=clock-check-v7',
@@ -47,7 +47,8 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Open the latest HTML when online. Keep a complete, versioned shell for offline use.
+// Serve the versioned cached shell immediately on repeat opens (zero network TTFB stall).
+// New deployments install atomically under a new fingerprinted CACHE_NAME in the background.
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
@@ -56,14 +57,26 @@ self.addEventListener('fetch', (event) => {
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
     if (request.mode === 'navigate') {
-      // Only fall back to the complete shell installed by this worker.
-      // A stalled WebView navigation otherwise waits indefinitely before first paint.
+      const isAppShell = ['/', '/index.html'].includes(url.pathname);
+      if (isAppShell) {
+        const cachedShell = (await cache.match('/', { ignoreVary: true }))
+          ?? (await cache.match('/index.html', { ignoreVary: true }));
+        if (cachedShell) return cachedShell;
+      }
+
+      // Cold start (no installed shell yet) or non-shell route: fetch from network with timeout.
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 4000);
       let response;
       try {
         response = await fetch(request, { cache: 'no-store', signal: controller.signal });
-        if (response.ok || !['/', '/index.html'].includes(url.pathname)) return response;
+        if (response.ok) {
+          if (isAppShell) {
+            await cache.put('/', response.clone()).catch(() => {});
+          }
+          return response;
+        }
+        if (!isAppShell) return response;
       } catch {
         // Offline or deadline exceeded.
       } finally {

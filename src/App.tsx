@@ -19,7 +19,7 @@ import {
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { triggerConfetti } from './utils/confetti';
 import { Clock, Plus, Search, Timer, X } from 'lucide-react';
-import { CURATED_QUOTES, getNextQuoteIndex } from './data/quotes';
+import { getNextQuoteIndex, getQuoteByIndex, loadFullQuotesPool } from './data/quotes';
 import { QuoteBanner } from './components/QuoteBanner';
 import { CATEGORIES } from './types';
 import type {
@@ -416,11 +416,20 @@ export const App: React.FC = () => {
     setQuickMarkDay(sameMonth ? Math.min(daysInMonth, now.getDate()) : 1);
   }, [monthKey, currentYear, currentMonthIndex, daysInMonth]);
 
-  // Single shared 10,000-quote non-repeating shuffle pool (persisted across reloads)
+  // Single shared 10,000-quote non-repeating shuffle pool (seed quote renders instantly; full pool loads on idle)
   const [quoteIndex, setQuoteIndex] = useState<number>(() => getNextQuoteIndex());
-  const activeQuote = CURATED_QUOTES[quoteIndex] ?? CURATED_QUOTES[0];
+  const activeQuote = getQuoteByIndex(quoteIndex);
   const lastQuoteRotateRef = useRef<number>(0);
   const wasAwayRef = useRef<boolean>(false);
+  useEffect(() => {
+    const idle = (window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void });
+    if (idle.requestIdleCallback) {
+      const id = idle.requestIdleCallback(() => { void loadFullQuotesPool(); }, { timeout: 2000 });
+      return () => idle.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(() => { void loadFullQuotesPool(); }, 1500);
+    return () => window.clearTimeout(timer);
+  }, []);
   const handleNextQuote = useCallback(() => {
     lastQuoteRotateRef.current = Date.now();
     setQuoteIndex(getNextQuoteIndex());

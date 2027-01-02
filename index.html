@@ -44,15 +44,9 @@
         } catch (e) {}
       })();
     </script>
-    <!-- Offline Service Worker Registration for PWA -->
+    <!-- Offline Service Worker Registration for PWA (updates silently for next open; no disruptive reload flash) -->
     <script>
       if ('serviceWorker' in navigator) {
-        let controller = navigator.serviceWorker.controller;
-        navigator.serviceWorker.addEventListener('controllerchange', function() {
-          var previous = controller;
-          controller = navigator.serviceWorker.controller;
-          if (previous && controller && previous !== controller) window.location.reload();
-        });
         window.addEventListener('load', function() {
           navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(function(reg) {
             console.log('[PWA] Offline Service Worker registered:', reg.scope);

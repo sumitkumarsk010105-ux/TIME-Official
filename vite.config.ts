@@ -42,12 +42,26 @@ function staticCompressionPlugin(): Plugin {
         }
       }
 
-      // Inject all built assets into dist/sw.js for 100% complete offline precaching
+      // Strip non-critical lazy chunk modulepreloads so first paint isn't delayed by PDF/report/analytics code.
+      const indexHtmlPath = path.join(distDir, 'index.html')
+      const NON_CRITICAL_PRELOAD_RE = /\/assets\/(PrintableReport|pdfGenerators|jspdf|html2canvas|purify|index\.es|analyticsMath|time_quotes_only)[^"' ]*\.js/i
+      if (fs.existsSync(indexHtmlPath)) {
+        const html = fs.readFileSync(indexHtmlPath, 'utf8')
+        const trimmed = html.replace(
+          /<link\s+rel="modulepreload"[^>]*href="([^"]+)"[^>]*>\s*/gi,
+          (tag, href: string) => (NON_CRITICAL_PRELOAD_RE.test(href) ? '' : tag)
+        )
+        if (trimmed !== html) fs.writeFileSync(indexHtmlPath, trimmed)
+      }
+
+      // Inject core app-shell assets into dist/sw.js; exclude heavy lazy/desktop-only files (runtime-cached on demand).
+      const PRECACHE_EXCLUDE_RE =
+        /(^|\/)(desktop_icon\.ico|favicon\.ico)$|\.woff$|(^|\/)assets\/(jspdf|html2canvas|purify|pdfGenerators|index\.es|PrintableReport|PdfExportModal|EmailReportSettingsModal|CopyMonthDialog|HabitIconPickerModal|time_quotes_only)[^/]*\.js$/i
       const swPath = path.join(distDir, 'sw.js')
       if (fs.existsSync(swPath)) {
         const assetUrls: string[] = []
         const fingerprint = createHash('sha256')
-        fingerprint.update(fs.readFileSync(path.join(distDir, 'index.html')))
+        fingerprint.update(fs.readFileSync(indexHtmlPath))
         function collectAssets(dir: string) {
           for (const entry of fs.readdirSync(dir).sort()) {
             const full = path.join(dir, entry)
@@ -59,6 +73,7 @@ function staticCompressionPlugin(): Plugin {
               full !== swPath
             ) {
               const rel = '/' + path.relative(distDir, full).split(path.sep).join('/')
+              if (PRECACHE_EXCLUDE_RE.test(rel)) continue
               assetUrls.push(rel)
               fingerprint.update(rel).update(fs.readFileSync(full))
             }
