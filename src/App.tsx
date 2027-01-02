@@ -1,5 +1,5 @@
 import { CompactSections } from './components/CompactSections';
-import { mergePendingDiary, readPendingDiary, trackDiarySave } from './utils/pendingDiary';
+import { mergePendingDiary, pendingSnapshot, readPendingDiary, trackDiarySave } from './utils/pendingDiary';
 import { recordChanges, recordMonthChanges, reconcileDeletes } from './utils/workspaceDeletes';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { triggerConfetti } from './utils/confetti';
@@ -1032,6 +1032,8 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (appMode === 'flow' && flowView === 'diary') void loadChronoAnalytics();
   }, [appMode, flowView]);
+  const selectedDiaryDateRef = useRef(chronoDate);
+  selectedDiaryDateRef.current = chronoDate;
   const [chronoActivities, setChronoActivities] = useState<Activity[]>([]);
   const wallpaperScheduleRef = useRef<string | null>(null);
 
@@ -1451,6 +1453,7 @@ export const App: React.FC = () => {
           k &&
           (k.startsWith('radial_journal_') ||
             k.startsWith('chronolog_act_') ||
+            k === diaryQueueKey(userRef.current) ||
             k === 'chronolog_subjects' ||
             k === 'chronolog_profile')
         ) {
@@ -1631,6 +1634,8 @@ export const App: React.FC = () => {
   const buildWorkspacePayloadRef = useRef(buildWorkspacePayload);
   buildWorkspacePayloadRef.current = buildWorkspacePayload;
 
+  const currentEditVersionRef = useRef(editVersion);
+  currentEditVersionRef.current = editVersion;
   const userRef = useRef(user);
   userRef.current = user;
 
@@ -1643,18 +1648,21 @@ export const App: React.FC = () => {
       if (activeUser.isCloud && isCloudSyncConfigured()) {
         isPushingRef.current = true;
         const queueKey = diaryQueueKey(activeUser);
-        const snapshot = localStorage.getItem(queueKey);
+        const snapshot = pendingSnapshot(queueKey);
         if (snapshot) {
           // A laptop may have logged a different block while the phone was offline.
           // Merge by ID before replacing the workspace, respecting recorded deletes.
           const latest = await cloudPullWorkspace(activeUser.id);
           if (!latest.success || userRef.current.id !== activeUser.id || isBackupRestoring() ||
-              queueKey !== diaryQueueKey(activeUser) || snapshot !== localStorage.getItem(queueKey)) return;
+              queueKey !== diaryQueueKey(activeUser) || snapshot !== pendingSnapshot(queueKey)) return;
           if (latest.data?.timelog_activities) {
             const days = { ...payload.timelog_activities };
             for (const [date, remote] of Object.entries(latest.data.timelog_activities)) {
               const rows = new Map(remote.map(row => [row.id, row]));
-              for (const local of days[date] || []) rows.set(local.id, local);
+              for (const local of days[date] || []) {
+                const other = rows.get(local.id);
+                if (!other || local.updatedAt >= other.updatedAt) rows.set(local.id, local);
+              }
               days[date] = [...rows.values()].sort((a, b) => a.startMinute - b.startMinute);
             }
             const merged = reconcileDeletes(historyKey(activeUser), monthKey, {
@@ -1669,13 +1677,14 @@ export const App: React.FC = () => {
         lastPushCompletedAtRef.current = Date.now();
         if (res.success) {
           if (userRef.current.id !== activeUser.id || isBackupRestoring()) return;
-          if (snapshot && localStorage.getItem(queueKey) === snapshot) {
+          if (snapshot && diaryQueueKey(activeUser) === queueKey && pendingSnapshot(queueKey) === snapshot &&
+              editVersion === currentEditVersionRef.current) {
             localStorage.removeItem(queueKey);
             for (const [date, rows] of Object.entries(payload.timelog_activities)) {
               const local = loadDayActivities(date);
-              if (rows.length !== local.length || rows.some((row, i) => row.id !== local[i]?.id)) {
+              if (rows.length !== local.length || rows.some((row, i) => row.id !== local[i]?.id || row.updatedAt !== local[i]?.updatedAt)) {
                 saveDayActivities(date, rows);
-                if (date === chronoDate) setChronoActivities(rows);
+                if (date === selectedDiaryDateRef.current) setChronoActivities(rows);
               }
             }
           }
@@ -1715,7 +1724,7 @@ export const App: React.FC = () => {
       isSyncingRef.current = true;
       if (user.isCloud && isCloudSyncConfigured()) {
         if (isPushingRef.current) return;
-        if (localStorage.getItem(diaryQueueKey(user))) {
+        if (pendingSnapshot(diaryQueueKey(user))) {
           await syncToLocalDb();
           return;
         }

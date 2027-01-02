@@ -1,5 +1,6 @@
 // Build with VITE_SUPABASE_URL=https://isolated.invalid and VITE_SUPABASE_ANON_KEY=isolated-test.
 // The real client performs REST upserts and pulls. No requests reach external services.
+import fs from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -20,6 +21,9 @@ const wait = async fn => {
 };
 
 test('isolated phone and laptop diary round trip', async t => {
+  assert.ok(fs.readdirSync('dist-diary-verified/assets').some(file =>
+    file.endsWith('.js') && fs.readFileSync('dist-diary-verified/assets/' + file, 'utf8').includes('https://isolated.invalid')
+  ), 'Use the isolated test build');
   const server = await preview({build:{outDir:'dist-diary-verified'},preview:{host:'127.0.0.1',port:5187,strictPort:true}});
   t.after(()=>server.close());
   const browser = await chromium.launch();
@@ -97,6 +101,12 @@ test('isolated phone and laptop diary round trip', async t => {
   async function manual(p,title) {
     await click(p,'Log Activity');
     await p.getByPlaceholder(/Deep Work on Operating/i).fill(title);
+    if (title === 'mobile' || title === 'desktop') {
+      const fields = p.locator('form select');
+      const minute = title === 'mobile' ? 780 : 825;
+      await fields.nth(0).selectOption(String(minute));
+      await fields.nth(1).selectOption(String(minute + 15));
+    }
     await click(p,/Save Diary Block/i);
     await p.waitForTimeout(400);
   }
@@ -113,7 +123,7 @@ test('isolated phone and laptop diary round trip', async t => {
   for(const [a,b,label] of [[phone,laptop,'mobile'],[laptop,phone,'desktop']]){
     await manual(a,label);
     await verify(a,b,label);
-    assert.equal((await read(a)).find(x=>x.title===label).endMinute-(await read(a)).find(x=>x.title===label).startMinute,60);
+    assert.equal((await read(a)).find(x=>x.title===label).endMinute-(await read(a)).find(x=>x.title===label).startMinute,15);
     for(const mode of ['Timer','Stopwatch'])for(const sec of [20,60,180,300,720]){
       const title=label+mode+sec;
       await focus(a,mode,sec,title);
@@ -124,12 +134,17 @@ test('isolated phone and laptop diary round trip', async t => {
   }
   const other=await device(1366,'Pacific/Auckland');
   assert.equal((await read(other)).length,22);
-  console.log('Auckland selected',await other.locator('input[type=date]').first().inputValue());
+  assert.equal(await other.locator('input[type=date]').first().inputValue(),'2027-01-03');
+  await other.getByRole('button',{name:'Previous day'}).click();
+  await other.locator('.activity-block[title="mobileTimer60"]').first().waitFor({state:'attached'});
   fail=true;
   await focus(phone,'Stopwatch',60,'failed upload');
   assert.ok((await read(phone)).some(x=>x.title==='failed upload'));
   assert.ok(!cloud().some(x=>x.title==='failed upload'));
   assert.ok(uploads>22);
+  await phone.reload();
+  await phone.locator('.diary-card').waitFor();
+  assert.ok((await read(phone)).some(x=>x.title==='failed upload'));
   fail=false;
   await manual(laptop,'other device while disconnected');
   await wait(()=>cloud().some(x=>x.title==='other device while disconnected'));
@@ -138,4 +153,9 @@ test('isolated phone and laptop diary round trip', async t => {
   assert.equal(cloud().length,24);
   assert.equal((await read(phone)).length,24);
   assert.equal((await read(laptop)).length,24);
+  assert.equal(new Set(cloud().map(x=>x.id)).size,24);
+  await phone.reload();
+  await phone.locator('.diary-card').waitFor();
+  assert.equal((await read(phone)).length,24);
+  assert.equal(await phone.evaluate(()=>JSON.parse(localStorage.radial_auth_user).id),account.id);
 });
