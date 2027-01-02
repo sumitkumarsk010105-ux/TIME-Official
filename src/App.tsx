@@ -1,4 +1,5 @@
 import { CompactSections } from './components/CompactSections';
+import { mergePendingDiary, readPendingDiary, trackDiarySave } from './utils/pendingDiary';
 import { recordChanges, recordMonthChanges, reconcileDeletes } from './utils/workspaceDeletes';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { triggerConfetti } from './utils/confetti';
@@ -188,6 +189,10 @@ interface AppNavigation {
 function historyKey(account: UserProfile) {
   const identity = account.isCloud ? 'cloud:' + account.id : 'local:' + account.username.toLowerCase();
   return 'time_deletes_v1:' + identity;
+}
+
+function diaryQueueKey(account: UserProfile) {
+  return 'time_pending_diary:' + account.id + ':' + lastRestoreTime();
 }
 
 const APP_MODE_KEY = 'active_app_mode';
@@ -1232,6 +1237,7 @@ export const App: React.FC = () => {
         const updated = [...existing, ...additions].sort((a, b) => a.startMinute - b.startMinute);
         recordChanges(deleteKey, 'activities', date, existing, updated);
         saveDayActivities(date, updated);
+        if (user.isCloud) trackDiarySave(diaryQueueKey(user), date, existing, updated);
         if (date === chronoDate) {
           setChronoActivities(updated);
         }
@@ -1255,7 +1261,7 @@ export const App: React.FC = () => {
           : `Logged "${firstTitle}" (${durText}${partsText}) to your 24h Time Diary!`,
       };
     },
-    [user.id, chronoDate, deleteKey]
+    [user.id, user.isCloud, chronoDate, deleteKey]
   );
   const [customSubjects, setCustomSubjects] = useState<CustomSubject[]>(() => loadCustomSubjects());
   const [chronoProfile, setChronoProfile] = useState<TimeDiaryProfile>(() => loadTimeDiaryProfile());
@@ -1269,7 +1275,9 @@ export const App: React.FC = () => {
   }, [chronoDate]);
 
   const persistChronoActivities = (newActs: Activity[]) => {
-    recordChanges(deleteKey, 'activities', chronoDate, loadDayActivities(chronoDate), newActs);
+    const before = loadDayActivities(chronoDate);
+    recordChanges(deleteKey, 'activities', chronoDate, before, newActs);
+    if (user.isCloud) trackDiarySave(diaryQueueKey(user), chronoDate, before, newActs);
     markEdited(n => n + 1);
     setChronoActivities(newActs);
     saveDayActivities(chronoDate, newActs);
@@ -1536,7 +1544,11 @@ export const App: React.FC = () => {
   const applyWorkspacePayload = useCallback(
     (incoming: CloudWorkspacePayload, scopeOverride?: string, account = user) => {
       const effectiveScope = scopeOverride || targetScope;
-      const { data: sData, needsSync } = reconcileDeletes(historyKey(account), monthKey, incoming);
+      const pendingDiary = account.isCloud ? readPendingDiary(diaryQueueKey(account)) : {};
+      const payload = Object.keys(pendingDiary).length
+        ? { ...incoming, timelog_activities: mergePendingDiary(incoming.timelog_activities || {}, pendingDiary) }
+        : incoming;
+      const { data: sData, needsSync } = reconcileDeletes(historyKey(account), monthKey, payload);
       if (needsSync) markEdited(n => n + 1);
       const pending = pendingCellMutationsRef.current;
       for (const [key, edit] of pending) {
@@ -1630,10 +1642,43 @@ export const App: React.FC = () => {
       const payload = buildWorkspacePayloadRef.current();
       if (activeUser.isCloud && isCloudSyncConfigured()) {
         isPushingRef.current = true;
+        const queueKey = diaryQueueKey(activeUser);
+        const snapshot = localStorage.getItem(queueKey);
+        if (snapshot) {
+          // A laptop may have logged a different block while the phone was offline.
+          // Merge by ID before replacing the workspace, respecting recorded deletes.
+          const latest = await cloudPullWorkspace(activeUser.id);
+          if (!latest.success || userRef.current.id !== activeUser.id || isBackupRestoring() ||
+              queueKey !== diaryQueueKey(activeUser) || snapshot !== localStorage.getItem(queueKey)) return;
+          if (latest.data?.timelog_activities) {
+            const days = { ...payload.timelog_activities };
+            for (const [date, remote] of Object.entries(latest.data.timelog_activities)) {
+              const rows = new Map(remote.map(row => [row.id, row]));
+              for (const local of days[date] || []) rows.set(local.id, local);
+              days[date] = [...rows.values()].sort((a, b) => a.startMinute - b.startMinute);
+            }
+            const merged = reconcileDeletes(historyKey(activeUser), monthKey, {
+              ...payload, timelog_activities: days, deletionVersions: latest.data.deletionVersions,
+            }).data;
+            payload.timelog_activities = merged.timelog_activities;
+            payload.deletionVersions = merged.deletionVersions;
+          }
+        }
         const taggedPayload = { ...payload, _clientId: clientInstanceIdRef.current } as any;
         const res = await cloudPushWorkspace(activeUser.id, activeUser.username, taggedPayload);
         lastPushCompletedAtRef.current = Date.now();
         if (res.success) {
+          if (userRef.current.id !== activeUser.id || isBackupRestoring()) return;
+          if (snapshot && localStorage.getItem(queueKey) === snapshot) {
+            localStorage.removeItem(queueKey);
+            for (const [date, rows] of Object.entries(payload.timelog_activities)) {
+              const local = loadDayActivities(date);
+              if (rows.length !== local.length || rows.some((row, i) => row.id !== local[i]?.id)) {
+                saveDayActivities(date, rows);
+                if (date === chronoDate) setChronoActivities(rows);
+              }
+            }
+          }
           ackedMutationSeqRef.current = Math.max(ackedMutationSeqRef.current, pushSeq);
           pruneAckedMutations(pendingCellMutationsRef.current, ackedMutationSeqRef.current);
           if (res.updatedAt) {
@@ -1669,7 +1714,12 @@ export const App: React.FC = () => {
     try {
       isSyncingRef.current = true;
       if (user.isCloud && isCloudSyncConfigured()) {
-        if (isPushingRef.current || Date.now() - lastPushCompletedAtRef.current < 1500) return;
+        if (isPushingRef.current) return;
+        if (localStorage.getItem(diaryQueueKey(user))) {
+          await syncToLocalDb();
+          return;
+        }
+        if (Date.now() - lastPushCompletedAtRef.current < 1500) return;
         const res = await cloudPullWorkspace(user.id);
         if (userRef.current.id !== user.id || isBackupRestoring() || isPushingRef.current) return;
         if (res.success && res.data && res.updatedAt && res.updatedAt > lastSyncTimestampRef.current) {
@@ -1697,7 +1747,7 @@ export const App: React.FC = () => {
     } finally {
       isSyncingRef.current = false;
     }
-  }, [user, applyWorkspacePayload]);
+  }, [user, applyWorkspacePayload, syncToLocalDb]);
 
   // Restore active Supabase session on startup (getSession -> getUser + onAuthStateChange)
   useEffect(() => {

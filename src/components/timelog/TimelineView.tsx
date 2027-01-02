@@ -291,6 +291,13 @@ export const TimelineView = React.memo<TimelineViewProps>(({
   const formattedDateHeader = formatToDDMMYYYY(currentDate, true);
   const formattedDateShort = formatToDDMMYYYY(currentDate, false);
 
+  // Keep the canvas proportional and give tiny or overlapping blocks
+  // a separate readable target, including entries sharing the same minute.
+  const shortActivities = activities.filter(act => {
+    const [start, end] = act.focusRange ?? [act.startMinute, act.endMinute];
+    return end - start < 40;
+  });
+
   return (
     <div
       className="diary-card paper-card bg-paper-card rounded-2xl border border-[var(--border-paper)] shadow-sm flex flex-col overflow-hidden select-none"
@@ -444,6 +451,20 @@ export const TimelineView = React.memo<TimelineViewProps>(({
         </div>
       </div>
 
+      {shortActivities.length > 0 && (
+        <div aria-label="Short activities" role="group"
+          className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto px-3 py-2 border-b border-[var(--border-paper)]">
+          {shortActivities.map(act => (
+            <button key={act.id} type="button" onClick={() => onOpenEdit(act)}
+              className="flex items-center min-w-0 max-w-full gap-2 px-2.5 py-1.5 rounded-lg bg-paper-inset text-xs text-ink-primary hover:bg-paper-hover"
+              title={act.title}>
+              <span className="w-2 h-2 shrink-0 rounded-full" style={{ background: act.color }} />
+              <span className="truncate">{act.title}</span>
+              <span className="shrink-0 font-mono">{minuteToTimeString(act.startMinute, timeFormat)} – {minuteToTimeString(act.endMinute, timeFormat)}</span>
+            </button>
+          ))}
+        </div>
+      )}
       {/* The same two lanes support switching periods and continuous full-day viewing. */}
       <CompactSections label="Diary hours" options={['AM', 'PM', 'Full day']} value={period} onChange={setPeriod} />
       <div data-period={period} className="diary-lanes p-3 sm:p-5 xl:py-3 bg-paper-light dark:bg-paper-dark">

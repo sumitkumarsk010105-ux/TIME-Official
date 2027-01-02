@@ -56,13 +56,23 @@ self.addEventListener('fetch', (event) => {
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
     if (request.mode === 'navigate') {
+      // Only fall back to the complete shell installed by this worker.
+      // A stalled WebView navigation otherwise waits indefinitely before first paint.
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 4000);
+      let response;
       try {
-        const response = await fetch(request, { cache: 'no-store' });
-        if (response.status < 500) return response;
-        return (await cache.match('/', { ignoreVary: true })) ?? (await cache.match('/index.html', { ignoreVary: true })) ?? response;
+        response = await fetch(request, { cache: 'no-store', signal: controller.signal });
+        if (response.ok || !['/', '/index.html'].includes(url.pathname)) return response;
       } catch {
-        return (await cache.match('/', { ignoreVary: true })) ?? (await cache.match('/index.html', { ignoreVary: true })) ?? Response.error();
+        // Offline or deadline exceeded.
+      } finally {
+        clearTimeout(timer);
       }
+      console.warn('[TIME boot] Using installed shell', response?.status ?? 'offline or timeout');
+      return (await cache.match('/', { ignoreVary: true }))
+        ?? (await cache.match('/index.html', { ignoreVary: true }))
+        ?? response ?? Response.error();
     }
 
     const cached = (await cache.match(request, { ignoreVary: true })) ?? (await cache.match(url.pathname, { ignoreVary: true }));

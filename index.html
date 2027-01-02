@@ -83,6 +83,39 @@
         </svg>
       </div>
     </div>
+    <script>
+      // This runs even if a module is unavailable. Leave device storage and login intact.
+      (function () {
+        var root = document.getElementById('root');
+        var splash = root.firstElementChild;
+        function showRetry(reason) {
+          if (root.firstElementChild !== splash || splash.querySelector('button')) return;
+          console.warn('[TIME boot]', reason);
+          var notice = document.createElement('div');
+          notice.style.cssText = 'text-align:center;font:16px system-ui;color:#fafafa;background:#18181b;padding:20px;border-radius:16px';
+          notice.textContent = 'TIME is taking longer to open. Check your connection and try again.';
+          var retry = document.createElement('button');
+          retry.type = 'button';
+          retry.style.cssText = 'display:block;margin:16px auto 0;padding:10px 22px;background:#f4b144;color:#18181b;border-radius:20px;cursor:pointer';
+          retry.textContent = 'Retry';
+          retry.onclick = function () { window.location.reload(); };
+          notice.appendChild(retry);
+          splash.replaceChildren(notice);
+        }
+        var timer = setTimeout(function () { showRetry('Startup timeout'); }, 12000);
+        function moduleError(event) {
+          if (event.target && event.target.type === 'module') showRetry('Startup module unavailable');
+        }
+        window.addEventListener('error', moduleError, true);
+        var observer = new MutationObserver(function () {
+          if (root.firstElementChild === splash) return;
+          clearTimeout(timer);
+          window.removeEventListener('error', moduleError, true);
+          observer.disconnect();
+        });
+        observer.observe(root, { childList: true });
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
