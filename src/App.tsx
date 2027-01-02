@@ -94,7 +94,7 @@ import {
   saveWallpaperPrefs,
 } from './utils/yearHeatmapWallpaper';
 import {
-  applyLockScreenWallpaper,
+  applyAutomaticWallpaper,
   isNativeLockScreenWallpaperSupported,
 } from './utils/lockScreenWallpaperBridge';
 import {
@@ -108,6 +108,7 @@ import {
   getTrustedNow,
   getTrustedNowIso,
   syncTrustedTime,
+  subscribeTrustedTime,
   getTrustedTimeSnapshot,
   getTrustedNowMs,
 } from './utils/trustedTime';
@@ -1037,7 +1038,8 @@ export const App: React.FC = () => {
         wallpaperScheduleRef.current = null;
         return;
       }
-      if (!getTrustedTimeSnapshot().verified) return;
+      if (document.visibilityState !== 'visible' || !document.hasFocus() ||
+          !getTrustedTimeSnapshot().verified) return;
       try {
         const summary = buildCurrentYearHeatmap();
         const native = window.TimeWallpaper;
@@ -1048,7 +1050,7 @@ export const App: React.FC = () => {
         }
         if (prefs.lastFingerprint === summary.fingerprint) return;
         const canvas = renderYearHeatmapWallpaperCanvas(summary);
-        if (applyLockScreenWallpaper(canvasToPngDataUrl(canvas)).success) {
+        if (applyAutomaticWallpaper(canvasToPngDataUrl(canvas))) {
           saveWallpaperPrefs({ ...prefs, lastUpdatedAt: getTrustedNowMs(),
             lastYear: summary.year, lastFingerprint: summary.fingerprint });
         }
@@ -1058,16 +1060,23 @@ export const App: React.FC = () => {
     };
     const queue = () => {
       clearTimeout(timer);
+      // Disabling clears the native cache immediately, even on a rapid off/on toggle.
+      if (!loadWallpaperPrefs().autoUpdate) {
+        wallpaperScheduleRef.current = null;
+        return;
+      }
       timer = window.setTimeout(update, 1200);
     };
     queue();
     window.addEventListener('time-wallpaper-data', queue);
     window.addEventListener('time-trusted-epoch', queue);
+    window.addEventListener('focus', queue);
     document.addEventListener('visibilitychange', queue);
     return () => {
       clearTimeout(timer);
       window.removeEventListener('time-wallpaper-data', queue);
       window.removeEventListener('time-trusted-epoch', queue);
+      window.removeEventListener('focus', queue);
       document.removeEventListener('visibilitychange', queue);
     };
   }, [currentRealTime]);
@@ -1079,46 +1088,71 @@ export const App: React.FC = () => {
     if (!bridge) return;
     let timer: number;
     let cancelled = false;
+    let savedSnapshot: string | undefined;
+    let enabled: boolean | undefined;
 
     const runSync = async (forceApply = false) => {
       try {
         const { config, display } = await bridge.getState();
         if (cancelled) return;
+        enabled = config.autoUpdate;
         const fresh = buildCurrentDesktopSnapshot();
-        await bridge.saveSnapshot(fresh.snapshot);
-        if (!config.autoUpdate && !forceApply) return;
         const fp = buildDesktopWallpaperFingerprint(fresh.summary, config, display);
-        if (!forceApply && config.lastFingerprint === fp) return;
+        const snapshotKey = fresh.snapshot.fingerprint + ':' + fresh.snapshot.palette.join(',');
+        if (!forceApply && (!config.autoUpdate || config.lastFingerprint === fp)) {
+          if (savedSnapshot !== snapshotKey) {
+            await bridge.saveSnapshot(fresh.snapshot);
+            savedSnapshot = snapshotKey;
+          }
+          return;
+        }
+        // wp:apply already saves the snapshot. Avoid waking the file watcher twice.
         const canvas = renderDesktopHeatmapCanvas(fresh.snapshot, config, display);
-        await bridge.applyWallpaper({
+        const result = await bridge.applyWallpaper({
           pngDataUrl: canvas.toDataURL('image/png'),
           fingerprint: fp,
           year: fresh.summary.year,
           snapshot: fresh.snapshot,
         });
+        if (cancelled) return;
+        if (!result.success) await bridge.saveSnapshot(fresh.snapshot);
+        savedSnapshot = snapshotKey;
       } catch {
         // Wallpaper failures must never interfere with TIME.
       }
     };
 
+    let forcePending = false;
     const queue = (force = false) => {
+      forcePending ||= force;
       clearTimeout(timer);
-      timer = window.setTimeout(() => void runSync(force), force ? 150 : 1200);
+      timer = window.setTimeout(() => {
+        const requested = forcePending;
+        forcePending = false;
+        void runSync(requested);
+      }, forcePending ? 150 : 1200);
     };
 
     queue(false);
     const onData = () => queue(false);
+    const unsubscribe = subscribeTrustedTime(onData);
     window.addEventListener('time-wallpaper-data', onData);
-    window.addEventListener('time-trusted-epoch', onData);
+    window.addEventListener('focus', onData);
     document.addEventListener('visibilitychange', onData);
     const offRefresh = bridge.onRefreshRequested(() => queue(true));
+    const offConfig = bridge.onConfigChanged(config => {
+      if (config.autoUpdate && !enabled) queue();
+      enabled = config.autoUpdate;
+    });
     return () => {
       cancelled = true;
       clearTimeout(timer);
+      unsubscribe();
       window.removeEventListener('time-wallpaper-data', onData);
-      window.removeEventListener('time-trusted-epoch', onData);
+      window.removeEventListener('focus', onData);
       document.removeEventListener('visibilitychange', onData);
       offRefresh();
+      offConfig();
     };
   }, [currentRealTime]);
   const [dailyPlans, setDailyPlans] = useState<Record<string, DailyPlanTask[]>>(() => loadAllDailyPlans());

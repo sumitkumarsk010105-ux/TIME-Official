@@ -11,6 +11,7 @@ interface NativeTimeWallpaper {
   requestTrustedEpoch?: () => void;
   isSupported?: () => boolean;
   setLockScreenWallpaper?: (base64Png: string) => string;
+  setAutomaticLockScreenWallpaper?: (base64Png: string) => boolean;
 }
 
 declare global {
@@ -26,6 +27,16 @@ export function isNativeLockScreenWallpaperSupported(): boolean {
   } catch {
     return false;
   }
+}
+
+export function applyAutomaticWallpaper(dataUrl: string): boolean {
+  // Older APKs expose only the manual setter. Never call it while hidden or unfocused.
+  if (document.visibilityState !== 'visible' || !document.hasFocus()) return false;
+  const native = window.TimeWallpaper;
+  if (native?.setAutomaticLockScreenWallpaper) {
+    return native.setAutomaticLockScreenWallpaper(dataUrl.slice(dataUrl.indexOf(',') + 1));
+  }
+  return applyLockScreenWallpaper(dataUrl).success;
 }
 
 export function isIOSDevice(): boolean {

@@ -3,6 +3,14 @@
   "buildCommand": "VITE_PUBLIC_WEB=true npm run build",
   "outputDirectory": "dist",
   "framework": "vite",
+  "routes": [
+    {
+      "src": "^/$",
+      "methods": ["HEAD"],
+      "has": [{ "type": "query", "key": "clock" }],
+      "dest": "/api/clock"
+    }
+  ],
   "headers": [
     {
       "source": "/sw.js",

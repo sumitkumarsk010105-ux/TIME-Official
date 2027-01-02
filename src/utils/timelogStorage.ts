@@ -9,7 +9,11 @@ const dayActivityCache = new Map<string, { raw: string; activities: Activity[] }
 
 export function clearDayActivityCache(): void {
   dayActivityCache.clear();
-  if (typeof window !== 'undefined' && window.TimeWallpaper) {
+  notifyWallpaperData();
+}
+
+function notifyWallpaperData(): void {
+  if (typeof window !== 'undefined' && (window.TimeWallpaper || window.timeDesktop?.wallpaper)) {
     window.dispatchEvent(new Event('time-wallpaper-data'));
   }
 }
@@ -103,9 +107,7 @@ export function saveDayActivities(dateStr: string, activities: Activity[]): void
     console.warn('Failed saving day activities to localStorage (persisting directly to IndexedDB)', err);
     idbSet(STORE_TIMELOGS, { date: dateStr, activities: sorted }).catch(() => {});
   }
-  if (typeof window !== 'undefined' && window.TimeWallpaper) {
-    window.dispatchEvent(new Event('time-wallpaper-data'));
-  }
+  notifyWallpaperData();
 }
 
 export function loadCustomSubjects(): CustomSubject[] {
